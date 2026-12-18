@@ -1,0 +1,37 @@
+.venv
+__pycache__/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# media and generated files stay local
+projects/**/*.png
+projects/**/*.jpg
+projects/**/*.wav
+projects/**/*.mp3
+projects/**/*.mp4
+projects/**/*.log
+projects/**/build/
+projects/**/timeline.json
+projects/**/words.json
+
+# research media and caches
+research/voices/
+research/trends-cache.json
+projects/*/voice-tests/
+logs/
+
+# site media and scratch backups
+site/assets/
+*.bak
+lake
+
+# secrets (R2 / MinIO keys): never commit
+.env
+
+# article media (sources .mmd/.css/.json are committed)
+docs/medium/*.png
+docs/medium/gifs/
+docs/medium/samples/

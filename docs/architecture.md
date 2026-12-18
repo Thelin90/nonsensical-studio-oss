@@ -1,0 +1,215 @@
+# Architecture
+
+Nonsensical Studio turns a history topic into a finished, fully animated YouTube Short on one Mac (M5 Pro, 24 GB), using only open models.
+
+The core idea is **paint first, then animate**. Every shot is first made as a still that a human approves or edits. Only then is it animated with image-to-video, and every animated take is scored by an automatic quality gate before it may be used.
+
+## What this is
+- **An inference-time harness.** The model weights never change. The thinker, prompt lint, best-of-N takes, metric gate and judge decide what gets asked for and which take is used. This is test-time compute with a verifier.
+- **An eval of the verifier.** `just eval-gate` replays every human-labelled take through the gate and the judge before each batch, as a regression test against human judgement.
+- **Not post-training yet.** The labels and `datasets/preference_pairs.jsonl` are the bridge to it later (FLUX LoRA, Wan DPO).
+
+## 1. Pipeline
+
+```mermaid
+flowchart LR
+    T[Topic] --> S[Script<br/>narration.txt]
+    S --> V[Voice<br/>Chatterbox]
+    V --> W[Word timings<br/>faster-whisper]
+    S --> P[Shot prompts<br/>prompts.txt]
+    P --> I[Stills<br/>FLUX.1 schnell]
+    I --> H{Human<br/>approve / pick}
+    H -- edit --> E[Edit<br/>Qwen-Image-Edit]
+    E --> H
+    H -- approved --> TH[Thinker + prompt lint<br/>Claude, see section 3]
+    TH --> A[Animate<br/>Wan 2.2 TI2V-5B<br/>N takes per shot]
+    A --> G{Metric gate<br/>then judge}
+    G -- all takes fail --> TH
+    G -- best usable take --> R[Render<br/>ffmpeg]
+    W --> TL[Timeline<br/>shot = narration line]
+    TL --> R
+    M[Music<br/>ACE-Step 1.5] --> R
+    R --> O[short-animated.mp4<br/>captions, crossfades,<br/>-14 LUFS]
+    O --> HR{Owner review<br/>just review}
+    HR -- labels --> EV[eval-gate<br/>+ lessons]
+    EV --> LK[(Data lake<br/>just lake)]
+    LK -- curated context --> TH
+    LK -- curated context --> G
+```
+
+| Stage | Model or tool | Licence | Runs in |
+|---|---|---|---|
+| Stills | FLUX.1 schnell via mflux (4-bit) | Apache 2.0 | `.venv` (MLX) |
+| Still edits | Qwen-Image-Edit | Apache 2.0 | `~/code/video-gen/.venv` (torch) |
+| Narration | Chatterbox, cloned from our own Kokoro take | MIT | `~/code/chatterbox` |
+| Word timings | faster-whisper | MIT | `.venv` |
+| Music | ACE-Step 1.5 | MIT | `~/code/ace-step` |
+| Animation | Wan 2.2 TI2V-5B, 704x1280, 24 fps, 40 steps | Apache 2.0 | `~/code/video-gen/.venv` |
+| Quality gate | CLIP ViT-L/14, LAION aesthetic head, OpenCV, OWLv2, SAM 2.1 tiny | MIT / Apache 2.0 | `~/code/video-gen/.venv` |
+| Thinker and judge | Claude via the `claude` CLI (`claude -p`) | Anthropic subscription | the `claude` CLI on the Mac |
+| Render | ffmpeg (xfade, zoompan, loudnorm) | LGPL/GPL tool, called as a program | system |
+| Data lake | Delta (delta-rs), Lance, VersityGW (local S3) | Apache 2.0 | `.venv`, Homebrew |
+
+## 2. Code layout (hexagonal)
+
+The studio is split into ports and adapters, so a model can be swapped (local GPU, cloud GPU, paid API) without touching the application logic. Heavy models run as **worker scripts in their own virtual environments**: the studio calls them as subprocesses and reads one JSON line back. It never imports torch itself.
+
+```mermaid
+flowchart TB
+    CLI["main.py + justfile<br/>(just shots / animate / render ...)"] --> APP
+
+    subgraph APP[application: use cases]
+        direction LR
+        gs[generate_shots] ~~~ es[edit_shots] ~~~ an[animate_shots] ~~~ pt[plan_timeline] ~~~ rv[render_video] ~~~ bl[build_lake]
+    end
+
+    APP --> DOM
+    subgraph DOM[domain: pure rules, unit tested]
+        direction LR
+        cq[clip_quality<br/>gate thresholds, best-of-N] ~~~ tr[transitions<br/>segment lengths, frame counts] ~~~ cap[captions] ~~~ sh[shots] ~~~ ctx[context, scd, retention, budget<br/>data lake rules]
+    end
+    DOM --> MOD[models: dataclasses<br/>ClipScore, Shot, Timeline, Word ...]
+
+    APP --> PORTS
+    subgraph PORTS[ports: interfaces]
+        direction LR
+        p1[ImageGenerator] ~~~ p2[ImageEditor] ~~~ p3[VideoAnimator] ~~~ p4[ClipScorer] ~~~ p5[VoiceSynthesizer] ~~~ p6[VideoRenderer] ~~~ p7[Lake]
+    end
+
+    PORTS -. implemented by .-> ADP
+    subgraph ADP[adapters]
+        direction LR
+        a1[flux_mlx] ~~~ a2[qwen_edit] ~~~ a3[wan_animator] ~~~ a4[clip_scorer] ~~~ a5[chatterbox_voice] ~~~ a6[ffmpeg_renderer] ~~~ a7[delta_lance_lake]
+    end
+    a7 -->|S3 API| s3[(local S3 server now,<br/>R2 or S3 later)]
+
+    a3 -->|subprocess| w1[wan_worker.py<br/>video-gen venv]
+    a4 -->|subprocess| w2[clip_score_worker.py<br/>video-gen venv]
+    a5 -->|subprocess| w3[chatterbox_worker.py<br/>chatterbox venv]
+```
+
+| Folder | Holds | Rule |
+|---|---|---|
+| `src/models` | frozen dataclasses | no logic |
+| `src/domain` | pure functions (gate, timing, captions) | no I/O; fully unit tested |
+| `src/ports` | `Protocol` interfaces | one file per port |
+| `src/application` | use cases that wire ports and domain | no model code |
+| `src/adapters` | real implementations and worker scripts | the only place that touches models, files, ffmpeg |
+| `tests/` | pytest with fake adapters | runs without any model (`just check`) |
+
+## 3. The learning loop: thinker → generate → gate → judge → human → eval
+
+Video models drift toward what they expect: a headless chicken grows its head back, a body swells, a crowd loses arms, a still freezes. No single check catches all of it. So every shot passes through 5 layers, and every mistake a human finds becomes an eval case that the earlier layers must catch next time.
+
+```mermaid
+flowchart TD
+    subgraph BEFORE["Before GPU time"]
+        S[Approved still + narration line] --> T["① Thinker<br/>Claude, reads the still<br/>just think"]
+        L[(Lessons<br/>knowledge/lessons.yaml + prompt rules)] --> T
+        T --> PL["Plan<br/>prompt, judge checks,<br/>still edit if needed"]
+        PL --> H1{Owner approves<br/>→ animate.json}
+        H1 --> LINT["② Prompt lint<br/>domain/prompt_rules.py<br/>refuses known-bad phrases"]
+    end
+    subgraph GEN["Generate and check (just animate)"]
+        EG0["eval-gate must be green"] --> W
+        LINT --> W["③ Wan 2.2 TI2V-5B<br/>seeds 1..N, FirstBlockCache"]
+        W --> TK[("Take archive<br/>takes/NN/key-seedK.mp4<br/>manifest.jsonl, never deleted")]
+        TK --> M["④ Metric gate<br/>clip_score_worker"]
+        M -- problems --> R1[rejected, logged]
+        M -- clean --> J["⑤ Judge<br/>Claude looks at a contact sheet<br/>+ first vs last frame"]
+        J -- "severity 3 issue" --> R2[rejected, logged]
+        J -- pass --> P["Pick best<br/>aesthetic + sharpness + drift"]
+        P --> C[clips/NN.mp4]
+    end
+    subgraph AFTER["Render, review, learn"]
+        C --> RN["Render<br/>crossfades, captions, music"]
+        RN --> HR["⑥ Owner review<br/>just review 'm:ss note' -c category"]
+        HR --> LB[("Labels in manifest")]
+        LB --> EV["⑦ just eval-gate<br/>every labelled bad take rejected?<br/>every good take passed?"]
+        EV --> GR[docs/gate-results.md]
+        LB --> PP[("datasets/preference_pairs.jsonl<br/>for a later Wan DPO")]
+        EV -. "a miss: add a metric, judge rule or check" .-> M
+        HR -. "new lesson" .-> L
+    end
+```
+
+| Step | Component | Model / tool | File | Catches |
+|---|---|---|---|---|
+| ① Thinker | plans motion, judge checks and still edits | Claude (`claude -p`, Read) | `adapters/claude_thinker.py`, `just think` | asking for the wrong thing: "stands upright", a tool not at its target, crowds |
+| ② Prompt lint | lessons as regex rules | none | `domain/prompt_rules.py` | known-bad phrases, before GPU time |
+| ③ Generate | best-of-N takes | Wan 2.2 TI2V-5B | `adapters/wan_worker.py` | |
+| Take archive | every take, scores, verdicts, labels | none | `takes/manifest.jsonl`, `domain/takes.py` | nothing is lost; the eval set and training data |
+| ④ Metric gate | cheap numeric checks | CLIP, LAION aesthetic, Farnebäck, OWLv2 + SAM 2.1 | `adapters/clip_score_worker.py`, `domain/clip_quality.py` | red regrowth, white heads (partly), melting, frozen, chaos, morph, sinking |
+| ⑤ Judge | a vision check of each take | Claude (`claude -p`, Read) | `adapters/claude_judge.py`, `judge.txt` per project | tiny beaks, swelling, missing actions, lost limbs, intruders, steam |
+| ⑥ Owner review | the final say | a human | `just review` | everything else |
+| ⑦ Eval | regression test for ④ and ⑤ | the same as ④ and ⑤ | `application/eval_gate.py`, `just eval-gate` | the gate getting worse, or never learning |
+
+| Score | How it is measured | Catches |
+|---|---|---|
+| regrowth | rise in strongly red pixels (comb, wattles) against frame 1 | a red head growing back |
+| head | rise in CLIP zero-shot "chicken head" vs "headless chicken" | a white head growing back |
+| drift | lowest CLIP similarity of any frame to the still | melting, the scene turning into something else |
+| motion | mean Farnebäck optical flow at 256 px wide | chaos (> 3.0), frozen (< 0.05) |
+| peak_motion | mean over frames of the 99th percentile of flow | frozen shots where nothing really moves (< 0.3; shot 8 scored 0.25) |
+| aesthetic | LAION aesthetic predictor on CLIP ViT-L/14 | ranking |
+| sharpness | Laplacian variance relative to the still | ranking |
+| grow / shrink | subject found with OWLv2 (`subject.txt`), tracked with SAM 2.1 tiny; mask area vs frame 1 | morph (1.81x), sinking (0.14x); a real wing flap stays at 1.5x |
+
+**Judge verdicts:** each issue gets a category (`domain/takes.CATEGORIES`) and a severity:
+- 3 means a casual viewer would notice it on a phone, and fails the take;
+- 2 means it shows when pausing;
+- 1 means pixel-peeping.
+
+An earlier "when unsure, fail it" judge failed every good take.
+
+**Why both thinker and judge:** most failures come from the request, not the seed. The thinker prevents them; the judge catches what metrics cannot measure. In round 2, the shot 5 body rose while its area changed only 1.05x, and the shot 1 beak was a few pixels.
+
+### Context engineering: what goes into the thinker's and judge's prompt
+
+After an hour of runs, a naive prompt fills with retries, old rules and unchecked labels. Each of the four ways a
+long context fails has one fix, implemented in `src/domain/context.py` over the [data lake](data-lake.md):
+
+| Failure | What happens | Fix |
+|---|---|---|
+| Poisoning | a wrong label or note keeps steering later calls | **validate**: only owner-confirmed labels become examples |
+| Distraction | the history of retries crowds out the task | **compact**: one summary line per shot |
+| Confusion | irrelevant lessons and tools | **curate**: lessons by role and shot tags, capped; the Read tool only |
+| Clash | two versions of a rule or verdict | **prune**: the feature store keeps only current versions (SCD1) |
+
+## 4. Timeline and transitions
+
+Each narration line is one shot. Whisper word timings give each line's cue time. Shots meet in 0.4 s crossfades **centred on the narration cue**, so the picture changes exactly when the sentence does, and there is no black frame between shots.
+
+- `domain/transitions.segment_seconds` gives each segment half a fade of overlap per neighbour, so the total length is unchanged.
+- `domain/transitions.frames_for` picks the Wan clip length per shot: enough frames to cover the segment at no more than 1.5x slow-down, rounded to 4n+1 and clamped to 49–121.
+- `adapters/ffmpeg_renderer.crossfade_graph` chains `xfade` filters at offsets `start_k - start_0 - fade/2`.
+
+## 5. Project files
+
+```
+projects/<topic>/
+  narration.txt   one line per shot
+  prompts.txt     one image prompt per shot
+  animate.json    motion prompt per shot, or {"prompt": ..., "checks": [...]} (no "bird" words for Mike)
+  shot_plans.json the thinker's proposals (approve, then copy into animate.json)
+  subject.txt     what the gate tracks, e.g. "a white chicken"
+  judge.txt       project rules for the judge, e.g. "Mike is HEADLESS"
+  fixes.json      caption spelling fixes
+  shots/          stills and picks        (git-ignored media)
+  takes/          NN/<key>-seedK.mp4 every take ever made (git-ignored), manifest.jsonl (committed)
+  clips/          NN.mp4: copies of the picked takes that the renderer uses
+  build/          renders                 (git-ignored)
+```
+
+Media files are not committed; only text, prompts and scores are.
+
+## 6. Runtime on the Mac
+
+| Step | Time | Memory peak |
+|---|---|---|
+| FLUX still, 4-bit | about 30 s | 18.6 GB |
+| Wan 2.2, 121 frames at 704x1280, 40 steps | 35–60 min | 26.9 GB (swaps on 24 GB) |
+| Clip scoring | about 30 s, plus 1–2 min for subject tracking (CPU) | about 3 GB |
+| Final render | about 2 min | small |
+
+A full 17-shot animated Short is an overnight job on one Mac. The hosting plan moves the Wan step to a rented GPU (an RTX 4090 at about $0.34/h does a take in a few minutes).

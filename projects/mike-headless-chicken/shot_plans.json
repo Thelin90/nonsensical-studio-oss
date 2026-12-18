@@ -1,0 +1,78 @@
+{
+ "1": {
+  "prompt": "The white feathered figure walks side-on to the left and takes one slow, calm step forward on its two legs; the open dark stump at the top of its neck stays hollow and empty; its body and tail keep their shape; low dust drifts across the dry farmyard; slow camera push-in.",
+  "checks": [
+   "In every frame, is the top of the neck still an open, empty stump with no head, beak, comb, wattle or eye on it or behind it?",
+   "Does the white figure have exactly two legs in every frame, with its body the same size and shape as in the first frame?",
+   "Does the figure visibly lift a foot or step forward to the left during the clip?"
+  ],
+  "risks": [
+   "The last take had lots of motion (feathers ruffling in the wind plus a step), and the head grew back during it. This prompt keeps the figure calm and moves the wind into the dust instead. Even so, a head may still grow from the stump, so check the strip around 0:03 by eye.",
+   "Walking can give it an extra leg or a blurred foot. Keep 'head, beak, comb, three legs, extra legs, turning around' in the negative prompt.",
+   "Naming the 'stump' may make Wan add detail to the neck. If it does, drop that part of the sentence and rely on the still.",
+   "The small figures in the right background could move or melt. They are tiny, so this is probably fine, but check the edge of the frame."
+  ],
+  "still_edit": null
+ },
+ "5": {
+  "prompt": "the white feathered figure sits calmly in the wooden crate, its one leg hanging over the front edge, and gently ruffles its tail feathers, the hanging lantern sways slightly on its chain and its flame flickers, the moon drifts slowly down toward the dark trees as the sky turns pale toward dawn, slow camera push-in",
+  "checks": [
+   "Is the white feathered body the same size and height in the crate in the last frame as in the first, with nothing rising out of the crate?",
+   "Does the neck still end in an open dark stump in every frame, with no head, beak, comb, wattle or yellow/orange shape at or behind it?",
+   "Does the lantern flame or the sky visibly change between the first and last frame, such as flicker, swaying or the sky getting lighter?"
+  ],
+  "risks": [
+   "The body may still swell or lift out of the crate. Ruffling feathers adds fluff, and Wan may read that as growth.",
+   "The moon is a round pale shape near the stump. A moving moon or a brightening sky could make Wan invent a head shape behind the neck.",
+   "A big light change toward dawn may trip the drift check or wash out the warm lantern look. If it does, drop the dawn clause and keep only the lantern and the moon.",
+   "The subject may sink into the crate. 'Upright' and 'stands' are now banned, so the hanging leg is the only anchor."
+  ],
+  "still_edit": null
+ },
+ "8": {
+  "prompt": "the crouching farmer laughs with his shoulders shaking, then lifts his hand up off his knee and away to tip his hat brim back, the white feathered figure beside him keeps calm while only its tail feathers ruffle in the breeze, dust drifts low across the yard, slow camera push-in",
+  "checks": [
+   "Does the farmer visibly move between the first and last frames (laughing, shoulders shaking or his hand going up to his hat brim)?",
+   "Does the white feathered figure stay headless with the same body size and shape as in the still, with exactly two legs and no head, beak, comb or yellow/orange shape at the open neck?",
+   "Does the farmer's hand stay off the white feathered figure for the whole clip?"
+  ],
+  "risks": [
+   "The farmer's hand starts right next to the body, so on the way up it could brush the figure or the open neck and blend the two (contact morph); 'up and away' is there to pull it clear",
+   "If the arm sweeps past the neck stump, Wan may grow something out of the opening (head_regrowth)",
+   "The hat-tip gesture may come out as a vague arm blur or a hand that melts into the hat brim",
+   "With more motion overall, the figure is more likely to change shape, so pick a calmer take by eye if any take shows the figure swelling"
+  ],
+  "still_edit": null
+ },
+ "9": {
+  "prompt": "The farmer's thumb presses the rubber bulb of the glass eyedropper, whose tip sits just above the dark open neck, and one clear drop falls into the neck opening; his other hand rests flat on the tabletop; the white feathered figure ruffles only its tail feathers; the lamp light flickers warmly; slow camera push-in.",
+  "checks": [
+   "Is the eyedropper's tip directly above the dark neck opening, pointing down into it, in every frame?",
+   "Do both of the farmer's hands stay off the white feathered body for the whole clip, with one hand on the eyedropper and the other on the tabletop?",
+   "Does the body stay headless, with the open dark neck stump and the same size and shape as in the first frame?"
+  ],
+  "risks": [
+   "The tip next to the neck stump may read as contact and blend the eyedropper into the body (contact morph). The edit keeps a small gap and the prompt says 'just above'.",
+   "The drop falling into the neck could draw liquid or a shape up out of the stump, which could look like regrowth. Only one small clear drop is asked for.",
+   "A hand near the subject may still drift down and grab the body, as in the last take. The other hand is placed on the tabletop in both the edit and the prompt.",
+   "The eyedropper in the current still looks like a pen with a black band. If the edit doesn't fix that, Wan may treat it as a pen and start writing.",
+   "With so little motion the clip may freeze. The bulb press, the tail ruffle, the lamp flicker and the push-in are there to keep peak motion above the frozen threshold."
+  ],
+  "still_edit": "Lower the farmer's right hand so a clear glass eyedropper with a red rubber bulb points straight down, its tip a finger-width above the centre of the dark open neck stump and not touching it; move his left hand so it rests flat on the tabletop beside the box, away from the body; keep the headless white body, the box, the lamp and everything else unchanged."
+ },
+ "18": {
+  "prompt": "Colourful bunting flutters gently in the breeze above the festival street while the few people nearest the camera stay where they stand, smiling and chatting; the bearded old man in the hat nods slowly, the boy in front glances up, and the camera pushes in slowly, with nobody new entering the frame.",
+  "checks": [
+   "Do the people nearest the camera, including the man in the blue shirt and cap, keep both arms and hands whole in every frame?",
+   "Are the people in the last frame the same as in the first frame, with no new person running or walking in?",
+   "Does the bunting visibly flutter or sway between the first and last frame?"
+  ],
+  "risks": [
+   "Background figures may still melt or merge because the still is packed with people; at phone size only the front row really matters.",
+   "Waving or other arm gestures are left out on purpose because arms melted in the last take, so the shot may feel quiet. The bunting and the push-in provide the motion.",
+   "Mike is not in this still, so the CLIP head check may give a false positive. If the take looks clean, accept it by eye and record the override in clips/overrides.json.",
+   "The red-and-white striped shirt on the left and the red pennants could trigger the regrowth metric (a known false positive)."
+  ],
+  "still_edit": null
+ }
+}

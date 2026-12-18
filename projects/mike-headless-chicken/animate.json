@@ -1,0 +1,65 @@
+{
+ "1": {
+  "prompt": "The white feathered figure stands side-on on its two legs and scratches the dry ground with one foot: the claws dig in and drag backwards twice, kicking up a little dirt right behind the foot, then the foot is set down again; its wings stay folded flat against its sides; its tail feathers and the soft feathers on its back flutter and lift lightly the whole time, only the feathers; the open dark stump at the top of its neck stays hollow and empty; the rest of the ground, the barn and the sky remain calm and unchanged; slow camera push-in.",
+  "checks": [
+   "In every frame, is the top of the neck still an open, empty stump with no head, beak, comb, wattle or eye on it or behind it?",
+   "Does the white figure have exactly two legs in every frame, with its body the same size and shape as in the first frame?",
+   "Do the wings stay folded flat against the body in every frame, with no feathers or wing tips hanging down below the belly?",
+   "Do the tail feathers and the feathers on the back visibly flutter during the clip?",
+   "Does one foot visibly scratch or dig at the ground during the clip?",
+   "Does the ground stay still everywhere except a little dirt right at the scratching foot, with no dust or sand streaming across the frame?"
+  ]
+ },
+ "2": "the farmer shifts his grip on the axe handle and glances around, the brown hens peck and strut around his boots, dust drifts in the warm afternoon light, slow camera push-in",
+ "3": "the stern elderly woman in the doorway raises her chin disapprovingly, the young farmer beside her smiles nervously and fidgets, a gentle breeze moves her dress, slow camera push-in",
+ "4": "the white feathered figure walks calmly forward across the farmyard on its long pale legs, the farmer in the background stares and slowly lowers his axe, dust drifts, slow camera tracking",
+ "5": {
+  "prompt": "the white feathered figure sits calmly in the wooden crate, its one leg hanging over the front edge, and gently ruffles its tail feathers, the hanging lantern sways slightly on its chain and its flame flickers, the moon drifts slowly down toward the dark trees as the sky turns pale toward dawn, slow camera push-in",
+  "checks": [
+   "Is the white feathered body the same size and height in the crate in the last frame as in the first, with nothing rising out of the crate?",
+   "Does the neck still end in an open dark stump in every frame, with no head, beak, comb, wattle or yellow/orange shape at or behind it?",
+   "Does the lantern flame or the sky visibly change between the first and last frame, such as flicker, swaying or the sky getting lighter?"
+  ]
+ },
+ "6": "morning mist drifts slowly across the farmyard, the hens in the background peck at the grain, the white feathered figure in front stays exactly as it is while its fluffy white feathers ruffle in the breeze, slow camera push-in",
+ "7": "the white feathered figure on the fence post puffs up and flaps its white wings, tail feathers ruffle in the wind, warm sunrise glow, slow camera push-in",
+ "8": {
+  "prompt": "the crouching farmer laughs with his shoulders shaking, then lifts his hand up off his knee and away to tip his hat brim back, the white feathered figure beside him keeps calm while only its tail feathers ruffle in the breeze, dust drifts low across the yard, slow camera push-in",
+  "checks": [
+   "Does the farmer visibly move between the first and last frames (laughing, shoulders shaking or his hand going up to his hat brim)?",
+   "Does the white feathered figure stay headless with the same body size and shape as in the still, with exactly two legs and no head, beak, comb or yellow/orange shape at the open neck?",
+   "Does the farmer's hand stay off the white feathered figure for the whole clip?"
+  ]
+ },
+ "9": {
+  "prompt": "The farmer concentrates calmly and squeezes the black rubber bulb pinched between his thumb and fingertips; a single clear drop slowly forms at the glass tip, then falls straight down into the dark hole at the top of the white body; right after the drop goes in, the white feathered figure gives one small, satisfied ruffle of its tail feathers; his other hand stays resting on the edge of the crate; the warm lamp light flickers softly; slow camera push-in towards the dropper and the hole.",
+  "checks": [
+   "Is the eyedropper's bulb held between the farmer's thumb and fingertips in every frame, never in front of a closed fist or floating beside the hand?",
+   "In frame order, does a drop form at the glass tip and then fall downward into the hole (never moving back up into the dropper)?",
+   "Do the tail feathers ruffle a little during the clip?",
+   "Do both of the farmer's hands stay off the white body for the whole clip?",
+   "Does the body stay headless, with a clean white edge around the dark hole (no grey or brown rim), and the same size and shape as in the first frame?"
+  ],
+  "gate": {
+   "min_motion": 0.02,
+   "min_peak_motion": 0.15,
+   "max_head": 0.5
+  }
+ },
+ "10": "the scientist in the white lab coat leans in and makes notes while studying the calm white feathered figure on the table, soft window light, slow camera push-in",
+ "11": "an old printed chart pinned flat on a wall, dust drifts through a warm sunbeam in front of it, the light slowly brightens, slow steady camera push-in, empty room, nobody in frame",
+ "12": "the crowd outside the striped circus tent shuffles forward with coins in hand, the promoter in the striped suit waves people inside, the banner flaps in the wind, smoke drifts",
+ "13": "a bright white light pulses once across the scene, the white feathered figure stands proudly on the velvet cushion while its fluffy feathers ruffle, nobody else in frame, slow steady camera push-in",
+ "14": "the grinning farmer flips through the thick stack of dollar bills counting them, the white feathered figure beside him shifts its weight, warm window light, slow camera push-in",
+ "15": "the worried farmer and his wife lean over the straw-lined box, she searches through the straw with her hands, the sign outside the window flickers, dim night, slow camera push-in",
+ "16": "the worried woman frantically rummages through the open suitcase, tossing clothes aside, dim motel room at night, handheld camera",
+ "17": "the farmer leaning on the fence shrugs innocently with his hands in his pockets, the neighbours whisper to each other, tall grass sways in the wind, slow camera push-in",
+ "18": {
+  "prompt": "Colourful bunting flutters gently in the breeze above the festival street while the few people nearest the camera stay where they stand, smiling and chatting; the bearded old man in the hat nods slowly, the boy in front glances up, and the camera pushes in slowly, with nobody new entering the frame.",
+  "checks": [
+   "Do the people nearest the camera, including the man in the blue shirt and cap, keep both arms and hands whole in every frame?",
+   "Are the people in the last frame the same as in the first frame, with no new person running or walking in?",
+   "Does the bunting visibly flutter or sway between the first and last frame?"
+  ]
+ }
+}

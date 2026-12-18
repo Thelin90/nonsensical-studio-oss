@@ -1,0 +1,43 @@
+[project]
+name = "nonsensical-studio"
+version = "0.1.0"
+description = "Local open-model pipeline for animated history Shorts, with a quality gate and vision judges"
+requires-python = ">=3.12"
+dependencies = [
+    "mflux",
+    "mlx-audio",
+    "misaki[en]",
+    "faster-whisper",
+    "pillow",
+    "numpy",
+    "pytrends",
+    "fastapi",
+    "uvicorn",
+    "deltalake>=1.7",  # data lake tables (docs/data-lake.md)
+    "pylance>=15",  # Lance search table, BM25
+    "pyarrow>=26",
+    "pyyaml",
+    "duckdb>=2.0",  # lake explorer: native Delta + Lance SQL
+    "yt-dlp>=2026.12.12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "mypy", "pre-commit"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+explicit_package_bases = true
+ignore_missing_imports = true
+warn_unused_ignores = true
