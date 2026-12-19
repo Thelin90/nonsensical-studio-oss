@@ -1,0 +1,71 @@
+import duckdb
+import pytest
+
+from domain.lake.obt import assets_view, entity_view, facet_kind, grain_key, grain_table, where
+
+
+def test_obt_views_run_on_the_feature_store() -> None:
+    db = duckdb.connect()
+    db.execute("CREATE SCHEMA feature_store")
+    db.execute(
+        "CREATE TABLE feature_store.entity_media AS SELECT * FROM (VALUES "
+        "('p/t1.mp4','p','take','video',1,2,85,'recorded','walks',NULL,2000000,'raw/t1.mp4'),"
+        "('p/s1.png','p','still','image',1,NULL,NULL,NULL,NULL,NULL,1000000,'raw/s1.webp')) "
+        "t(entity_id,project_id,kind,type,shot,seed,frames,prompt_source,prompt_text,still_media_id,bytes,uri)"
+    )
+    db.execute(
+        "CREATE TABLE feature_store.feat_shot AS SELECT 'p' project_id, 1 shot, 'Mike walks' line, "
+        "'[\"walk\"]' tags, 'p/t1.mp4' picked_entity_id, 'p/t1.mp4' final_entity_id, 'owner-by-eye' picked_by, "
+        "'liked it' pick_note"
+    )
+    db.execute(
+        "CREATE TABLE feature_store.asset_sheet AS SELECT 'p/t1.mp4' entity_id, 'processed/t1.sheet.webp' "
+        "sheet_uri, 'processed/t1.ends.webp' ends_uri, 'v1' group_version"
+    )
+    db.execute("CREATE TABLE feature_store.feat_media AS SELECT * FROM (VALUES "
+               "('p/t1.mp4','clip_drift','drift',0.9,NULL),('p/t1.mp4','review','label',NULL,'bad')) "
+               "t(entity_id,feature_group,feature_name,value_num,value_text)")  # fmt: skip
+    videos = db.execute(entity_view("video", [("clip_drift", "drift", False), ("review", "label", True)])).fetchall()
+    cols = [d[0] for d in db.description]
+    row = dict(zip(cols, videos[0], strict=True))
+    assert len(videos) == 1 and row["clip_drift__drift"] == 0.9 and row["review__label"] == "bad"
+    assert row["in_short"] is True and row["picked_by"] == "owner-by-eye" and row["pick_note"] == "liked it"
+    assert row["is_picked"] is True and row["mb"] == 2.0 and row["sheet_uri"] == "processed/t1.sheet.webp"
+    images = db.execute(entity_view("image", [])).fetchall()
+    assert len(images) == 1 and images[0][cols.index("is_picked")] is None
+    assets = db.execute(assets_view(None)).fetchall()
+    assert sorted(a[2] for a in assets) == ["ends", "sheet"] and all(a[7] is True for a in assets)
+
+
+def test_where_compiles_filters_and_rejects_unknown_columns() -> None:
+    cols = {"entity_id", "kind", "clip_drift__drift", "prompt_text", "project_id"}
+    sql = where(
+        {"clip_drift__drift": {"min": 0.8, "max": 1}, "kind": {"in": ["take", None]},
+         "prompt_text": {"contains": "o'k"}, "_search": {"text": "wing", "mode": "ann"}},
+        cols, "entity_id",
+    )  # fmt: skip
+    assert '"clip_drift__drift" >= 0.8' in sql and '"clip_drift__drift" <= 1.0' in sql
+    assert '("kind" IN (\'take\') OR "kind" IS NULL)' in sql
+    assert "ILIKE '%o''k%'" in sql
+    assert "\"entity_id\" IN (SELECT ref_id FROM ann_images('wing', k := 500))" in sql
+    assert where({"kind": {"in": []}}, cols, "entity_id") == "false"
+    assert where({"kind": {"in": ["take"]}}, cols, "entity_id", skip="kind") == "true"
+    with pytest.raises(ValueError):
+        where({"x; drop": {"min": 1}}, cols, "entity_id")
+
+
+def test_facet_kind() -> None:
+    assert facet_kind("clip_drift__drift", "DOUBLE", 70) == "range"
+    assert facet_kind("gate_rules__passed", "DOUBLE", 2) == "chips"
+    assert facet_kind("kind", "VARCHAR", 4) == "chips"
+    assert facet_kind("prompt_text", "VARCHAR", 90) == "text"
+    assert facet_kind("uri", "VARCHAR", 300) is None
+    assert facet_kind("claude_judge__reasons", "VARCHAR", 20, max_len=900) == "text"
+    assert facet_kind("claude_judge__categories", "VARCHAR", 9, max_len=40, is_list=True) == "tags"
+    sql = where({"claude_judge__categories": {"has": ["limb_loss"]}}, {"claude_judge__categories"}, "entity_id")
+    assert sql == "list_has_any(from_json(\"claude_judge__categories\", '[\"VARCHAR\"]'), ['limb_loss'])"
+
+
+def test_grain_tables() -> None:
+    assert [grain_table(t) for t in ("image", "video", "clip")] == ["obt_images", "obt_videos", "obt_clips"]
+    assert grain_key({"asset_id", "entity_id"}) == "asset_id" and grain_key({"entity_id"}) == "entity_id"

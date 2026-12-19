@@ -89,7 +89,7 @@ A new table appears only when the grain (what one row is about) is different.
 5. The feature store tables are rebuilt from the current bronze rows and written only if they changed. Running it
    twice writes nothing the second time.
 
-**A context window is built** (`src/domain/context.py`)
+**A context window is built** (`src/domain/llm/context.py`)
 1. **Curate:** the shot's tags come from its narration, prompt and checks. Only lessons for this role (thinker or
    judge) with matching tags are kept, up to 8 lessons or 1,500 characters.
 2. **Validate:** only labels the owner confirmed become examples. Claude's own by-eye labels stay pending.
@@ -234,7 +234,7 @@ Plain `http` is only accepted for a server on this machine.
 4. Paste the endpoint and keys into `lake.env` yourself.
 5. Copy the bucket over and run `just lake`.
 
-**Never leave the free tier** (`src/domain/budget.py`):
+**Never leave the free tier** (`src/domain/lake/budget.py`):
 - On a cloud bucket, every call is counted per month in a local ledger.
 - A call that would pass **half** of any free limit is refused before it is sent: 5 of 10 GB stored, 500k of 1M
   writes, 5M of 10M reads.
@@ -251,7 +251,7 @@ Plain `http` is only accepted for a server on this machine.
 
 The **Shorts** mode of the explorer shows every version of a project's short. A version is the lineup (shot to
 take) after a burst of picks: one job run, one review session by Claude, or one choice by the owner. They are
-rebuilt by replaying the pick events in `takes/manifest.jsonl` (`domain/short_versions.py`). Two lineups are
+rebuilt by replaying the pick events in `takes/manifest.jsonl` (`domain/explorer/short_versions.py`). Two lineups are
 pinned on top:
 
 - **harness:** what the job alone would ship (gate and judge, no eyes);
@@ -287,7 +287,7 @@ progress change, closed when the job ends). Jobs live in memory; finished ones a
 Every page answers its main question first in one sentence, gives each item one plain verdict, and keeps the
 numbers one click away (progressive disclosure):
 
-- **Verdicts** use the same words everywhere, served by `GET /api/words` from `domain/inference.py`: your label
+- **Verdicts** use the same words everywhere, served by `GET /api/words` from `domain/explorer/inference.py`: your label
   first, then the Claude judge, then the automatic check ("✗ The head grows back", "✓ Passed the checks and the
   judge", "★ in the short").
 - **Explore** cards show the shot, the seed and the verdict; the Inspector opens with the verdict, and every score
@@ -298,11 +298,11 @@ numbers one click away (progressive disclosure):
 
 ## Jobs tab
 
-Answers three questions, most important first (`GET /api/inference`, `adapters/inference_status.py`, wording in
-`domain/inference.py`):
+Answers three questions, most important first (`GET /api/inference`, `adapters/explorer/inference_status.py`, wording in
+`domain/explorer/inference.py`):
 
 1. **What is running and when will it be done?** One sentence at the top ("Animating shot 9 of mike headless
-   chicken: take 2 of 3, about 12 min left (done around 12:25)"). Below it, a card per running job drawn as a flow (`domain/inference.job_dag`): "Before
+   chicken: take 2 of 3, about 12 min left (done around 12:25)"). Below it, a card per running job drawn as a flow (`domain/explorer/inference.job_dag`): "Before
    animating" (prompt lint, then the judge re-checked against your labels), then one lane per shot with its takes
    and "Pick the best". Each step is done, failed (with the reason), running (pulsing, saying whether it uses the
    GPU) or waiting. The GPU box says what is using it, or why it is idle, a progress bar from the median of recent runs with

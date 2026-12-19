@@ -3,13 +3,18 @@
 from pathlib import Path
 from typing import Any
 
-from models.script import Script
-from models.timeline import Timeline
-from models.word import Word
+from models.render.timeline import Timeline
+from models.script.script import Script
+from models.script.word import Word
+
+
+def words_from(text: str, step: float = 0.5) -> list[Word]:
+    """Word timings for a text, one word every `step` seconds."""
+    return [Word(t, i * step, i * step + step * 0.8) for i, t in enumerate(text.split())]
 
 
 class Calls(list[str]):
-    pass
+    """What the fakes were asked to do, in order."""
 
 
 class FakeRepo:

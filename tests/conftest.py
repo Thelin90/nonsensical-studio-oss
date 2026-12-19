@@ -1,5 +1,42 @@
-import sys
-from pathlib import Path
+"""Fixtures shared by every test. Data that only one test file needs stays in that file."""
 
-# make tests/ importable (fakes.py, shared fixtures in test_domain.py)
-sys.path.insert(0, str(Path(__file__).parent))
+from typing import Any
+
+import pytest
+import yaml
+
+from config import ROOT
+from models.script.script import Script
+from models.script.word import Word
+from tests.fakes import Calls, words_from
+
+
+@pytest.fixture
+def narration() -> str:
+    """Three sentences, so three shots."""
+    return "So the army sent guns. The emus scattered fast. The emus won."
+
+
+@pytest.fixture
+def words(narration: str) -> list[Word]:
+    """The narration as spoken, one word every half second."""
+    return words_from(narration)
+
+
+@pytest.fixture
+def script(narration: str) -> Script:
+    """The narration with one picture prompt per sentence and a hook title."""
+    return Script(narration, ["army", "emus scatter", "emus win"], ["ARMY VS", "EMUS?"])
+
+
+@pytest.fixture
+def calls() -> Calls:
+    """The log the fake adapters write to, in call order."""
+    return Calls()
+
+
+@pytest.fixture
+def lessons() -> list[dict[str, Any]]:
+    """The real lessons file, so a broken lesson fails the tests."""
+    loaded: list[dict[str, Any]] = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    return loaded

@@ -26,7 +26,7 @@ logs/
 # site media and scratch backups
 site/assets/
 *.bak
-lake
+/lake
 
 # secrets (R2 / MinIO keys): never commit
 .env

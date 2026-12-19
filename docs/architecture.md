@@ -95,7 +95,26 @@ flowchart TB
 | `src/ports` | `Protocol` interfaces | one file per port |
 | `src/application` | use cases that wire ports and domain | no model code |
 | `src/adapters` | real implementations and worker scripts | the only place that touches models, files, ffmpeg |
-| `tests/` | pytest with fake adapters | runs without any model (`just check`) |
+| `tests/` | pytest with fake adapters; mirrors `src/` folder for folder | runs without any model (`just check`) |
+
+Inside each layer, the folders follow the stages of the pipeline, so one stage has the same name everywhere. For
+example, animation is `models/animation`, `domain/animation`, `ports/animation`, `application/animation` and
+`adapters/animation`. A layer only has the folders it needs.
+
+| Folder | Stage |
+|---|---|
+| `research` | topics, search interest, benchmark channels |
+| `script` | era dossier, narration lines, numbers, packaging lint |
+| `audio` | narrator, word timings, music |
+| `stills` | painting, editing and judging stills, subject identity |
+| `animation` | Wan takes, metric gate, take log, prompt lint, eval gate |
+| `render` | timeline, shots, captions, transitions, ffmpeg, thumbnail |
+| `llm` | Claude and Qwen calls (thinker, judges, era research), their context and trace log |
+| `lake` | data lake tables, storage budget, feature groups, embeddings, model store |
+| `explorer` | the lake explorer page and API, jobs, comparing versions of a Short |
+| `project` | the project folder on disk, call timing |
+
+`application/make_short.py` sits above the folders because it runs all the stages.
 
 ## 3. The learning loop: thinker → generate → gate → judge → human → eval
 
@@ -108,7 +127,7 @@ flowchart TD
         L[(Lessons<br/>knowledge/lessons.yaml + prompt rules)] --> T
         T --> PL["Plan<br/>prompt, judge checks,<br/>still edit if needed"]
         PL --> H1{Owner approves<br/>→ animate.json}
-        H1 --> LINT["② Prompt lint<br/>domain/prompt_rules.py<br/>refuses known-bad phrases"]
+        H1 --> LINT["② Prompt lint<br/>domain/animation/prompt_rules.py<br/>refuses known-bad phrases"]
     end
     subgraph GEN["Generate and check (just animate)"]
         EG0["eval-gate must be green"] --> W
@@ -135,14 +154,14 @@ flowchart TD
 
 | Step | Component | Model / tool | File | Catches |
 |---|---|---|---|---|
-| ① Thinker | plans motion, judge checks and still edits | Claude (`claude -p`, Read) | `adapters/claude_thinker.py`, `just think` | asking for the wrong thing: "stands upright", a tool not at its target, crowds |
-| ② Prompt lint | lessons as regex rules | none | `domain/prompt_rules.py` | known-bad phrases, before GPU time |
-| ③ Generate | best-of-N takes | Wan 2.2 TI2V-5B | `adapters/wan_worker.py` | |
-| Take archive | every take, scores, verdicts, labels | none | `takes/manifest.jsonl`, `domain/takes.py` | nothing is lost; the eval set and training data |
-| ④ Metric gate | cheap numeric checks | CLIP, LAION aesthetic, Farnebäck, OWLv2 + SAM 2.1 | `adapters/clip_score_worker.py`, `domain/clip_quality.py` | red regrowth, white heads (partly), melting, frozen, chaos, morph, sinking |
-| ⑤ Judge | a vision check of each take | Claude (`claude -p`, Read) | `adapters/claude_judge.py`, `judge.txt` per project | tiny beaks, swelling, missing actions, lost limbs, intruders, steam |
+| ① Thinker | plans motion, judge checks and still edits | Claude (`claude -p`, Read) | `adapters/llm/claude_thinker.py`, `just think` | asking for the wrong thing: "stands upright", a tool not at its target, crowds |
+| ② Prompt lint | lessons as regex rules | none | `domain/animation/prompt_rules.py` | known-bad phrases, before GPU time |
+| ③ Generate | best-of-N takes | Wan 2.2 TI2V-5B | `adapters/animation/wan_worker.py` | |
+| Take archive | every take, scores, verdicts, labels | none | `takes/manifest.jsonl`, `domain/animation/takes.py` | nothing is lost; the eval set and training data |
+| ④ Metric gate | cheap numeric checks | CLIP, LAION aesthetic, Farnebäck, OWLv2 + SAM 2.1 | `adapters/animation/clip_score_worker.py`, `domain/animation/clip_quality.py` | red regrowth, white heads (partly), melting, frozen, chaos, morph, sinking |
+| ⑤ Judge | a vision check of each take | Claude (`claude -p`, Read) | `adapters/llm/claude_judge.py`, `judge.txt` per project | tiny beaks, swelling, missing actions, lost limbs, intruders, steam |
 | ⑥ Owner review | the final say | a human | `just review` | everything else |
-| ⑦ Eval | regression test for ④ and ⑤ | the same as ④ and ⑤ | `application/eval_gate.py`, `just eval-gate` | the gate getting worse, or never learning |
+| ⑦ Eval | regression test for ④ and ⑤ | the same as ④ and ⑤ | `application/animation/eval_gate.py`, `just eval-gate` | the gate getting worse, or never learning |
 
 | Score | How it is measured | Catches |
 |---|---|---|
@@ -155,7 +174,7 @@ flowchart TD
 | sharpness | Laplacian variance relative to the still | ranking |
 | grow / shrink | subject found with OWLv2 (`subject.txt`), tracked with SAM 2.1 tiny; mask area vs frame 1 | morph (1.81x), sinking (0.14x); a real wing flap stays at 1.5x |
 
-**Judge verdicts:** each issue gets a category (`domain/takes.CATEGORIES`) and a severity:
+**Judge verdicts:** each issue gets a category (`domain/animation/takes.CATEGORIES`) and a severity:
 - 3 means a casual viewer would notice it on a phone, and fails the take;
 - 2 means it shows when pausing;
 - 1 means pixel-peeping.
@@ -167,7 +186,7 @@ An earlier "when unsure, fail it" judge failed every good take.
 ### Context engineering: what goes into the thinker's and judge's prompt
 
 After an hour of runs, a naive prompt fills with retries, old rules and unchecked labels. Each of the four ways a
-long context fails has one fix, implemented in `src/domain/context.py` over the [data lake](data-lake.md):
+long context fails has one fix, implemented in `src/domain/llm/context.py` over the [data lake](data-lake.md):
 
 | Failure | What happens | Fix |
 |---|---|---|
@@ -180,9 +199,9 @@ long context fails has one fix, implemented in `src/domain/context.py` over the 
 
 Each narration line is one shot. Whisper word timings give each line's cue time. Shots meet in 0.4 s crossfades **centred on the narration cue**, so the picture changes exactly when the sentence does, and there is no black frame between shots.
 
-- `domain/transitions.segment_seconds` gives each segment half a fade of overlap per neighbour, so the total length is unchanged.
-- `domain/transitions.frames_for` picks the Wan clip length per shot: enough frames to cover the segment at no more than 1.5x slow-down, rounded to 4n+1 and clamped to 49–121.
-- `adapters/ffmpeg_renderer.crossfade_graph` chains `xfade` filters at offsets `start_k - start_0 - fade/2`.
+- `domain/render/transitions.segment_seconds` gives each segment half a fade of overlap per neighbour, so the total length is unchanged.
+- `domain/render/transitions.frames_for` picks the Wan clip length per shot: enough frames to cover the segment at no more than 1.5x slow-down, rounded to 4n+1 and clamped to 49–121.
+- `adapters/render/ffmpeg_renderer.crossfade_graph` chains `xfade` filters at offsets `start_k - start_0 - fade/2`.
 
 ## 5. Project files
 
