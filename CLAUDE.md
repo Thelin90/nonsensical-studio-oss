@@ -1,0 +1,134 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repo. Read `README.md` for the overview, `docs/architecture.md` for the
+pipeline and the quality gate, and `docs/data-lake.md` before touching the lake.
+
+**This file is also read by the code.** `just think` puts the Animation section below into the thinker's prompt
+(`src/adapters/llm/claude_thinker.py`). Keep that section's heading, and keep it to advice about motion prompts.
+
+## Commands
+
+Everything runs through the `justfile`; `just` lists every recipe. Add a recipe for any new command.
+
+```bash
+just setup                     # .venv (uv, Python 3.12) and pre-commit hooks
+just check                     # ruff, mypy, pytest: no models needed; must pass before a commit
+just fmt                       # format and autofix
+PYTHONPATH=src .venv/bin/python -m pytest -q tests/domain/animation   # one folder of tests
+```
+
+Making a Short, in order:
+
+```bash
+just new <topic>               # scaffold projects/<topic>
+just era <topic>               # sourced era dossier; `shots` and `think` refuse to run without it
+just voice <topic>             # narration and word timings
+just shots <topic>             # stills
+just judge-stills <topic>      # still judge; then `just pick <topic> <shot> <seed>`
+just think <topic> <shots...>  # writes shot_plans.json; the human copies approved plans into animate.json
+just animate <topic> [shots]   # takes, metric gate, judge
+just render <topic> --animated
+just review <topic> "0:23 a third leg" -c limb_loss   # label the take that was on screen
+just eval-gate                 # every labelled take must still be called right
+```
+
+`era`, `think`, `judge-stills`, `animate` and `eval-gate` call Claude through `claude -p`. `shots`, `voice` and
+`animate` load large local models, and an `animate` take can run for up to an hour. Ask before starting these. Use
+`just check` to verify code changes.
+
+## Code layout (hexagonal)
+
+| Folder | Holds | Rule |
+|---|---|---|
+| `src/models` | dataclasses | no logic |
+| `src/domain` | pure rules: gate, timing, lint, context | no I/O; unit tested |
+| `src/ports` | `Protocol` interfaces | one file per port |
+| `src/application` | use cases | uses ports and domain, never imports adapters |
+| `src/adapters` | models, files, ffmpeg, lake, workers | the only layer with I/O |
+| `src/main.py` | the CLI that wires it together | heavy imports go inside each `cmd_*` |
+| `src/config.py` | paths, model settings, animate profiles | the only place for machine paths |
+
+- **Each layer is split by pipeline stage, with the same folder names:** `research`, `script`, `audio`, `stills`,
+  `animation`, `render`, `llm`, `lake`, `explorer`, `project` (what each holds: `docs/architecture.md`, section 2).
+  Put a new module in its stage's folder, and start it with a one-line docstring.
+- A worker script stays next to the adapter that runs it, which finds it with `Path(__file__).with_name(...)`.
+- `src/adapters/lake/feature_groups.py` hashes some source files by path to version the features. Update it when you
+  move one of them.
+- Imports are rooted at `src`: `from domain.animation.takes import latest`, not `from src.domain...`.
+- Keep `__init__.py` files empty.
+- **The studio never imports torch.** Torch models live in `src/adapters/**/*_worker.py`, run in their own virtual
+  environments (`~/code/video-gen`, `~/code/chatterbox`) and print one JSON line.
+- **`tests/` mirrors `src/`:** `src/domain/script/numbers.py` is tested in `tests/domain/script/test_numbers.py`. Do not
+  add `__init__.py` files there. Tests of `knowledge/lessons.yaml` are in `tests/knowledge/`.
+- Shared fixtures (`narration`, `words`, `script`, `calls`, `lessons`) are in `tests/conftest.py`, and fake adapters in
+  `tests/fakes.py`. Never import from another test file. Tests must run without models, network or a GPU.
+- Lines are at most 120 characters.
+
+## Lessons (`knowledge/lessons.yaml`)
+
+This is how the pipeline learns. To change what a judge or the thinker knows, **add a lesson, do not edit the adapter**.
+
+```yaml
+- id: judge-extra-limb          # unique, kebab-case
+  rule: What happened and what to do instead.
+  severity_rule: An extra leg on the subject in ANY frame is severity 3.
+  roles: [judge]
+  tags: []
+```
+
+- **Roles:** `thinker` (motion plans), `judge` (animated takes), `still-judge` (stills), `script`, `packaging`. Tests
+  reject a role that nothing reads.
+- **`severity_rule` is required for `judge` and `still-judge`:** it is the only text a judge sees. The other roles
+  read `rule`.
+- **Severity:** 3 is what a casual viewer would notice on a phone, and fails the take. 2 shows when pausing. 1 is a
+  nitpick. Do not write "when unsure, fail": that judge rejected every good take.
+- **Retire** an old lesson with `status: retired`.
+- Quote a value that contains `: ` or it will not parse.
+- A judge's version is a hash of its template (`prompts/*.md`) and rules, so a new lesson re-judges cached takes.
+
+**Every review note becomes code:**
+
+1. Label the take with `just review`. Categories are in `src/domain/animation/takes.py`.
+2. Make `just eval-gate` catch it with a lesson, a metric in `src/domain/animation/clip_quality.py`, or a project check.
+3. If the prompt caused it, add a `Rule` with the reason to `src/domain/animation/prompt_rules.py`.
+4. Only then generate again.
+
+## Animation
+
+Wan 2.2 animates an approved still and follows the picture far more than the text.
+
+- **Fix the still first.** Wan will not move a tool to its target. The still must already show it there, gripped by
+  the fingers, with no liquid in the air yet.
+- **Give every shot one concrete moving thing:** a person's small action, a flickering lamp, a camera push-in. "Stays
+  still" or "exactly the same shape" freezes the whole shot.
+- **Keep a fragile subject calm.** "Stands upright", "rises" or "stretches" makes the body swell. Turning around adds
+  legs.
+- **Keep hands off the subject.** Touching, patting or hugging blends the two bodies.
+- **Use a few people near the camera, moving in place.** Crowds melt and lose limbs.
+- **Words summon things.** "Drawing" or "diagram" brings a hand with a pen, and "camera flash" brings a photographer.
+  Naming the animal grows a headless one's head back.
+- **Avoid wind, steam and smoke in motion prompts.** Wind makes the ground stream sideways, and steam attaches to the
+  nearest opening.
+
+## Data and the lake
+
+- **Never delete a take.** Every clip stays in `projects/<topic>/takes/`, and `takes/manifest.jsonl` is append-only.
+  Bad takes are the eval set.
+- **Only human labels are ground truth.** Never write a label as `"by": "human"` on the user's behalf.
+- **Generated, do not edit by hand:** `docs/gate-results.md` and `datasets/preference_pairs.jsonl` (`just eval-gate`).
+- **Lake layers:** raw, bronze (full history, SCD2), processed, feature store (current versions only, SCD1). Retire
+  files with `just lake --retire <media_id> --reason "..."`. Pinned files are refused.
+- **Saved queries** are `knowledge/queries/NN-name.sql`, shown in `just lake-ui`. The first line must be `-- title`.
+  They are DuckDB SQL over `bronze.*` and `feature_store.*`, plus `bm25()`, `ann()` and `hybrid()` search.
+
+## Ground rules
+
+- **Secrets:** never print, log or commit `HF_TOKEN` or the lake keys in `~/.config/nonsensical-studio/lake.env`.
+- **Media is not committed:** pictures, audio, video and builds are git-ignored, except the GIFs in `docs/media/`.
+- **Licences:** add only models whose licence allows commercial use (`ALLOWED_LICENCES` in
+  `src/domain/lake/model_store.py`), and list them in the README table.
+- **Voices:** clone only the user's own voice or one with clear consent.
+- **Other creators' work:** research uses metadata only. Never store or train on their video, audio or captions.
+- **Content:** no gore. Every script line needs a sourced event (`just era <topic> --check`), and legends need a hedge
+  such as "the story goes".
+- **A human reviews every Short before it ships.** The gate and judges filter; they do not approve.
