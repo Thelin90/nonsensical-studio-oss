@@ -1,0 +1,29 @@
+from pathlib import Path
+
+from application.animation.animate_shots import animate_shots
+from models.animation.clip_score import ClipScore
+from models.script.script import Script
+from tests.fakes import FakeRepo
+
+
+class _Wan:
+    def animate(self, still: Path, prompt: str, seed: int, out: Path, frames: int) -> None:
+        out.write_bytes(f"take {seed}".encode())
+
+
+class _HeadEverywhere:
+    def score(self, clip: Path, still: Path) -> ClipScore:
+        return ClipScore(regrowth=0.0, head=0.9, motion=1.0, drift=0.9, aesthetic=6.0, sharpness=1.0, peak_motion=2.0)
+
+
+class _Repo(FakeRepo):
+    def animation_prompts(self) -> dict[int, str]:
+        return {1: "the figure stands still"}
+
+
+def test_failed_run_keeps_the_picked_clip(tmp_path: Path, script: Script) -> None:
+    repo = _Repo(tmp_path, script, [])
+    repo.clip_path(1).write_bytes(b"the owner's pick")
+    report = animate_shots(repo, _Wan(), _HeadEverywhere(), shots=[1], candidates=2)
+    assert repo.clip_path(1).read_bytes() == b"the owner's pick"
+    assert report[-1] == "shot 01: no usable take, keeps the current clip"

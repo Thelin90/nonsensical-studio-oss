@@ -1,0 +1,12 @@
+import pytest
+
+from domain.render.hook import plan_hook
+from domain.script.sentences import split_sentences
+from models.script.word import Word
+
+
+def test_hook_lasts_until_first_sentence_ends(narration: str, words: list[Word]) -> None:
+    hook = plan_hook(["ARMY VS", "EMUS?"], split_sentences(narration), words)
+    assert hook is not None
+    assert hook.until == pytest.approx(words[4].end + 0.5)
+    assert plan_hook([], split_sentences(narration), words) is None

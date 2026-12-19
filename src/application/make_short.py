@@ -1,14 +1,16 @@
-from application.generate_shots import generate_shots
-from application.generate_voice import generate_voice
-from application.make_thumbnail import make_thumbnail
-from application.render_video import render_video
-from ports.image_generator import ImageGenerator
-from ports.media_probe import MediaProbe
-from ports.project_repository import ProjectRepository
-from ports.thumbnail_renderer import ThumbnailRenderer
-from ports.transcriber import Transcriber
-from ports.video_renderer import VideoRenderer
-from ports.voice_synthesizer import VoiceSynthesizer
+"""The whole pipeline: voice, stills, video and thumbnail in one call."""
+
+from application.audio.generate_voice import generate_voice
+from application.render.make_thumbnail import make_thumbnail
+from application.render.render_video import render_video
+from application.stills.generate_shots import generate_shots
+from ports.audio.transcriber import Transcriber
+from ports.audio.voice_synthesizer import VoiceSynthesizer
+from ports.project.project_repository import ProjectRepository
+from ports.render.media_probe import MediaProbe
+from ports.render.thumbnail_renderer import ThumbnailRenderer
+from ports.render.video_renderer import VideoRenderer
+from ports.stills.image_generator import ImageGenerator
 
 
 def make_short(

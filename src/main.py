@@ -12,38 +12,38 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from adapters.chatterbox_voice import ChatterboxVoice
-from adapters.claude_cli import ClaudeTopicIdeas, ClaudeVidiqBenchmarks, ClaudeVidiqDemand
-from adapters.claude_judge import judge_notes
-from adapters.ffmpeg_renderer import FfmpegRenderer
-from adapters.ffprobe import FfprobeProbe
-from adapters.flux_mlx import FluxSchnell
-from adapters.fs_project import FsProject
-from adapters.google_trends import GoogleTrends
-from adapters.json_backlog import JsonBacklog
-from adapters.json_benchmarks import JsonBenchmarks
-from adapters.pillow_thumbnail import SlabThumbnail
-from adapters.timed import timed
-from adapters.whisper_transcriber import WhisperTranscriber
-from adapters.wikipedia_pageviews import WikipediaPageviews
-from application.generate_music import generate_music
-from application.generate_shots import generate_shots
-from application.generate_voice import generate_voice
+from adapters.audio.chatterbox_voice import ChatterboxVoice
+from adapters.audio.whisper_transcriber import WhisperTranscriber
+from adapters.llm.claude_cli import ClaudeTopicIdeas, ClaudeVidiqBenchmarks, ClaudeVidiqDemand
+from adapters.llm.claude_judge import judge_notes
+from adapters.project.fs_project import FsProject
+from adapters.project.timed import timed
+from adapters.render.ffmpeg_renderer import FfmpegRenderer
+from adapters.render.ffprobe import FfprobeProbe
+from adapters.render.pillow_thumbnail import SlabThumbnail
+from adapters.research.google_trends import GoogleTrends
+from adapters.research.json_backlog import JsonBacklog
+from adapters.research.json_benchmarks import JsonBenchmarks
+from adapters.research.wikipedia_pageviews import WikipediaPageviews
+from adapters.stills.flux_mlx import FluxSchnell
+from application.audio.generate_music import generate_music
+from application.audio.generate_voice import generate_voice
 from application.make_short import make_short
-from application.make_thumbnail import make_thumbnail
-from application.plan_timeline import plan_timeline
-from application.refresh_benchmarks import benchmark_digest, refresh_benchmarks
-from application.render_video import render_video
-from application.research_topics import research_topics
+from application.render.make_thumbnail import make_thumbnail
+from application.render.plan_timeline import plan_timeline
+from application.render.render_video import render_video
+from application.research.refresh_benchmarks import benchmark_digest, refresh_benchmarks
+from application.research.research_topics import research_topics
+from application.stills.generate_shots import generate_shots
 from config import ANIMATE_PROFILES, CLAUDE_MODEL, LOGS, PROJECTS, RESEARCH, ROOT
-from domain.mismatches import caption_mismatches
-from domain.sentences import split_sentences
-from domain.takes import CATEGORIES
-from models.demand import Demand
-from models.topic import ScoredTopic
-from ports.clip_judge import ClipJudge
-from ports.clip_scorer import ClipScorer
-from ports.lake import Lake
+from domain.animation.takes import CATEGORIES
+from domain.render.mismatches import caption_mismatches
+from domain.script.sentences import split_sentences
+from models.research.demand import Demand
+from models.research.topic import ScoredTopic
+from ports.animation.clip_judge import ClipJudge
+from ports.animation.clip_scorer import ClipScorer
+from ports.lake.lake import Lake
 
 
 def _project(name: str) -> FsProject:
@@ -65,7 +65,7 @@ def cmd_voice(a: argparse.Namespace) -> None:
 
 def _require_era(repo: FsProject) -> dict[str, Any]:
     """Pictures and plans need the era dossier first (owner, 2026-12-13): no era.json, no pictures."""
-    from domain.era import problems
+    from domain.script.era import problems
 
     path = repo.root / "era.json"
     if not path.exists():
@@ -78,14 +78,14 @@ def _require_era(repo: FsProject) -> dict[str, Any]:
 
 
 def cmd_era(a: argparse.Namespace) -> None:
-    from adapters.claude_era import ClaudeEra
-    from domain.era import problems, unhedged
+    from adapters.llm.claude_era import ClaudeEra
+    from domain.script.era import problems, unhedged
 
     repo = _project(a.project)
     path = repo.root / "era.json"
     narration = split_sentences(repo.load_script().narration) if (repo.root / "narration.txt").exists() else []
     if a.lines:
-        from adapters.claude_era import link_lines
+        from adapters.llm.claude_era import link_lines
 
         dossier = json.loads(path.read_text())
         dossier["lines"] = link_lines(dossier, narration)
@@ -103,7 +103,7 @@ def cmd_era(a: argparse.Namespace) -> None:
     print("\n".join(f"era: {p}" for p in found) or f"era dossier ok: {path}")
     if narration:  # script length at the narrator's measured pace, before any voice is made
         from config import NARRATOR_WORDS_PER_SECOND
-        from domain.packaging import estimate_seconds, length, opening
+        from domain.script.packaging import estimate_seconds, length, opening
 
         secs = estimate_seconds(" ".join(narration), NARRATOR_WORDS_PER_SECOND)
         print(f"script: about {secs} s in the narrator's voice")
@@ -123,7 +123,7 @@ def _judge_tries(repo: FsProject, shots: list[int], lines: list[str], era: dict[
     import re
     from concurrent.futures import ThreadPoolExecutor
 
-    from application.judge_stills import judge_stills
+    from application.stills.judge_stills import judge_stills
 
     current = re.compile(r"^\d\d-\d+\.png$")  # NN-SEED.png; kept-aside tries carry a timestamp
     tries = [(n, p) for n in shots for p in sorted(repo.root.glob(f"tries/{n:02d}-*.png")) if current.match(p.name)]
@@ -151,7 +151,7 @@ def _still_judge(repo: Any, kind: str = "claude") -> Any:
     picture the owner approved, not the written description (Stubby v2: FLUX's dog was approved as Stubby)."""
     import yaml
 
-    from domain.context import judge_rules
+    from domain.llm.context import judge_rules
 
     lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
     template = (ROOT / "prompts" / "still_judge.md").read_text()
@@ -159,10 +159,10 @@ def _still_judge(repo: Any, kind: str = "claude") -> Any:
     ref = repo.root / "refs" / "subject.png"
     reference = ref if ref.exists() else None
     if kind == "qwen":
-        from adapters.qwen_vl import QwenStillJudge
+        from adapters.llm.qwen_vl import QwenStillJudge
 
         return QwenStillJudge(template, rules, judge_notes(repo.root), reference)
-    from adapters.claude_still_judge import ClaudeStillJudge
+    from adapters.llm.claude_still_judge import ClaudeStillJudge
 
     return ClaudeStillJudge(template, rules, judge_notes(repo.root), reference)
 
@@ -171,7 +171,7 @@ def cmd_judge_stills(a: argparse.Namespace) -> None:
     """Judge each still against its narration line and the era dossier (blocks severity 3), and report how the
     judge does on the owner's still labels (recall on faults, false alarms on good stills)."""
 
-    from application.judge_stills import judge_stills
+    from application.stills.judge_stills import judge_stills
 
     repo = _project(a.project)
     era = _require_era(repo)
@@ -193,8 +193,8 @@ def cmd_judge_stills(a: argparse.Namespace) -> None:
             if v.reasons:
                 print(f"    {v.reasons[:400]}")
             blocked += [] if v.passed else [shot]
-    from application.judge_stills import judge_labelled
-    from domain.still_judge import eval_still_judge
+    from application.stills.judge_stills import judge_labelled
+    from domain.stills.still_judge import eval_still_judge
 
     by_sha = judge_labelled(labels, repo.root / "still_labels", era, judge, cache) if a.labels else {}
     report = eval_still_judge(labels, by_sha)
@@ -223,7 +223,7 @@ def cmd_models(a: argparse.Namespace) -> None:
         return
     from huggingface_hub import snapshot_download
 
-    from application.store_models import store_model
+    from application.lake.store_models import store_model
 
     if getattr(lake, "remote", False) and not getattr(lake, "local_server", False):
         raise SystemExit("model weights go only to the local VersityGW bucket, never to a paid/free-tier cloud one")
@@ -237,10 +237,10 @@ def cmd_fix_stills(a: argparse.Namespace) -> None:
     still gets a Qwen edit built from the judge's severe findings (with the approved reference picture when the
     animal or a person is wrong); an edit is kept only if it removes severe problems without adding new ones."""
 
-    from adapters.qwen_edit import QwenImageEdit
-    from application.edit_shots import edit_shots
-    from application.judge_stills import judge_stills
-    from domain.still_fix import better, instruction, needs_reference
+    from adapters.stills.qwen_edit import QwenImageEdit
+    from application.stills.edit_shots import edit_shots
+    from application.stills.judge_stills import judge_stills
+    from domain.stills.still_fix import better, instruction, needs_reference
 
     repo = _project(a.project)
     era = _require_era(repo)
@@ -285,8 +285,8 @@ def cmd_shots(a: argparse.Namespace) -> None:
 
 
 def cmd_edit(a: argparse.Namespace) -> None:
-    from adapters.qwen_edit import QwenImageEdit
-    from application.edit_shots import edit_shots
+    from adapters.stills.qwen_edit import QwenImageEdit
+    from application.stills.edit_shots import edit_shots
 
     repo = _project(a.project)
     instruction = a.instruction or (repo.root / "edit_prompt.txt").read_text().strip()
@@ -300,10 +300,10 @@ def _headless(repo: FsProject) -> bool:
 
 
 def cmd_animate(a: argparse.Namespace) -> None:
-    from adapters.wan_animator import WanAnimator
-    from application.animate_shots import animate_shots
-    from domain.prompt_rules import ADVICE_ONLY, lint
-    from domain.transitions import frames_for, segment_seconds
+    from adapters.animation.wan_animator import WanAnimator
+    from application.animation.animate_shots import animate_shots
+    from domain.animation.prompt_rules import ADVICE_ONLY, lint
+    from domain.render.transitions import frames_for, segment_seconds
 
     repo = _project(a.project)
     prompts = repo.animation_prompts()
@@ -337,7 +337,7 @@ def cmd_animate(a: argparse.Namespace) -> None:
 
 
 def _scorer(repo: FsProject) -> ClipScorer:
-    from adapters.clip_scorer import WorkerClipScorer
+    from adapters.animation.clip_scorer import WorkerClipScorer
 
     subject_file = repo.root / "subject.txt"  # what to track for shape changes, e.g. "a white chicken"
     subject = subject_file.read_text().strip() if subject_file.exists() else None
@@ -350,14 +350,14 @@ JUDGE_MODEL = {"name": "claude"}  # set by --judge on eval-gate / animate; the w
 def _judge(repo: FsProject) -> ClipJudge:
     import yaml
 
-    from adapters.claude_judge import ClaudeJudge
-    from domain.context import judge_rules
+    from adapters.llm.claude_judge import ClaudeJudge
+    from domain.llm.context import judge_rules
 
     lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
     template = (ROOT / "prompts" / "judge.md").read_text()
     args = (repo.work_dir() / "judge", judge_notes(repo.root), template, judge_rules(lessons))
     if JUDGE_MODEL["name"] == "qwen":
-        from adapters.qwen_vl import QwenClipJudge
+        from adapters.llm.qwen_vl import QwenClipJudge
 
         return timed(QwenClipJudge(*args), "qwen3-vl-judge")
     return timed(ClaudeJudge(*args), "claude-judge")
@@ -365,7 +365,7 @@ def _judge(repo: FsProject) -> ClipJudge:
 
 def _eval(projects: list[FsProject], judge: bool = True) -> None:
     """Every labelled take must still be called right by today's gate + judge, or we stop before spending GPU."""
-    from application.eval_gate import eval_gate, report
+    from application.animation.eval_gate import eval_gate, report
 
     results, pairs = eval_gate(projects, _scorer, _judge if judge else lambda _: None)  # type: ignore[arg-type]
     text, green = report(results)
@@ -397,7 +397,7 @@ def _lake() -> Lake:
     """LAKE_URI from the environment or lake.env (s3://<bucket> on MinIO, R2 or S3), else the local lake/ folder."""
     import os
 
-    from adapters.delta_lance_lake import DeltaLanceLake
+    from adapters.lake.delta_lance_lake import DeltaLanceLake
 
     env = Path.home() / ".config" / "nonsensical-studio" / "lake.env"  # outside the repo, mode 600
     if env.exists():
@@ -414,9 +414,9 @@ def cmd_lake(a: argparse.Namespace) -> None:
 
     import yaml
 
-    from adapters.feature_groups import opencv_version, registry
-    from adapters.media_codec import FfmpegPillowCodec
-    from application.build_lake import build_lake, retire_and_purge
+    from adapters.lake.feature_groups import opencv_version, registry
+    from adapters.lake.media_codec import FfmpegPillowCodec
+    from application.lake.build_lake import build_lake, retire_and_purge
 
     lake, now = _lake(), time.strftime("%Y-%m-%dT%H:%M:%S")
     if a.retire:
@@ -426,15 +426,15 @@ def cmd_lake(a: argparse.Namespace) -> None:
     lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
     judge_lessons = [x["id"] for x in lessons if "judge" in x["roles"]]
     template = (ROOT / "prompts" / "judge.md").read_text()
-    from domain.context import version
+    from domain.llm.context import version
 
     groups = registry(CLAUDE_MODEL, version(template), judge_lessons, opencv_version())
-    from adapters.git_history import motion_prompt_versions
+    from adapters.lake.git_history import motion_prompt_versions
 
     projects = sorted(p for p in PROJECTS.iterdir() if p.is_dir())
     history = {p.name: motion_prompt_versions(ROOT, p.name) for p in projects}
     codec = FfmpegPillowCodec()
-    from adapters.clip_embedder import embed_batch
+    from adapters.lake.clip_embedder import embed_batch
 
     embed = None if a.no_embed else embed_batch
     for line in build_lake(ROOT, projects, lake, codec, groups, lessons, now, a.projects or None, history, embed):
@@ -460,10 +460,10 @@ def cmd_lake_ui(a: argparse.Namespace) -> None:
     """Explore the lake: catalog, SQL with BM25/ANN/hybrid search, media and an Inspector per row (localhost only)."""
     import uvicorn
 
-    from adapters.clip_embedder import TextEmbedder
-    from adapters.delta_lance_lake import DeltaLanceLake
-    from adapters.duckdb_lake import DuckDbLake
-    from adapters.lake_explorer_api import create_app
+    from adapters.explorer.lake_explorer_api import create_app
+    from adapters.lake.clip_embedder import TextEmbedder
+    from adapters.lake.delta_lance_lake import DeltaLanceLake
+    from adapters.lake.duckdb_lake import DuckDbLake
 
     lake = _lake()
     assert isinstance(lake, DeltaLanceLake)
@@ -489,7 +489,7 @@ def _rank_tries(repo: FsProject, subject: str, reference: int) -> None:
     """Best-of-N on identity: score every try made from the current prompt (it has a .prompt.txt) against the
     reference still and list them best first per shot. Pick by eye among the top ones, then
     `just pick <topic> <shot> <seed>`."""
-    from adapters.still_identity import still_identity
+    from adapters.stills.still_identity import still_identity
 
     tries = sorted(p for p in repo.root.glob("tries/[0-9][0-9]-[0-9]*0.png") if p.with_suffix(".prompt.txt").exists())
     scores = still_identity(subject, repo.shot_path(reference), tries)
@@ -506,8 +506,8 @@ def cmd_stills_check(a: argparse.Namespace) -> None:
     learned from the owner's still labels in every project. Label with --label N wrong_subject|good "note"."""
     import hashlib
 
-    from adapters.still_identity import still_identity
-    from domain.still_identity import flagged, learn_threshold
+    from adapters.stills.still_identity import still_identity
+    from domain.stills.still_identity import flagged, learn_threshold
 
     repo = _project(a.project)
     if a.label:
@@ -556,8 +556,8 @@ def cmd_stills_check(a: argparse.Namespace) -> None:
 
 def cmd_review(a: argparse.Namespace) -> None:
     """Owner review note -> label on the take that was on screen (eval set + training data)."""
-    from domain.review import parse_time, shot_at
-    from domain.takes import latest
+    from domain.animation.review import parse_time, shot_at
+    from domain.animation.takes import latest
 
     repo = _project(a.project)
     when, _, note = a.note.partition(" ")
@@ -573,14 +573,14 @@ def cmd_review(a: argparse.Namespace) -> None:
 def cmd_think(a: argparse.Namespace) -> None:
     """The thinker proposes prompt, judge checks and still edits per shot -> shot_plans.json (approve, then copy
     the prompts and checks into animate.json)."""
-    from adapters.claude_thinker import ClaudeThinker
+    from adapters.llm.claude_thinker import ClaudeThinker
 
     repo = _project(a.project)
     _require_era(repo)
     lines, prompts = split_sentences(repo.load_script().narration), repo.animation_prompts()
     import yaml
 
-    from domain.context import role_rules
+    from domain.llm.context import role_rules
 
     lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
     thinker = ClaudeThinker(ROOT / "CLAUDE.md", judge_notes(repo.root), role_rules(lessons, "thinker"))
@@ -597,7 +597,7 @@ def cmd_think(a: argparse.Namespace) -> None:
 def cmd_pick(a: argparse.Namespace) -> None:
     repo = _project(a.project)
     src, dst = repo.try_path(a.shot, a.seed), repo.shot_path(a.shot)
-    from application.edit_shots import keep
+    from application.stills.edit_shots import keep
 
     if dst.exists():  # never lost: the replaced still moves to edits/ with a timestamp
         aside = repo.edit_path(a.shot, "replaced")
@@ -625,8 +625,8 @@ def cmd_plan(a: argparse.Namespace) -> None:
 
 
 def _warn_packaging(repo: FsProject, t: Any) -> None:
-    """Opening, length, title and description lint (domain/packaging.py, owner's vidIQ review 2026-12-13)."""
-    from domain import packaging
+    """Opening, length, title and description lint (domain/script/packaging.py, owner's vidIQ review 2026-12-13)."""
+    from domain.script import packaging
 
     sentences = split_sentences(repo.load_script().narration)
     starts = [(text, shot.start) for shot, text in zip(t.shots, sentences, strict=False)]
@@ -649,7 +649,7 @@ def cmd_reorder(a: argparse.Namespace) -> None:
     """Re-order (and drop) shots: stills, tries, still prompts, animate.json, shot plans, still identity and
     picked clips move to their new numbers. Everything is first copied to edits/reorder-<time>/; takes and the
     manifest are never moved (they stay history under their old numbers; new frames make new takes anyway)."""
-    from domain.shots import reorder_map
+    from domain.render.shots import reorder_map
 
     repo = _project(a.project)
     root = repo.root
@@ -691,7 +691,7 @@ def cmd_render(a: argparse.Namespace) -> None:
     _warn_mismatches(repo)
     _warn_packaging(repo, plan_timeline(repo, FfprobeProbe()))
     if a.animated:
-        from domain.coverage import still_shots
+        from domain.animation.coverage import still_shots
 
         stills = still_shots(plan_timeline(repo, FfprobeProbe(), animated=True).shots, repo.intentional_stills())
         if stills:
@@ -704,7 +704,7 @@ def cmd_render(a: argparse.Namespace) -> None:
 
 
 def cmd_music(a: argparse.Namespace) -> None:
-    from adapters.ace_step import AceStepMusic  # heavy, separate environment: only loaded when used
+    from adapters.audio.ace_step import AceStepMusic  # heavy, separate environment: only loaded when used
 
     repo = _project(a.project)
     generate_music(repo, timed(AceStepMusic(), "ace-step"), FfprobeProbe(), a.style, a.seed)
@@ -771,7 +771,7 @@ def cmd_benchmark(a: argparse.Namespace) -> None:
     store = JsonBenchmarks(RESEARCH)
     summaries = refresh_benchmarks(ClaudeVidiqBenchmarks(), store) if a.refresh else []
     if not a.refresh:
-        from domain.benchmarks import summarise
+        from domain.research.benchmarks import summarise
 
         summaries = [summarise(c.handle, store.load(c.handle)) for c in store.channels()]
     for s in summaries:
@@ -811,7 +811,7 @@ def cmd_bench(a: argparse.Namespace) -> None:
     if "whisper" in a.models:
         timed(WhisperTranscriber(), "whisper", tag).transcribe(out / "voice.wav")
     if "music" in a.models:
-        from adapters.ace_step import AceStepMusic
+        from adapters.audio.ace_step import AceStepMusic
 
         timed(AceStepMusic(), "ace-step", tag).generate("light playful brass march", 10.0, 1, out / "music.wav")
     print(f"bench done; see {LOGS / 'timings.jsonl'} or the lake explorer's Jobs tab")

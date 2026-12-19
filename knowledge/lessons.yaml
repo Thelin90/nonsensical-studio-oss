@@ -96,7 +96,7 @@
   roles: [script]
   tags: []
 - id: hedge-legends
-  rule: "A line tied only to legend events (era.json certainty 'legend') must carry a hedge: 'the story goes', 'they say', 'legend says'. Stubby v3 draft said 'Caught by an officer, Stubby saluted.' though the dossier calls the salute legend; `just era --check` now fails such a line (domain/era.unhedged). Reported facts may be said plainly, but say 'they say' when a myth entry lists them."
+  rule: "A line tied only to legend events (era.json certainty 'legend') must carry a hedge: 'the story goes', 'they say', 'legend says'. Stubby v3 draft said 'Caught by an officer, Stubby saluted.' though the dossier calls the salute legend; `just era --check` now fails such a line (domain/script/era.unhedged). Reported facts may be said plainly, but say 'they say' when a myth entry lists them."
   roles: [script]
   tags: []
 - id: count-the-subjects
