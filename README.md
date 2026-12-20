@@ -121,3 +121,7 @@ Check each model card yourself before commercial use; licences can change.
 
 [MIT](LICENSE) for the code. Models keep their own licences (above). Fonts in `src/nonsensical_studio/fonts/` are under the SIL Open Font
 Licence.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branch rules and how pull requests are reviewed and merged. Report security problems privately ([SECURITY.md](SECURITY.md)).
