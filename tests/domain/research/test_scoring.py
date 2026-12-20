@@ -1,5 +1,5 @@
-from domain.research.scoring import normalise, rank, rejection, score_topic
-from models.research.topic import Topic, TopicSignals
+from nonsensical_studio.domain.research.scoring import normalise, rank, rejection, score_topic
+from nonsensical_studio.models.research.topic import Topic, TopicSignals
 
 
 def topic(name: str = "Emu War", **kw: object) -> Topic:

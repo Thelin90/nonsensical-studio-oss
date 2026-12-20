@@ -1,7 +1,7 @@
 import pytest
 
-from domain.script.sentences import sentence_starts, split_sentences, spoken_text
-from models.script.word import Word
+from nonsensical_studio.domain.script.sentences import sentence_starts, split_sentences, spoken_text
+from nonsensical_studio.models.script.word import Word
 
 
 def test_split_sentences(narration: str) -> None:

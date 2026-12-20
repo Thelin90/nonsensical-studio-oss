@@ -1,4 +1,4 @@
-from domain.lake.scd import as_of, current, history, scd1, scd2
+from nonsensical_studio.domain.lake.scd import as_of, current, history, scd1, scd2
 
 KEY = ("media_id",)
 

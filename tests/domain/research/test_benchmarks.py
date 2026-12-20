@@ -1,5 +1,5 @@
-from domain.research.benchmarks import caption_at, spikes, summarise
-from models.research.benchmark import BenchmarkVideo
+from nonsensical_studio.domain.research.benchmarks import caption_at, spikes, summarise
+from nonsensical_studio.models.research.benchmark import BenchmarkVideo
 
 
 def bucket(s: float, v: float) -> dict[str, float]:

@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from application.animation.animate_shots import animate_shots
-from models.animation.clip_score import ClipScore
-from models.script.script import Script
+from nonsensical_studio.application.animation.animate_shots import animate_shots
+from nonsensical_studio.models.animation.clip_score import ClipScore
+from nonsensical_studio.models.script.script import Script
 from tests.fakes import FakeRepo
 
 

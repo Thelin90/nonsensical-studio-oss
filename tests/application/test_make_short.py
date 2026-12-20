@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from application.make_short import make_short
-from application.stills.generate_shots import BASE_SEED
-from models.script.script import Script
-from models.script.word import Word
+from nonsensical_studio.application.make_short import make_short
+from nonsensical_studio.application.stills.generate_shots import BASE_SEED
+from nonsensical_studio.models.script.script import Script
+from nonsensical_studio.models.script.word import Word
 from tests.fakes import Calls, FakeImages, FakeProbe, FakeRenderer, FakeRepo, FakeThumbs, FakeTranscriber, FakeVoice
 
 

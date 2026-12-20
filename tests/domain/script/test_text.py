@@ -1,4 +1,4 @@
-from domain.script.text import misheard
+from nonsensical_studio.domain.script.text import misheard
 
 
 def test_misheard_finds_slurred_words() -> None:

@@ -1,5 +1,5 @@
-from domain.animation.clip_quality import problems
-from models.animation.clip_score import ClipScore
+from nonsensical_studio.domain.animation.clip_quality import problems
+from nonsensical_studio.models.animation.clip_score import ClipScore
 
 
 def test_gate_limits_let_a_small_precise_action_through() -> None:

@@ -1,0 +1,977 @@
+"""Composition root: wires adapters into use cases. Run through the justfile."""
+
+import argparse
+import json
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
+from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
+from nonsensical_studio.adapters.llm.claude_cli import ClaudeTopicIdeas, ClaudeVidiqBenchmarks, ClaudeVidiqDemand
+from nonsensical_studio.adapters.llm.claude_judge import judge_notes
+from nonsensical_studio.adapters.project.fs_project import FsProject
+from nonsensical_studio.adapters.project.timed import timed
+from nonsensical_studio.adapters.render.ffmpeg_renderer import FfmpegRenderer
+from nonsensical_studio.adapters.render.ffprobe import FfprobeProbe
+from nonsensical_studio.adapters.render.pillow_thumbnail import SlabThumbnail
+from nonsensical_studio.adapters.research.google_trends import GoogleTrends
+from nonsensical_studio.adapters.research.json_backlog import JsonBacklog
+from nonsensical_studio.adapters.research.json_benchmarks import JsonBenchmarks
+from nonsensical_studio.adapters.research.wikipedia_pageviews import WikipediaPageviews
+from nonsensical_studio.adapters.stills.flux_mlx import FluxSchnell
+from nonsensical_studio.application.audio.generate_music import generate_music
+from nonsensical_studio.application.audio.generate_voice import generate_voice
+from nonsensical_studio.application.make_short import make_short
+from nonsensical_studio.application.render.make_thumbnail import make_thumbnail
+from nonsensical_studio.application.render.plan_timeline import plan_timeline
+from nonsensical_studio.application.render.render_video import render_video
+from nonsensical_studio.application.research.refresh_benchmarks import benchmark_digest, refresh_benchmarks
+from nonsensical_studio.application.research.research_topics import research_topics
+from nonsensical_studio.application.stills.generate_shots import generate_shots
+from nonsensical_studio.config import (
+    ANIMATE_PROFILES,
+    CLAUDE_MODEL,
+    LOGS,
+    PROJECTS,
+    RESEARCH,
+    ROOT,
+    prompt_file,
+    prompt_files,
+    query_files,
+)
+from nonsensical_studio.domain.animation.takes import CATEGORIES
+from nonsensical_studio.domain.render.mismatches import caption_mismatches
+from nonsensical_studio.domain.script.sentences import split_sentences
+from nonsensical_studio.models.research.demand import Demand
+from nonsensical_studio.models.research.topic import ScoredTopic
+from nonsensical_studio.ports.animation.clip_judge import ClipJudge
+from nonsensical_studio.ports.animation.clip_scorer import ClipScorer
+from nonsensical_studio.ports.lake.lake import Lake
+
+
+def _project(name: str) -> FsProject:
+    root = PROJECTS / name
+    if not root.exists():
+        sys.exit(f"no project {name!r} in {PROJECTS} (create it with: just new {name})")
+    return FsProject(root)
+
+
+def cmd_new(a: argparse.Namespace) -> None:
+    FsProject.scaffold(PROJECTS / a.project)
+    print(f"created {PROJECTS / a.project}: fill narration.txt, prompts.txt (one per sentence), hook.txt")
+
+
+def cmd_voice(a: argparse.Namespace) -> None:
+    generate_voice(_project(a.project), timed(ChatterboxVoice(), "chatterbox"), timed(WhisperTranscriber(), "whisper"))
+    print("voice and word timings done")
+
+
+def _require_era(repo: FsProject) -> dict[str, Any]:
+    """Pictures and plans need the era dossier first (owner, 2026-12-13): no era.json, no pictures."""
+    from nonsensical_studio.domain.script.era import problems
+
+    path = repo.root / "era.json"
+    if not path.exists():
+        sys.exit(f"no era dossier for {repo.root.name}: run `just era {repo.root.name}` first")
+    era: dict[str, Any] = json.loads(path.read_text())
+    lines = len(split_sentences(repo.load_script().narration))
+    for p in problems(era, lines):
+        print(f"era: {p}", file=sys.stderr)
+    return era
+
+
+def cmd_era(a: argparse.Namespace) -> None:
+    from nonsensical_studio.adapters.llm.claude_era import ClaudeEra
+    from nonsensical_studio.domain.script.era import problems, unhedged
+
+    repo = _project(a.project)
+    path = repo.root / "era.json"
+    narration = split_sentences(repo.load_script().narration) if (repo.root / "narration.txt").exists() else []
+    if a.lines:
+        from nonsensical_studio.adapters.llm.claude_era import link_lines
+
+        dossier = json.loads(path.read_text())
+        dossier["lines"] = link_lines(dossier, narration)
+        path.write_text(json.dumps(dossier, indent=1))
+    elif not a.check:
+        if path.exists():
+            shutil.copy(path, repo.root / f"era-{time.strftime('%Y%m%d-%H%M%S')}.json")
+        topic = a.topic or a.project.replace("-", " ")
+        print(f"researching the era of {topic!r} (web search; takes several minutes)")
+        path.write_text(json.dumps(ClaudeEra(prompt_file("era.md")).research(topic, a.wikipedia, narration), indent=1))
+    dossier = json.loads(path.read_text())
+    found = problems(dossier, len(narration)) + unhedged(dossier, narration)
+    print("\n".join(f"era: {p}" for p in found) or f"era dossier ok: {path}")
+    if narration:  # script length at the narrator's measured pace, before any voice is made
+        from nonsensical_studio.config import NARRATOR_WORDS_PER_SECOND
+        from nonsensical_studio.domain.script.packaging import estimate_seconds, length, opening
+
+        secs = estimate_seconds(" ".join(narration), NARRATOR_WORDS_PER_SECOND)
+        print(f"script: about {secs} s in the narrator's voice")
+        starts, t0 = [], 0.0
+        for line in narration:  # estimated start of each line, for the opening lint before any voice exists
+            starts.append((line, t0))
+            t0 += estimate_seconds(line, NARRATOR_WORDS_PER_SECOND)
+        for w in length(secs) + opening(starts, True):
+            print(f"packaging: {w}", file=sys.stderr)
+    if found and a.check:
+        sys.exit(1)
+
+
+def _judge_tries(repo: FsProject, shots: list[int], lines: list[str], era: dict[str, Any], judge: Any,
+                 cache: Path) -> None:  # fmt: skip
+    """Judge every current try of these shots (4 at a time) and list them per shot, passing ones first."""
+    import re
+    from concurrent.futures import ThreadPoolExecutor
+
+    from nonsensical_studio.application.stills.judge_stills import judge_stills
+
+    current = re.compile(r"^\d\d-\d+\.png$")  # NN-SEED.png; kept-aside tries carry a timestamp
+    tries = [(n, p) for n in shots for p in sorted(repo.root.glob(f"tries/{n:02d}-*.png")) if current.match(p.name)]
+    with ThreadPoolExecutor(4) as pool:  # each call writes the cache; collect first, then save once
+
+        def one(t: tuple[int, Path]) -> tuple[tuple[int, Path], Any]:
+            try:
+                return t, judge_stills({t[0]: t[1]}, lines, era, judge, cache)
+            except Exception as e:  # one failed call (limit, timeout, no JSON) skips that try; rerun to fill it in
+                print(f"  could not judge {t[1].name}: {type(e).__name__}", file=sys.stderr)
+                return t, None
+
+        results = [r for r in pool.map(one, tries) if r[1] is not None]
+    for n in shots:
+        rows = [(t[1], v[n][1]) for t, v in results if t[0] == n]
+        rows.sort(key=lambda r: (not r[1].passed, len(r[1].categories)))
+        print(f"shot {n:02d}:")
+        for path, v in rows:
+            print(f"  {'PASS' if v.passed else 'fail'} {path.name}: {','.join(v.categories)}  {v.reasons[:220]}")
+
+
+def _still_judge(repo: Any, kind: str = "claude") -> Any:
+    """The still judge built from prompts/still_judge.md + still-judge lessons, with the owner-approved reference
+    picture of the subject (projects/<p>/refs/subject.png) when there is one: identity is judged against the
+    picture the owner approved, not the written description (Stubby v2: FLUX's dog was approved as Stubby)."""
+    import yaml
+
+    from nonsensical_studio.domain.llm.context import judge_rules
+
+    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    template = prompt_file("still_judge.md").read_text()
+    rules = judge_rules(lessons, "still-judge")
+    ref = repo.root / "refs" / "subject.png"
+    reference = ref if ref.exists() else None
+    if kind == "qwen":
+        from nonsensical_studio.adapters.llm.qwen_vl import QwenStillJudge
+
+        return QwenStillJudge(template, rules, judge_notes(repo.root), reference)
+    from nonsensical_studio.adapters.llm.claude_still_judge import ClaudeStillJudge
+
+    return ClaudeStillJudge(template, rules, judge_notes(repo.root), reference)
+
+
+def cmd_judge_stills(a: argparse.Namespace) -> None:
+    """Judge each still against its narration line and the era dossier (blocks severity 3), and report how the
+    judge does on the owner's still labels (recall on faults, false alarms on good stills)."""
+
+    from nonsensical_studio.application.stills.judge_stills import judge_stills
+
+    repo = _project(a.project)
+    era = _require_era(repo)
+    lines = split_sentences(repo.load_script().narration)
+    judge = _still_judge(repo, a.judge)
+    stills = {int(p.stem): p for p in sorted(repo.root.glob("shots/[0-9][0-9].png"))}
+    if a.shots:
+        stills = {k: v for k, v in stills.items() if k in a.shots}
+    labels = _still_labels(repo.root) if a.labels else []
+    cache = repo.root / "still_verdicts.json"
+    if a.tries:
+        _judge_tries(repo, a.shots or sorted(stills), lines, era, judge, cache)
+        return
+    verdicts = judge_stills(stills, lines, era, judge, cache)
+    blocked = []
+    for shot, (sha, v) in sorted(verdicts.items()):
+        if shot < 1000:
+            print(f"still {shot:02d} ({sha}): {'ok' if v.passed else 'BLOCKED ' + ','.join(v.categories)}")
+            if v.reasons:
+                print(f"    {v.reasons[:400]}")
+            blocked += [] if v.passed else [shot]
+    from nonsensical_studio.application.stills.judge_stills import judge_labelled
+    from nonsensical_studio.domain.stills.still_judge import eval_still_judge
+
+    by_sha = judge_labelled(labels, repo.root / "still_labels", era, judge, cache) if a.labels else {}
+    report = eval_still_judge(labels, by_sha)
+    if report["rows"]:
+        print(
+            f"owner labels: caught {report['caught']}/{report['faults']} faults, "
+            f"false alarms {report['false_alarms']}/{report['goods']} good stills (judge {judge.version})"
+        )
+        for r in report["rows"]:
+            print(f"  {'ok   ' if r['ok'] else 'MISS '} still {r['shot']:02d} {r['category']}: {r['note'][:70]}")
+    print(f"blocked stills {blocked}: fix them before animating" if blocked else "every still passed")
+
+
+def cmd_models(a: argparse.Namespace) -> None:
+    """Model weights in our own S3 bucket (VersityGW): `store REPO_ID --licence L` copies the local HF snapshot in,
+    `list` shows what is stored."""
+    from collections import defaultdict
+
+    lake = _lake()
+    if a.action == "list":
+        sizes: dict[tuple[str, str, str], int] = defaultdict(int)
+        for r in lake.read("models"):
+            sizes[(r["repo_id"], r["revision"][:10], r["licence"])] += int(r["bytes"])
+        for (repo_id, rev, lic), n in sorted(sizes.items()):
+            print(f"{repo_id}@{rev}  {n / 1e9:.1f} GB  {lic}")
+        return
+    from huggingface_hub import snapshot_download
+
+    from nonsensical_studio.application.lake.store_models import store_model
+
+    if getattr(lake, "remote", False) and not getattr(lake, "local_server", False):
+        raise SystemExit("model weights go only to the local VersityGW bucket, never to a paid/free-tier cloud one")
+    for repo_id in a.repo_ids:
+        snapshot = Path(snapshot_download(repo_id, local_files_only=True))
+        print("\n".join(store_model(lake, repo_id, snapshot.name, snapshot, a.licence)))
+
+
+def cmd_fix_stills(a: argparse.Namespace) -> None:
+    """Judge -> edit -> judge again (owner, 2026-12-13: use the models to fix what the evals find). Each blocked
+    still gets a Qwen edit built from the judge's severe findings (with the approved reference picture when the
+    animal or a person is wrong); an edit is kept only if it removes severe problems without adding new ones."""
+
+    from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
+    from nonsensical_studio.application.stills.edit_shots import edit_shots
+    from nonsensical_studio.application.stills.judge_stills import judge_stills
+    from nonsensical_studio.domain.stills.still_fix import better, instruction, needs_reference
+
+    repo = _project(a.project)
+    era = _require_era(repo)
+    lines = split_sentences(repo.load_script().narration)
+    judge = _still_judge(repo)
+    editor = timed(QwenImageEdit(steps=a.steps), "qwen-image-edit", f"{a.steps}step")
+    cache = repo.root / "still_verdicts.json"
+    for shot in a.shots:
+        for round_ in range(1, a.rounds + 1):
+            still = repo.shot_path(shot)
+            _, v = judge_stills({shot: still}, lines, era, judge, cache)[shot]
+            if v.passed:
+                print(f"still {shot:02d}: passes the judge")
+                break
+            refs = (repo.shot_path(a.reference),) if needs_reference(v.reasons) and a.reference != shot else ()
+            text = instruction(v.reasons, " (picture 2 shows how the dog must look)" if refs else "")
+            print(f"still {shot:02d} round {round_}: {','.join(v.categories)} -> edit: {text[:300]}")
+            before = repo.root / "edits" / f"{shot:02d}-before-fix.png"
+            shutil.copy(still, before)
+            edit_shots(repo, editor, [shot], text, a.seed + round_ - 1, True, refs)
+            try:
+                _, after = judge_stills({shot: still}, lines, era, judge, cache)[shot]
+            except Exception:  # an unjudged edit must never stay in place (usage limit hit mid-run, 2026-12-13)
+                shutil.copy(
+                    still, repo.root / "edits" / f"{shot:02d}-unjudged-fix-{time.strftime('%Y%m%d-%H%M%S')}.png"
+                )
+                shutil.copy(before, still)
+                raise
+            if better(v.categories, after.categories):
+                print(f"  kept: {','.join(after.categories) or 'passes'}")
+            else:
+                kept = repo.root / "edits" / f"{shot:02d}-rejected-fix-{time.strftime('%Y%m%d-%H%M%S')}.png"
+                shutil.copy(still, kept)  # never lose a generated picture
+                shutil.copy(before, still)
+                print(f"  reverted (edit gave {','.join(after.categories) or 'nothing'}; kept as {kept.name})")
+
+
+def cmd_shots(a: argparse.Namespace) -> None:
+    _require_era(_project(a.project))
+    written = generate_shots(_project(a.project), timed(FluxSchnell(), "flux-schnell"), a.hook_tries, a.only, a.tries)
+    print("\n".join(written) or "nothing to generate")
+
+
+def cmd_edit(a: argparse.Namespace) -> None:
+    from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
+    from nonsensical_studio.application.stills.edit_shots import edit_shots
+
+    repo = _project(a.project)
+    instruction = a.instruction or (repo.root / "edit_prompt.txt").read_text().strip()
+    editor = timed(QwenImageEdit(steps=a.steps), "qwen-image-edit", f"{a.steps}step")
+    refs = tuple(repo.shot_path(r) for r in a.reference)
+    print("\n".join(edit_shots(repo, editor, a.shots, instruction, a.seed, a.from_current, refs)))
+
+
+def _headless(repo: FsProject) -> bool:
+    return "headless" in judge_notes(repo.root).lower()
+
+
+def cmd_animate(a: argparse.Namespace) -> None:
+    from nonsensical_studio.adapters.animation.wan_animator import WanAnimator
+    from nonsensical_studio.application.animation.animate_shots import animate_shots
+    from nonsensical_studio.domain.animation.prompt_rules import ADVICE_ONLY, lint
+    from nonsensical_studio.domain.render.transitions import frames_for, segment_seconds
+
+    repo = _project(a.project)
+    prompts = repo.animation_prompts()
+    blocking = []
+    for index in a.shots or sorted(prompts):
+        for category, warning in lint(prompts.get(index, ""), _headless(repo)):
+            print(f"shot {index:02d}: {warning}", file=sys.stderr)
+            blocking += [] if category in ADVICE_ONLY else [index]
+    if blocking and not a.force:
+        raise SystemExit(f"prompt lint: risky prompts in shots {sorted(set(blocking))}; reword or pass --force")
+    if not a.no_eval:
+        # every labelled take from every project (a new project has none: checking only it would always be green)
+        _eval(_labelled_projects(), judge=not a.no_judge)
+    shots = plan_timeline(repo, FfprobeProbe()).shots
+    frames = {k: frames_for(s) for k, s in enumerate(segment_seconds([s.duration for s in shots]), start=1)}
+    if a.profile:  # a named profile sets the model and its settings (config.ANIMATE_PROFILES)
+        p = ANIMATE_PROFILES[a.profile]
+        a.steps, a.guidance, a.cache = int(str(p["steps"])), float(str(p["guidance"])), float(str(p["cache"]))
+        a.width, a.height = int(str(p["width"])), int(str(p["height"]))
+        model, fps, anchor = str(p["model"]), int(str(p.get("fps", 24))), float(str(p.get("anchor", 0)))
+        anchor_mode = str(p.get("anchor_mode", "frame"))
+    else:
+        model, fps, anchor, anchor_mode = "base", 24, 0.0, "frame"
+    wan = WanAnimator(a.steps, a.width, a.height, a.guidance, a.cache, model, fps, anchor, anchor_mode)
+    tag = f"{model}-{a.steps}step-{a.width}x{a.height}" + (f"-fbc{a.cache}" if a.cache else "")
+    tag += f"-anchor{anchor:g}-{anchor_mode}" if anchor else ""
+    animator = timed(wan, "wan2.2-ti2v-5b" if model == "base" else f"wan2.2-ti2v-5b-{model}", tag)
+    scorer, judge = _scorer(repo), None if a.no_judge else _judge(repo)
+    takes = animate_shots(repo, animator, scorer, a.shots or None, a.candidates, frames, judge, a.profile or "")
+    print("\n".join(takes))
+
+
+def _scorer(repo: FsProject) -> ClipScorer:
+    from nonsensical_studio.adapters.animation.clip_scorer import WorkerClipScorer
+
+    subject_file = repo.root / "subject.txt"  # what to track for shape changes, e.g. "a white chicken"
+    subject = subject_file.read_text().strip() if subject_file.exists() else None
+    return timed(WorkerClipScorer(subject), "clip-scorer")
+
+
+JUDGE_MODEL = {"name": "claude"}  # set by --judge on eval-gate / animate; the winner per role comes from the evals
+
+
+def _judge(repo: FsProject) -> ClipJudge:
+    import yaml
+
+    from nonsensical_studio.adapters.llm.claude_judge import ClaudeJudge
+    from nonsensical_studio.domain.llm.context import judge_rules
+
+    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    template = prompt_file("judge.md").read_text()
+    args = (repo.work_dir() / "judge", judge_notes(repo.root), template, judge_rules(lessons))
+    if JUDGE_MODEL["name"] == "qwen":
+        from nonsensical_studio.adapters.llm.qwen_vl import QwenClipJudge
+
+        return timed(QwenClipJudge(*args), "qwen3-vl-judge")
+    return timed(ClaudeJudge(*args), "claude-judge")
+
+
+def _eval(projects: list[FsProject], judge: bool = True) -> None:
+    """Every labelled take must still be called right by today's gate + judge, or we stop before spending GPU."""
+    from nonsensical_studio.application.animation.eval_gate import eval_gate, report
+
+    results, pairs = eval_gate(projects, _scorer, _judge if judge else lambda _: None)  # type: ignore[arg-type]
+    text, green = report(results)
+    print(text)
+    if JUDGE_MODEL["name"] != "claude":  # a candidate judge: report only, never overwrite the live results
+        out = ROOT / "docs" / f"gate-results-{JUDGE_MODEL['name']}.md"
+        out.write_text(f"# Candidate judge {JUDGE_MODEL['name']} on every labelled take\n\n{text}\n")
+        print(f"candidate judge report: {out}")
+        return
+    out = ROOT / "docs" / "gate-results.md"
+    out.write_text(f"# Gate + judge on every labelled take (`just eval-gate`)\n\n{text}\n")
+    data = ROOT / "datasets" / "preference_pairs.jsonl"
+    data.parent.mkdir(exist_ok=True)
+    data.write_text("".join(json.dumps(p) + "\n" for p in pairs))
+    if not green:
+        raise SystemExit("eval-gate is red: a labelled take is called wrong (see docs/gate-results.md)")
+
+
+def _labelled_projects() -> list[FsProject]:
+    return [_project(p.parent.parent.name) for p in sorted(PROJECTS.glob("*/takes/manifest.jsonl"))]
+
+
+def cmd_eval_gate(a: argparse.Namespace) -> None:
+    JUDGE_MODEL["name"] = a.judge
+    _eval([_project(n) for n in a.projects] if a.projects else _labelled_projects(), judge=not a.no_judge)
+
+
+def _lake() -> Lake:
+    """LAKE_URI from the environment or lake.env (s3://<bucket> on MinIO, R2 or S3), else the local lake/ folder."""
+    import os
+
+    from nonsensical_studio.adapters.lake.delta_lance_lake import DeltaLanceLake
+
+    env = Path.home() / ".config" / "nonsensical-studio" / "lake.env"  # outside the repo, mode 600
+    if env.exists():
+        for line in env.read_text().splitlines():
+            key, eq, value = line.partition("=")
+            if eq and key.strip() and not key.strip().startswith("#"):
+                os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+    return DeltaLanceLake(os.environ.get("LAKE_URI", str(ROOT / "lake")))
+
+
+def cmd_lake(a: argparse.Namespace) -> None:
+    """raw files -> bronze (SCD2) -> processed files -> feature store (SCD1). See docs/data-lake.md."""
+    import time
+
+    import yaml
+
+    from nonsensical_studio.adapters.lake.feature_groups import opencv_version, registry
+    from nonsensical_studio.adapters.lake.media_codec import FfmpegPillowCodec
+    from nonsensical_studio.application.lake.build_lake import build_lake, retire_and_purge
+
+    lake, now = _lake(), time.strftime("%Y-%m-%dT%H:%M:%S")
+    if a.retire:
+        for line in retire_and_purge(lake, a.retire, a.reason, now):
+            print(line)
+        return
+    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    judge_lessons = [x["id"] for x in lessons if "judge" in x["roles"]]
+    template = prompt_file("judge.md").read_text()
+    from nonsensical_studio.domain.llm.context import version
+
+    groups = registry(CLAUDE_MODEL, version(template), judge_lessons, opencv_version())
+    from nonsensical_studio.adapters.lake.git_history import motion_prompt_versions
+
+    projects = sorted(p for p in PROJECTS.iterdir() if p.is_dir())
+    history = {p.name: motion_prompt_versions(ROOT, p.name) for p in projects}
+    codec = FfmpegPillowCodec()
+    from nonsensical_studio.adapters.lake.clip_embedder import embed_batch
+
+    embed = None if a.no_embed else embed_batch
+    for line in build_lake(
+        ROOT, prompt_files(), projects, lake, codec, groups, lessons, now, a.projects or None, history, embed
+    ):
+        print(line)
+
+
+def cmd_lake_then_exit(a: argparse.Namespace) -> None:
+    cmd_lake(a)
+    _exit_now()
+
+
+def _exit_now() -> None:
+    """Arrow's thread pool can deadlock at interpreter exit after delta-rs and Lance ran (seen 2026-12-10, the
+    process sat at 0% CPU in ThreadPool::Shutdown). Every write is committed before this, so leave directly."""
+    import os
+
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
+
+
+def cmd_lake_ui(a: argparse.Namespace) -> None:
+    """Explore the lake: catalog, SQL with BM25/ANN/hybrid search, media and an Inspector per row (localhost only)."""
+    import uvicorn
+
+    from nonsensical_studio.adapters.explorer.lake_explorer_api import create_app
+    from nonsensical_studio.adapters.lake.clip_embedder import TextEmbedder
+    from nonsensical_studio.adapters.lake.delta_lance_lake import DeltaLanceLake
+    from nonsensical_studio.adapters.lake.duckdb_lake import DuckDbLake
+
+    lake = _lake()
+    assert isinstance(lake, DeltaLanceLake)
+    engine = DuckDbLake(lake, embed=TextEmbedder())
+    url = f"http://127.0.0.1:{a.port}"
+    print(f"lake explorer on {url}  (Ctrl-C to stop)", flush=True)
+    if not a.no_open:
+        subprocess.Popen(["open", url])
+    app = create_app(engine, query_files(), PROJECTS, ROOT)
+    uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning")
+
+
+def _still_labels(root: Path) -> list[dict[str, Any]]:
+    """Owner labels on stills, newest last. Each keeps a copy of the labelled picture (still_labels/<sha>.png), so a
+    label stays with the image it was given for even after the shot's still is replaced."""
+    path = root / "still_labels.jsonl"
+    events = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    latest = {e["sha"]: e for e in events if e.get("sha")}
+    return list(latest.values())
+
+
+def _rank_tries(repo: FsProject, subject: str, reference: int) -> None:
+    """Best-of-N on identity: score every try made from the current prompt (it has a .prompt.txt) against the
+    reference still and list them best first per shot. Pick by eye among the top ones, then
+    `just pick <topic> <shot> <seed>`."""
+    from nonsensical_studio.adapters.stills.still_identity import still_identity
+
+    tries = sorted(p for p in repo.root.glob("tries/[0-9][0-9]-[0-9]*0.png") if p.with_suffix(".prompt.txt").exists())
+    scores = still_identity(subject, repo.shot_path(reference), tries)
+    (repo.root / "tries" / "identity.json").write_text(json.dumps({p.name: v for p, v in scores.items()}, indent=1))
+    by_shot: dict[str, list[tuple[float, str]]] = {}
+    for path, v in scores.items():
+        by_shot.setdefault(path.name[:2], []).append((v if v is not None else -1.0, path.name))
+    for shot, ranked in sorted(by_shot.items()):
+        print(f"  {shot}: " + "  ".join(f"{name} {score:.3f}" for score, name in sorted(ranked, reverse=True)))
+
+
+def cmd_stills_check(a: argparse.Namespace) -> None:
+    """Same animal in every still? Score each still's subject against the reference still, with a threshold
+    learned from the owner's still labels in every project. Label with --label N wrong_subject|good "note"."""
+    import hashlib
+
+    from nonsensical_studio.adapters.stills.still_identity import still_identity
+    from nonsensical_studio.domain.stills.still_identity import flagged, learn_threshold
+
+    repo = _project(a.project)
+    if a.label:
+        shot, category, *note = a.label
+        still = repo.shot_path(int(shot)) if not a.image else Path(a.image)
+        sha = hashlib.sha1(still.read_bytes()).hexdigest()[:12]
+        kept = repo.root / "still_labels" / f"{sha}.png"
+        kept.parent.mkdir(exist_ok=True)
+        shutil.copy(still, kept)
+        lines = split_sentences(repo.load_script().narration)
+        line = lines[int(shot) - 1] if 0 < int(shot) <= len(lines) else ""
+        event = {"shot": int(shot), "sha": sha, "category": category, "note": " ".join(note), "by": "human",
+                 "line": line, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}  # fmt: skip
+        with (repo.root / "still_labels.jsonl").open("a") as f:
+            f.write(json.dumps(event) + "\n")
+        print(f"still {int(shot):02d} labelled {category}")
+        return
+    subject = (repo.root / "subject.txt").read_text().strip()
+    if a.tries:
+        _rank_tries(repo, subject, a.reference)
+        return
+    stills = sorted(repo.root.glob("shots/[0-9][0-9].png"))
+    # identity is learned only from same-subject labels; other still labels (period_wrong, ...) feed the still judge
+    labels = [e for e in _still_labels(repo.root) if e["category"] in ("wrong_subject", "good")]
+    labelled = [repo.root / "still_labels" / f"{e['sha']}.png" for e in labels]
+    scores = still_identity(subject, repo.shot_path(a.reference), stills + labelled)
+    identity = {int(p.stem): scores[p] for p in stills}
+    (repo.root / "still_identity.json").write_text(json.dumps(identity, indent=1) + "\n")
+    by_sha = {e["sha"]: scores[repo.root / "still_labels" / f"{e['sha']}.png"] for e in labels}
+    pairs = [(v, e["category"]) for e in labels if (v := by_sha[e["sha"]]) is not None]
+    threshold = learn_threshold(pairs)
+    print(f"threshold {threshold} (learned from {len(pairs)} labelled stills, scored against shot {a.reference})")
+    for shot, v in sorted(identity.items()):
+        print(f"  {shot:02d}  {v if v is not None else 'not found'}")
+    for e in labels:
+        v = by_sha[e["sha"]]
+        ok = (v is None or v < threshold) == (e["category"] == "wrong_subject")
+        print(f"  label still {e['shot']:02d} ({e['sha']}) {e['category']}: identity {v} -> {'ok' if ok else 'WRONG'}")
+    bad = flagged(identity, threshold, a.reference)
+    print(
+        f"different subject in stills {bad}: edit them with `just edit {a.project} N --reference {a.reference}`"
+        if bad
+        else "same subject in every still"
+    )
+
+
+def cmd_review(a: argparse.Namespace) -> None:
+    """Owner review note -> label on the take that was on screen (eval set + training data)."""
+    from nonsensical_studio.domain.animation.review import parse_time, shot_at
+    from nonsensical_studio.domain.animation.takes import latest
+
+    repo = _project(a.project)
+    when, _, note = a.note.partition(" ")
+    shot = a.shot or shot_at(parse_time(when), plan_timeline(repo, FfprobeProbe(), animated=True))
+    picked = [t for t in latest(repo.take_events()).values() if t.get("shot") == shot and t.get("picked")]
+    if not picked:
+        raise SystemExit(f"shot {shot:02d} has no picked take in takes/manifest.jsonl")
+    event = {"event": "label", "clip": picked[-1]["clip"], "shot": shot, "category": a.category}
+    repo.append_take_event(event | {"note": a.note, "by": "human"})
+    print(f"shot {shot:02d} ({Path(picked[-1]['clip']).name}) labelled {a.category}: {note}")
+
+
+def cmd_think(a: argparse.Namespace) -> None:
+    """The thinker proposes prompt, judge checks and still edits per shot -> shot_plans.json (approve, then copy
+    the prompts and checks into animate.json)."""
+    from nonsensical_studio.adapters.llm.claude_thinker import ClaudeThinker
+
+    repo = _project(a.project)
+    _require_era(repo)
+    lines, prompts = split_sentences(repo.load_script().narration), repo.animation_prompts()
+    import yaml
+
+    from nonsensical_studio.domain.llm.context import role_rules
+
+    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    thinker = ClaudeThinker(ROOT / "CLAUDE.md", judge_notes(repo.root), role_rules(lessons, "thinker"))
+    out = repo.root / "shot_plans.json"
+    plans = json.loads(out.read_text()) if out.exists() else {}
+    for index in a.shots:
+        complaint = " ".join(a.complaint) if a.complaint else ""
+        plan = thinker.plan(repo.shot_path(index), lines[index - 1], prompts.get(index, ""), complaint)
+        plans[str(index)] = plan
+        out.write_text(json.dumps(plans, indent=1))
+        print(f"shot {index:02d}: {json.dumps(plan, indent=1)}")
+
+
+def cmd_pick(a: argparse.Namespace) -> None:
+    repo = _project(a.project)
+    src, dst = repo.try_path(a.shot, a.seed), repo.shot_path(a.shot)
+    from nonsensical_studio.application.stills.edit_shots import keep
+
+    if dst.exists():  # never lost: the replaced still moves to edits/ with a timestamp
+        aside = repo.edit_path(a.shot, "replaced")
+        aside.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(dst, aside)
+        keep(aside)
+    shutil.copy(src, dst)
+    print(f"shot {a.shot:02d} <- {src.name}")
+
+
+def _warn_mismatches(repo: FsProject) -> None:
+    odd = caption_mismatches(repo.load_words(), repo.load_script().narration, repo.caption_fixes())
+    if odd:
+        print(f"CHECK CAPTIONS: not in the script {odd} -> add spellings to fixes.json", file=sys.stderr)
+
+
+def cmd_plan(a: argparse.Namespace) -> None:
+    repo = _project(a.project)
+    t = plan_timeline(repo, FfprobeProbe())
+    for k, (shot, sentence) in enumerate(zip(t.shots, split_sentences(repo.load_script().narration), strict=True)):
+        print(f"shot {k + 1:02d} @ {shot.start:5.2f}s  {shot.motion.value:<13} {sentence}")
+    print(f"end {t.duration:.2f}s | hook {t.hook}")
+    _warn_mismatches(repo)
+    _warn_packaging(repo, t)
+
+
+def _warn_packaging(repo: FsProject, t: Any) -> None:
+    """Opening, length, title and description lint (domain/script/packaging.py, owner's vidIQ review 2026-12-13)."""
+    from nonsensical_studio.domain.script import packaging
+
+    sentences = split_sentences(repo.load_script().narration)
+    starts = [(text, shot.start) for shot, text in zip(t.shots, sentences, strict=False)]
+    animated = 1 in repo.animation_prompts() and 1 not in repo.intentional_stills()
+    found = packaging.opening(starts, animated) + packaging.length(t.duration)
+    upload, era_file = repo.root / "upload.md", repo.root / "era.json"
+    era = json.loads(era_file.read_text()) if era_file.exists() else {}
+    if upload.exists():
+        text = upload.read_text()
+        m = re.search(r"## Title\n+(.+)", text)
+        found += packaging.title(m.group(1).strip(), era.get("myths", [])) if m else []
+        d = re.search(r"## Description\n+(.+?)(\n## |\Z)", text, re.DOTALL)
+        facts = [str(x.get("fact", "")) for x in era.get("events", [])]
+        found += packaging.counts(d.group(1), facts) if d and era else []
+    for line in found:
+        print(f"packaging: {line}", file=sys.stderr)
+
+
+def cmd_reorder(a: argparse.Namespace) -> None:
+    """Re-order (and drop) shots: stills, tries, still prompts, animate.json, shot plans, still identity and
+    picked clips move to their new numbers. Everything is first copied to edits/reorder-<time>/; takes and the
+    manifest are never moved (they stay history under their old numbers; new frames make new takes anyway)."""
+    from nonsensical_studio.domain.render.shots import reorder_map
+
+    repo = _project(a.project)
+    root = repo.root
+    prompts = (root / "prompts.txt").read_text().splitlines()
+    mapping = reorder_map(a.order, len([p for p in prompts if p.strip()]))
+    backup = root / "edits" / f"reorder-{time.strftime('%Y%m%d-%H%M%S')}"
+    names = ["prompts.txt", "animate.json", "shot_plans.json", "still_identity.json", "narration.txt"]
+    for d in ["shots", "tries", "clips"]:
+        shutil.copytree(root / d, backup / d) if (root / d).exists() else None
+    for n in names:
+        if (root / n).exists():
+            shutil.copy(root / n, backup / n)
+    (backup / "map.json").write_text(json.dumps({"new_from_old": mapping}, indent=1))
+
+    def moved(folder: str, pattern: str) -> None:  # old NN files -> new numbers, from the backup copy
+        for old_file in sorted((backup / folder).glob(pattern)):
+            (root / folder / old_file.name).unlink()
+        for new, old in mapping.items():
+            for f in sorted((backup / folder).glob(pattern.replace("??", f"{old:02d}"))):
+                shutil.copy(f, root / folder / f.name.replace(f"{old:02d}", f"{new:02d}", 1))
+
+    moved("shots", "??*.png")  # the current still and its dated earlier versions
+    moved("tries", "??-*")  # pictures and their .prompt.txt sidecars
+    if (backup / "clips").exists():
+        moved("clips", "??.mp4")
+    lines = [p for p in prompts if p.strip()]
+    (root / "prompts.txt").write_text("\n".join(lines[old - 1] for old in mapping.values()) + "\n")
+    for n in ["animate.json", "shot_plans.json", "still_identity.json"]:
+        if (root / n).exists():
+            d = json.loads((root / n).read_text())
+            back = {old: new for new, old in mapping.items()}
+            out = {str(back[int(k)]): v for k, v in d.items() if k.isdigit() and int(k) in back}
+            (root / n).write_text(json.dumps(out, indent=1))
+    print(f"re-ordered {len(mapping)} shots (new <- old: {mapping}); backup in {backup}")
+
+
+def cmd_render(a: argparse.Namespace) -> None:
+    repo = _project(a.project)
+    _warn_mismatches(repo)
+    _warn_packaging(repo, plan_timeline(repo, FfprobeProbe()))
+    if a.animated:
+        from nonsensical_studio.domain.animation.coverage import still_shots
+
+        stills = still_shots(plan_timeline(repo, FfprobeProbe(), animated=True).shots, repo.intentional_stills())
+        if stills:
+            print(f"coverage: shots {stills} would play as stills (animate them, or mark them "
+                  '"intentional_still": true in animate.json)', file=sys.stderr)  # fmt: skip
+            if not a.allow_stills:
+                raise SystemExit("coverage gate: red (pass --allow-stills for a review draft)")
+    render_video(repo, FfprobeProbe(), timed(FfmpegRenderer(), "ffmpeg"), a.animated)
+    print(f"wrote {repo.animated_video_path() if a.animated else repo.video_path()}")
+
+
+def cmd_music(a: argparse.Namespace) -> None:
+    from nonsensical_studio.adapters.audio.ace_step import (
+        AceStepMusic,  # heavy, separate environment: only loaded when used
+    )
+
+    repo = _project(a.project)
+    generate_music(repo, timed(AceStepMusic(), "ace-step"), FfprobeProbe(), a.style, a.seed)
+    print(f"wrote {repo.music_path()} (re-render to mix it in)")
+
+
+def cmd_thumbnail(a: argparse.Namespace) -> None:
+    repo = _project(a.project)
+    make_thumbnail(repo, SlabThumbnail(), a.lines or None)
+    print(f"wrote {repo.thumbnail_path()}")
+
+
+def cmd_make(a: argparse.Namespace) -> None:
+    repo = _project(a.project)
+    make_short(
+        repo,
+        timed(ChatterboxVoice(), "chatterbox"),
+        timed(WhisperTranscriber(), "whisper"),
+        timed(FluxSchnell(), "flux-schnell"),
+        FfprobeProbe(),
+        timed(FfmpegRenderer(), "ffmpeg"),
+        SlabThumbnail(),
+    )
+    if a.mode == "image":
+        print(f"ready for review (text -> image): {repo.video_path()} and {repo.thumbnail_path()}")
+        return
+    # text -> image -> video: animate every shot in animate.json (best of N, gate + judge), then render the clips.
+    # A shot without a usable clip falls back to its still with the push-in, so the short is always complete.
+    if not repo.animation_prompts():
+        raise SystemExit(
+            f"--mode video needs motion prompts in {a.project}/animate.json (`just think {a.project} <shots>`)"
+        )
+    cmd_animate(a.parser.parse_args(["animate", a.project, *shlex.split(a.animate_args)]))
+    render_video(repo, FfprobeProbe(), timed(FfmpegRenderer(), "ffmpeg"), True)
+    print(f"ready for review (text -> image -> video): {repo.animated_video_path()} and {repo.thumbnail_path()}")
+
+
+class _NoYoutube:
+    """--free: skip vidIQ (no credits); YouTube demand counts as unknown."""
+
+    def demand(self, topic: str) -> Demand:
+        return Demand()
+
+
+def cmd_research(a: argparse.Namespace) -> None:
+    youtube = _NoYoutube() if a.free else ClaudeVidiqDemand()
+    playbook = RESEARCH / "playbook.md"
+    ideas = ClaudeTopicIdeas(
+        playbook.read_text() if playbook.exists() else "", benchmark_digest(JsonBenchmarks(RESEARCH))
+    )
+    ranked = research_topics(
+        ideas,
+        WikipediaPageviews(),
+        youtube,
+        JsonBacklog(RESEARCH),
+        a.niche,
+        a.count,
+        trends=GoogleTrends(RESEARCH),
+    )
+    _print_ranked(ranked)
+
+
+def cmd_benchmark(a: argparse.Namespace) -> None:
+    store = JsonBenchmarks(RESEARCH)
+    summaries = refresh_benchmarks(ClaudeVidiqBenchmarks(), store) if a.refresh else []
+    if not a.refresh:
+        from nonsensical_studio.domain.research.benchmarks import summarise
+
+        summaries = [summarise(c.handle, store.load(c.handle)) for c in store.channels()]
+    for s in summaries:
+        print(
+            f"{s.handle}: {s.videos} shorts | median {s.median_views / 1e6:.1f}M views | median {s.median_seconds}s"
+            f" | CAPS-word titles {s.caps_word_share:.0%}"
+        )
+        for title in s.top_titles:
+            print(f"    {title}")
+
+
+def cmd_topics(a: argparse.Namespace) -> None:
+    path = RESEARCH / "topics.json"
+    if not path.exists():
+        sys.exit("no backlog yet: run `just research`")
+    for i, item in enumerate(json.loads(path.read_text())[: a.top], start=1):
+        flag = f"  [rejected: {item['rejected']}]" if item["rejected"] else ""
+        print(f"{i:2d}. {item['score']:+.2f}  {item['topic']['title']}{flag}")
+        print(f"      hook: {item['topic']['hook_line']}  | {', '.join(item['reasons'][:3])}")
+
+
+BENCH_PROMPT = "A brown and white rooster standing on a fence post at sunrise, farmyard behind"
+BENCH_TEXT = "In 1945, a chicken lost his head... and simply carried on. He even tried to crow."
+
+
+def cmd_bench(a: argparse.Namespace) -> None:
+    """Same inputs every run, so timings compare across optimisations (see the lake explorer's Jobs tab)."""
+    out = LOGS / "bench"
+    out.mkdir(parents=True, exist_ok=True)
+    tag = a.tag
+    if "flux" in a.models:
+        flux = timed(FluxSchnell(), "flux-schnell", tag)
+        for seed in (1, 2, 3):
+            flux.generate(BENCH_PROMPT, seed, out / f"flux-{seed}.png")
+    if "voice" in a.models:
+        timed(ChatterboxVoice(), "chatterbox", tag).synthesize(BENCH_TEXT, out / "voice.wav")
+    if "whisper" in a.models:
+        timed(WhisperTranscriber(), "whisper", tag).transcribe(out / "voice.wav")
+    if "music" in a.models:
+        from nonsensical_studio.adapters.audio.ace_step import AceStepMusic
+
+        timed(AceStepMusic(), "ace-step", tag).generate("light playful brass march", 10.0, 1, out / "music.wav")
+    print(f"bench done; see {LOGS / 'timings.jsonl'} or the lake explorer's Jobs tab")
+
+
+def cmd_used(a: argparse.Namespace) -> None:
+    JsonBacklog(RESEARCH).mark_used(a.name)
+    print(f"marked used: {a.name}")
+
+
+def _print_ranked(ranked: list[ScoredTopic]) -> None:
+    for i, s in enumerate(ranked, start=1):
+        flag = f"  [rejected: {s.rejected}]" if s.rejected else ""
+        print(f"{i:2d}. {s.score:+.2f}  {s.topic.title}{flag}")
+        print(f"      hook: {s.topic.hook_line}  | {', '.join(s.reasons[:3])}")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(prog="studio")
+    sub = p.add_subparsers(required=True)
+
+    research = sub.add_parser("research", help="propose, measure and rank topics into research/topics.json")
+    research.add_argument("--niche", default="absurd and surprising history")
+    research.add_argument("--count", type=int, default=15)
+    research.add_argument("--free", action="store_true", help="skip vidIQ (no credits)")
+    research.set_defaults(fn=cmd_research)
+    bench = sub.add_parser("benchmark", help="what works on the channels we learn from (research/benchmarks.json)")
+    bench.add_argument("--refresh", action="store_true", help="pull their Shorts from vidIQ (10 credits per channel)")
+    bench.set_defaults(fn=cmd_benchmark)
+    topics = sub.add_parser("topics", help="show the ranked backlog")
+    topics.add_argument("--top", type=int, default=10)
+    topics.set_defaults(fn=cmd_topics)
+    used = sub.add_parser("used", help="mark a topic as made")
+    used.add_argument("name")
+    used.set_defaults(fn=cmd_used)
+
+    def add(name: str, fn: Callable[[argparse.Namespace], None], help_: str) -> argparse.ArgumentParser:
+        sp = sub.add_parser(name, help=help_)
+        sp.add_argument("project")
+        sp.set_defaults(fn=fn)
+        return sp
+
+    add("new", cmd_new, "scaffold a project folder")
+    add("voice", cmd_voice, "narration + word timings")
+    era = add("era", cmd_era, "research the story's era (people, looks, places, dress, events) -> era.json")
+    era.add_argument("--topic", default="", help="the story in words (default: the project name)")
+    era.add_argument("--wikipedia", default="", help="exact Wikipedia article title to start from")
+    era.add_argument("--check", action="store_true", help="only validate era.json and its line links")
+    era.add_argument("--lines", action="store_true", help="re-tie a rewritten script's lines to the dossier's events")
+    ro = add("reorder", cmd_reorder, "re-order or drop shots (stills, tries, prompts, animate.json); backs up first")
+    ro.add_argument("order", type=int, nargs="+", help="old shot numbers in their new order, e.g. 3 1 2 5 6")
+    js = add("judge-stills", cmd_judge_stills, "judge stills vs their line + era dossier; eval on owner labels")
+    js.add_argument("shots", type=int, nargs="*")
+    js.add_argument("--labels", action="store_true", help="also judge every owner-labelled still and score the judge")
+    js.add_argument("--judge", choices=("claude", "qwen"), default="claude")
+    js.add_argument("--tries", action="store_true", help="judge and rank every try of the shots instead")
+    md = sub.add_parser("models", help="model weights in our S3 bucket (VersityGW): store from the HF cache, list")
+    md.add_argument("action", choices=("store", "list"))
+    md.add_argument("repo_ids", nargs="*")
+    md.add_argument("--licence", default="", help="the model card's licence id, e.g. apache-2.0")
+    md.set_defaults(fn=cmd_models)
+    fx = add("fix-stills", cmd_fix_stills, "judge -> Qwen edit from the judge's findings -> judge again")
+    fx.add_argument("shots", type=int, nargs="+")
+    fx.add_argument("--rounds", type=int, default=2)
+    fx.add_argument("--reference", type=int, default=0, help="approved still showing the subject (for wrong_subject)")
+    fx.add_argument("--steps", type=int, default=8)
+    fx.add_argument("--seed", type=int, default=1)
+    shots = add("shots", cmd_shots, "generate pictures")
+    shots.add_argument("--hook-tries", type=int, default=3, help="versions of the opening shot to pick from")
+    shots.add_argument("--only", type=int, nargs="+", help="shot numbers to make alternatives for")
+    shots.add_argument("--tries", type=int, default=2, help="alternatives per shot with --only")
+    edit = add("edit", cmd_edit, "edit shots in place with Qwen-Image-Edit (keeps originals in edits/)")
+    edit.add_argument("shots", type=int, nargs="+")
+    edit.add_argument("--steps", type=int, default=8, help="4 or 8: Lightning LoRA; 20: slow, most faithful")
+    edit.add_argument("--instruction", help="defaults to the project's edit_prompt.txt")
+    edit.add_argument("--seed", type=int, default=1, help="try another seed if an edit removes too much")
+    edit.add_argument("--from-current", action="store_true", help="edit the current still, not the original")
+    edit.add_argument(
+        "--reference", type=int, nargs="*", default=[], help="shot numbers passed as extra pictures (same subject)"
+    )
+    pick = add("pick", cmd_pick, "use an alternative as the shot")
+    pick.add_argument("shot", type=int)
+    pick.add_argument("seed", type=int)
+    add("plan", cmd_plan, "print when each shot starts")
+    render = add("render", cmd_render, "render short.mp4")
+    render.add_argument("--animated", action="store_true", help="use clips/NN.mp4 -> short-animated.mp4")
+    render.add_argument("--allow-stills", action="store_true", help="render a draft even if the coverage gate is red")
+    animate = add("animate", cmd_animate, "animate shots from animate.json with Wan 2.2 -> clips/NN.mp4")
+    animate.add_argument("shots", type=int, nargs="*")
+    animate.add_argument("--steps", type=int, default=40)
+    animate.add_argument("--width", type=int, default=704, help="native 704x1280; the worker frees the text encoder")
+    animate.add_argument("--height", type=int, default=1280)
+    animate.add_argument("--candidates", type=int, default=3, help="clips per shot; the best usable one is kept")
+    animate.add_argument("--guidance", type=float, default=5.0)
+    animate.add_argument("--cache", type=float, default=0.0, help="FirstBlockCache threshold (0 = off, try 0.05)")
+    animate.add_argument("--profile", choices=sorted(ANIMATE_PROFILES), help="model profile (config.ANIMATE_PROFILES)")
+    animate.add_argument("--force", action="store_true", help="animate despite prompt-lint warnings")
+    animate.add_argument("--no-eval", action="store_true", help="skip the eval-gate check before animating")
+    animate.add_argument("--no-judge", action="store_true", help="metrics only, no Claude judge")
+    review = add("review", cmd_review, "label the take on screen at a time: review <p> '0:31 nothing moves' -c frozen")
+    review.add_argument("note", help="'m:ss what is wrong' (time of the animated short)")
+    review.add_argument("-c", "--category", required=True, choices=CATEGORIES)
+    review.add_argument("--shot", type=int, help="label this shot instead of the one at the time")
+    stills = add("stills-check", cmd_stills_check, "same subject in every still? (identity to a reference still)")
+    stills.add_argument("--reference", type=int, default=1)
+    stills.add_argument("--image", help="with --label: label this picture instead of the shot's current still")
+    stills.add_argument("--tries", action="store_true", help="rank the current tries of every shot by identity")
+    stills.add_argument("--label", nargs="+", help='N wrong_subject|good "note": the owner\'s label on a still')
+    think = add("think", cmd_think, "plan motion prompts, judge checks and still edits -> shot_plans.json")
+    think.add_argument("shots", type=int, nargs="+")
+    think.add_argument("--complaint", nargs="*", help="what was wrong with the last take")
+    music = add("music", cmd_music, "generate a background music bed (music/bed.wav)")
+    music.add_argument("style", help='e.g. "1940s military march, snare and brass, light, warm"')
+    music.add_argument("--seed", type=int, default=1)
+    thumb = add("thumbnail", cmd_thumbnail, "render thumbnail.png")
+    thumb.add_argument("lines", nargs="*", help="title lines (default: hook.txt)")
+    make = add("make", cmd_make, "voice + shots + render + thumbnail (+ animate with --mode video)")
+    modes = "image: text -> image (stills with push-in); video: text -> image -> video (Wan 2.2)"
+    make.add_argument("--mode", choices=("image", "video"), default="image", help=modes)
+    make.add_argument(
+        "--animate-args",
+        default="--cache 0.05",
+        help='passed to animate, with =: --animate-args="--cache 0.05 --candidates 3"',
+    )
+    bench = sub.add_parser("bench", help="time each model on fixed inputs (logs/timings.jsonl)")
+    bench.add_argument("models", nargs="*", default=["flux", "voice", "whisper", "music"])
+    bench.add_argument("--tag", default="baseline", help="label for this run, e.g. baseline or flux-worker")
+    bench.set_defaults(fn=cmd_bench)
+    ev = sub.add_parser("eval-gate", help="re-check gate + judge on every labelled take -> docs/gate-results.md")
+    ev.add_argument("projects", nargs="*")
+    ev.add_argument("--no-judge", action="store_true")
+    ev.add_argument("--judge", choices=("claude", "qwen"), default="claude", help="candidate judge to evaluate")
+    ev.set_defaults(fn=cmd_eval_gate)
+    lk = sub.add_parser("lake", help="build the data lake: bronze (SCD2) + feature store (SCD1); docs/data-lake.md")
+    lk.add_argument("projects", nargs="*")
+    lk.add_argument("--retire", nargs="+", metavar="MEDIA_ID", help="mark live=False and delete the stored bytes")
+    lk.add_argument("--reason", default="owner", help="why, kept in bronze history")
+    lk.add_argument("--no-embed", action="store_true", help="skip CLIP embeddings (e.g. while Wan is running)")
+    lk.set_defaults(fn=cmd_lake_then_exit)
+    ui = sub.add_parser("lake-ui", help="explore the lake in the browser: SQL, BM25, ANN, media (localhost)")
+    ui.add_argument("--port", type=int, default=8766)
+    ui.add_argument("--no-open", action="store_true")
+    ui.set_defaults(fn=cmd_lake_ui)
+
+    args = p.parse_args()
+    args.parser = p  # make --mode video re-parses its animate step
+    args.fn(args)
+
+
+if __name__ == "__main__":
+    main()

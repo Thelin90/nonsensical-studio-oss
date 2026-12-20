@@ -1,5 +1,5 @@
-from domain.render.mismatches import caption_mismatches
-from models.script.word import Word
+from nonsensical_studio.domain.render.mismatches import caption_mismatches
+from nonsensical_studio.models.script.word import Word
 
 
 def test_misheard_names_are_flagged_until_fixed() -> None:

@@ -1,4 +1,4 @@
-from domain.stills.still_identity import DEFAULT_THRESHOLD, eval_rows, flagged, learn_threshold
+from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD, eval_rows, flagged, learn_threshold
 
 
 def test_still_identity_threshold_is_learned_from_labels() -> None:

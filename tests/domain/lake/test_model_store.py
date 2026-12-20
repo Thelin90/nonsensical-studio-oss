@@ -1,4 +1,4 @@
-from domain.lake.model_store import licence_ok, missing, model_key
+from nonsensical_studio.domain.lake.model_store import licence_ok, missing, model_key
 
 
 def test_model_store_keys_licences_and_missing_files() -> None:

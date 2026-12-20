@@ -1,6 +1,6 @@
 import numpy as np
 
-from domain.lake.embedding_map import build_map, choose_k, kmeans, tsne
+from nonsensical_studio.domain.lake.embedding_map import build_map, choose_k, kmeans, tsne
 
 
 def _blobs(n: int = 20, dims: int = 16) -> np.ndarray:

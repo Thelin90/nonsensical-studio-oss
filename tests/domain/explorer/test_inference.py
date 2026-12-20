@@ -1,4 +1,4 @@
-from domain.explorer.inference import (
+from nonsensical_studio.domain.explorer.inference import (
     classify,
     elapsed_seconds,
     estimate,
@@ -16,10 +16,10 @@ def test_classify_names_the_model_project_and_shot() -> None:
     wan += " /x/projects/mike-headless-chicken/shots/09.png out.mp4"
     assert classify(wan) == {"what": "Wan 2.2 TI2V-5B: image -> video", "timing_model": "wan2.2-ti2v-5b",
                              "project": "mike-headless-chicken", "shot": 9}  # fmt: skip
-    job = classify(".venv/bin/python -m main animate mike-headless-chicken 9 --candidates 3")
+    job = classify(".venv/bin/python -m nonsensical_studio animate mike-headless-chicken 9 --candidates 3")
     assert job is not None and job["what"] == "studio: animate" and job["project"] == "mike-headless-chicken"
     assert classify("/System/Library/mdworker_shared -s mdworker") is None
-    assert classify(".venv/bin/python -m main lake-ui --no-open") is None
+    assert classify(".venv/bin/python -m nonsensical_studio lake-ui --no-open") is None
 
 
 def test_elapsed_and_estimate() -> None:

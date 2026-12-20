@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from adapters.llm.trace import traced
+from nonsensical_studio.adapters.llm.trace import traced
 
 
 def test_every_model_call_is_traced_even_when_it_fails(tmp_path: Path) -> None:

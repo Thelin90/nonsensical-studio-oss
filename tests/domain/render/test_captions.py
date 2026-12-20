@@ -1,6 +1,6 @@
-from domain.render.captions import plan_captions
-from models.render.hook import Hook
-from models.script.word import Word
+from nonsensical_studio.domain.render.captions import plan_captions
+from nonsensical_studio.models.render.hook import Hook
+from nonsensical_studio.models.script.word import Word
 from tests.fakes import words_from
 
 

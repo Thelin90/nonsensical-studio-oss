@@ -1,4 +1,4 @@
-from domain.animation.prompt_rules import lint
+from nonsensical_studio.domain.animation.prompt_rules import lint
 
 
 def test_prompt_lint_flags_the_prompts_that_failed_on_mike() -> None:

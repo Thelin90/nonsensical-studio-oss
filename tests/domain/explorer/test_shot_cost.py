@@ -1,4 +1,4 @@
-from domain.explorer.shot_cost import motion_kind, shot_costs
+from nonsensical_studio.domain.explorer.shot_cost import motion_kind, shot_costs
 
 
 def test_motion_kind() -> None:

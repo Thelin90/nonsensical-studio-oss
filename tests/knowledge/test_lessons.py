@@ -1,6 +1,6 @@
 from typing import Any
 
-from domain.llm.context import judge_rules
+from nonsensical_studio.domain.llm.context import judge_rules
 
 
 def test_lessons_file_loads_and_feeds_the_judge(lessons: list[dict[str, Any]]) -> None:

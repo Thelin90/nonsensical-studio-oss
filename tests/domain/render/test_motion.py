@@ -1,5 +1,5 @@
-from domain.render.motion import motion_for
-from models.render.motion import Motion
+from nonsensical_studio.domain.render.motion import motion_for
+from nonsensical_studio.models.render.motion import Motion
 
 
 def test_opening_shot_gets_strong_eased_zoom() -> None:

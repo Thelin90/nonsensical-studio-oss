@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from application.stills.generate_shots import BASE_SEED, generate_shots
-from models.script.script import Script
-from models.script.word import Word
+from nonsensical_studio.application.stills.generate_shots import BASE_SEED, generate_shots
+from nonsensical_studio.models.script.script import Script
+from nonsensical_studio.models.script.word import Word
 from tests.fakes import Calls, FakeImages, FakeRepo
 
 

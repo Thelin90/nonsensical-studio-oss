@@ -1,6 +1,6 @@
-from domain.animation.coverage import still_shots
-from models.render.motion import Motion
-from models.render.shot import Shot
+from nonsensical_studio.domain.animation.coverage import still_shots
+from nonsensical_studio.models.render.motion import Motion
+from nonsensical_studio.models.render.shot import Shot
 
 
 def test_coverage_gate_flags_long_stills_unless_intentional() -> None:

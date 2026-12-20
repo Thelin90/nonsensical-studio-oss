@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from adapters.project.lineup_project import LineupProject
-from application.explorer.compare_shorts import lineup_of, notes, review, version_file
+from nonsensical_studio.adapters.project.lineup_project import LineupProject
+from nonsensical_studio.application.explorer.compare_shorts import lineup_of, notes, review, version_file
 
 
 @pytest.fixture

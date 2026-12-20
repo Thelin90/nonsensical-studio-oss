@@ -1,6 +1,6 @@
 import time
 
-from adapters.explorer.job_runner import Jobs
+from nonsensical_studio.adapters.explorer.job_runner import Jobs
 
 
 def _wait(jobs: Jobs, job_id: str) -> dict:

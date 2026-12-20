@@ -1,4 +1,4 @@
-from domain.lake.retention import purge_plan, retire
+from nonsensical_studio.domain.lake.retention import purge_plan, retire
 
 MEDIA = [
     {"media_id": "take", "layer": "raw", "parent_media_id": None, "pinned": False, "live": True, "stored": True},

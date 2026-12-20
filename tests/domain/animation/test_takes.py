@@ -1,4 +1,12 @@
-from domain.animation.takes import caught, eval_table, explicit, labelled, latest, preference_pairs, take_key
+from nonsensical_studio.domain.animation.takes import (
+    caught,
+    eval_table,
+    explicit,
+    labelled,
+    latest,
+    preference_pairs,
+    take_key,
+)
 
 
 def test_takes_are_keyed_by_prompt_still_and_length() -> None:

@@ -1,9 +1,0 @@
-from typing import Protocol
-
-from models.research.benchmark import BenchmarkChannel, BenchmarkVideo
-
-
-class BenchmarkStore(Protocol):
-    def channels(self) -> list[BenchmarkChannel]: ...
-    def save(self, handle: str, videos: list[BenchmarkVideo]) -> None: ...
-    def load(self, handle: str) -> list[BenchmarkVideo]: ...

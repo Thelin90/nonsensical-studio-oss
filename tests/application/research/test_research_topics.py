@@ -1,6 +1,6 @@
-from application.research.research_topics import research_topics
-from models.research.demand import Demand
-from models.research.topic import ScoredTopic, Topic
+from nonsensical_studio.application.research.research_topics import research_topics
+from nonsensical_studio.models.research.demand import Demand
+from nonsensical_studio.models.research.topic import ScoredTopic, Topic
 
 
 class Ideas:
