@@ -1,4 +1,4 @@
-from domain.script.packaging import counts, estimate_seconds, length, opening, title
+from nonsensical_studio.domain.script.packaging import counts, estimate_seconds, length, opening, title
 
 
 def test_packaging_lint_catches_the_vidiq_review_points() -> None:

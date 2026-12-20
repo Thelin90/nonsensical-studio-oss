@@ -1,7 +1,7 @@
 import duckdb
 import pytest
 
-from domain.lake.obt import assets_view, entity_view, facet_kind, grain_key, grain_table, where
+from nonsensical_studio.domain.lake.obt import assets_view, entity_view, facet_kind, grain_key, grain_table, where
 
 
 def test_obt_views_run_on_the_feature_store() -> None:

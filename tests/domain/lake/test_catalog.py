@@ -1,4 +1,4 @@
-from domain.lake.catalog import cap_rows, changed_words, is_read_only, media_kind, schema_for
+from nonsensical_studio.domain.lake.catalog import cap_rows, changed_words, is_read_only, media_kind, schema_for
 
 
 def test_schema_for() -> None:

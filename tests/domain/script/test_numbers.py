@@ -1,5 +1,5 @@
-from domain.script.numbers import merge_split_numbers, merge_spoken_years, speak_years, year_words
-from models.script.word import Word
+from nonsensical_studio.domain.script.numbers import merge_split_numbers, merge_spoken_years, speak_years, year_words
+from nonsensical_studio.models.script.word import Word
 
 
 def test_merge_split_numbers() -> None:

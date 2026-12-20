@@ -1,4 +1,11 @@
-from domain.llm.context import role_rules, select_exemplars, select_lessons, shot_summary, shot_tags, version
+from nonsensical_studio.domain.llm.context import (
+    role_rules,
+    select_exemplars,
+    select_lessons,
+    shot_summary,
+    shot_tags,
+    version,
+)
 
 
 def test_shot_tags() -> None:

@@ -1,4 +1,4 @@
-from adapters.animation.wan_animator import frames_at
+from nonsensical_studio.adapters.animation.wan_animator import frames_at
 
 
 def test_a14b_frames_keep_the_clip_length_at_16_fps() -> None:

@@ -1,8 +1,8 @@
 import pytest
 
-from domain.render.hook import plan_hook
-from domain.script.sentences import split_sentences
-from models.script.word import Word
+from nonsensical_studio.domain.render.hook import plan_hook
+from nonsensical_studio.domain.script.sentences import split_sentences
+from nonsensical_studio.models.script.word import Word
 
 
 def test_hook_lasts_until_first_sentence_ends(narration: str, words: list[Word]) -> None:

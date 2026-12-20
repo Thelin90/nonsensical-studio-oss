@@ -1,8 +1,8 @@
 import pytest
 
-from domain.render.shots import END_PADDING, plan_shots, reorder_map
-from domain.script.sentences import split_sentences
-from models.script.word import Word
+from nonsensical_studio.domain.render.shots import END_PADDING, plan_shots, reorder_map
+from nonsensical_studio.domain.script.sentences import split_sentences
+from nonsensical_studio.models.script.word import Word
 
 
 def test_plan_shots_bounds_follow_sentences(narration: str, words: list[Word]) -> None:

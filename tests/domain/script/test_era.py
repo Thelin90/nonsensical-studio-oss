@@ -1,4 +1,4 @@
-from domain.script.era import line_brief, problems, unhedged
+from nonsensical_studio.domain.script.era import line_brief, problems, unhedged
 
 
 def test_era_dossier_needs_sources_and_every_line_tied_to_an_event() -> None:

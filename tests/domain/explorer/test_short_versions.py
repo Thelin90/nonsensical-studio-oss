@@ -1,4 +1,10 @@
-from domain.explorer.short_versions import agreement, harness_lineup, owner_choices, preference_pairs, versions
+from nonsensical_studio.domain.explorer.short_versions import (
+    agreement,
+    harness_lineup,
+    owner_choices,
+    preference_pairs,
+    versions,
+)
 
 
 def _p(shot: int, clip: str, by: str = "job", when: str | None = None) -> dict:

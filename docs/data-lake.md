@@ -33,7 +33,7 @@ Tables never hold the bytes of a picture or a video. They hold a `uri` that poin
 - `brz_media`: one row per raw or processed file. It records where the file is stored, what it is, and its
   `live`, `pinned` and `stored` flags.
 - `brz_label`: one row per labelled take, from the owner's reviews. A correction closes the old row.
-- `brz_prompt`: one row per prompt text. That covers the templates in `prompts/`, the lessons in
+- `brz_prompt`: one row per prompt text. That covers the templates in `prompts/` (the engine's, or the workspace's own), the lessons in
   `knowledge/lessons.yaml`, and each shot's motion prompt.
 - `brz_feat_group`: one row per feature group, with its model ids, model revisions, code version and params.
 
@@ -89,7 +89,7 @@ A new table appears only when the grain (what one row is about) is different.
 5. The feature store tables are rebuilt from the current bronze rows and written only if they changed. Running it
    twice writes nothing the second time.
 
-**A context window is built** (`src/domain/llm/context.py`)
+**A context window is built** (`src/nonsensical_studio/domain/llm/context.py`)
 1. **Curate:** the shot's tags come from its narration, prompt and checks. Only lessons for this role (thinker or
    judge) with matching tags are kept, up to 8 lessons or 1,500 characters.
 2. **Validate:** only labels the owner confirmed become examples. Claude's own by-eye labels stay pending.
@@ -209,7 +209,7 @@ Four kinds of query, which can be mixed in one statement:
 | Hybrid | `SELECT * FROM hybrid('wing below the belly')` | `lance_hybrid_search` |
 
 `embed('text')` sends text to a CLIP ViT-L/14 text worker in the video-gen venv, so text finds images: stills and
-contact sheets were embedded with the image tower into the same space. Saved queries live in `knowledge/queries/`
+contact sheets were embedded with the image tower into the same space. Saved queries live in `src/nonsensical_studio/queries/`
 (the first line `-- title` names them), and every run is logged to `~/.cache/nonsensical-lake/query-history.jsonl`.
 
 ## 7. Settings and secrets
@@ -234,7 +234,7 @@ Plain `http` is only accepted for a server on this machine.
 4. Paste the endpoint and keys into `lake.env` yourself.
 5. Copy the bucket over and run `just lake`.
 
-**Never leave the free tier** (`src/domain/lake/budget.py`):
+**Never leave the free tier** (`src/nonsensical_studio/domain/lake/budget.py`):
 - On a cloud bucket, every call is counted per month in a local ledger.
 - A call that would pass **half** of any free limit is refused before it is sent: 5 of 10 GB stored, 500k of 1M
   writes, 5M of 10M reads.

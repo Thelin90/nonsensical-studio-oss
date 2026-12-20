@@ -4,17 +4,18 @@ Guidance for Claude Code when working in this repo. Read `README.md` for the ove
 pipeline and the quality gate, and `docs/data-lake.md` before touching the lake.
 
 **This file is also read by the code.** `just think` puts the Animation section below into the thinker's prompt
-(`src/adapters/llm/claude_thinker.py`). Keep that section's heading, and keep it to advice about motion prompts.
+(`src/nonsensical_studio/adapters/llm/claude_thinker.py`). Keep that section's heading, and keep it to advice about motion prompts.
 
 ## Commands
 
-Everything runs through the `justfile`; `just` lists every recipe. Add a recipe for any new command.
+Everything runs through `just`, which lists every recipe. Development recipes are in `justfile`; studio recipes are in
+`src/nonsensical_studio/studio.just`, which workspaces import too. Add a recipe for any new command.
 
 ```bash
 just setup                     # .venv (uv, Python 3.12) and pre-commit hooks
 just check                     # ruff, mypy, pytest: no models needed; must pass before a commit
 just fmt                       # format and autofix
-PYTHONPATH=src .venv/bin/python -m pytest -q tests/domain/animation   # one folder of tests
+.venv/bin/python -m pytest -q tests/domain/animation   # one folder of tests
 ```
 
 Making a Short, in order:
@@ -40,25 +41,28 @@ just eval-gate                 # every labelled take must still be called right
 
 | Folder | Holds | Rule |
 |---|---|---|
-| `src/models` | dataclasses | no logic |
-| `src/domain` | pure rules: gate, timing, lint, context | no I/O; unit tested |
-| `src/ports` | `Protocol` interfaces | one file per port |
-| `src/application` | use cases | uses ports and domain, never imports adapters |
-| `src/adapters` | models, files, ffmpeg, lake, workers | the only layer with I/O |
-| `src/main.py` | the CLI that wires it together | heavy imports go inside each `cmd_*` |
-| `src/config.py` | paths, model settings, animate profiles | the only place for machine paths |
+| `src/nonsensical_studio/models` | dataclasses | no logic |
+| `src/nonsensical_studio/domain` | pure rules: gate, timing, lint, context | no I/O; unit tested |
+| `src/nonsensical_studio/ports` | `Protocol` interfaces | one file per port |
+| `src/nonsensical_studio/application` | use cases | uses ports and domain, never imports adapters |
+| `src/nonsensical_studio/adapters` | models, files, ffmpeg, lake, workers | the only layer with I/O |
+| `src/nonsensical_studio/main.py` | the CLI that wires it together | heavy imports go inside each `cmd_*` |
+| `src/nonsensical_studio/config.py` | paths, model settings, animate profiles | the only place for machine paths |
 
 - **Each layer is split by pipeline stage, with the same folder names:** `research`, `script`, `audio`, `stills`,
   `animation`, `render`, `llm`, `lake`, `explorer`, `project` (what each holds: `docs/architecture.md`, section 2).
   Put a new module in its stage's folder, and start it with a one-line docstring.
 - A worker script stays next to the adapter that runs it, which finds it with `Path(__file__).with_name(...)`.
-- `src/adapters/lake/feature_groups.py` hashes some source files by path to version the features. Update it when you
+- `src/nonsensical_studio/adapters/lake/feature_groups.py` hashes some source files by path to version the features. Update it when you
   move one of them.
-- Imports are rooted at `src`: `from domain.animation.takes import latest`, not `from src.domain...`.
+- Imports start at the package: `from nonsensical_studio.domain.animation.takes import latest`.
+- **The engine can be installed as a dependency** (README, "Use it from your own repo"). Files it ships are found from
+  `config.PACKAGE`; the user's files (projects, knowledge, research, logs, CLAUDE.md) from `config.ROOT`, the folder it
+  runs in. Never reach the workspace from `__file__`.
 - Keep `__init__.py` files empty.
-- **The studio never imports torch.** Torch models live in `src/adapters/**/*_worker.py`, run in their own virtual
+- **The studio never imports torch.** Torch models live in `src/nonsensical_studio/adapters/**/*_worker.py`, run in their own virtual
   environments (`~/code/video-gen`, `~/code/chatterbox`) and print one JSON line.
-- **`tests/` mirrors `src/`:** `src/domain/script/numbers.py` is tested in `tests/domain/script/test_numbers.py`. Do not
+- **`tests/` mirrors `src/nonsensical_studio/`:** `src/nonsensical_studio/domain/script/numbers.py` is tested in `tests/domain/script/test_numbers.py`. Do not
   add `__init__.py` files there. Tests of `knowledge/lessons.yaml` are in `tests/knowledge/`.
 - Shared fixtures (`narration`, `words`, `script`, `calls`, `lessons`) are in `tests/conftest.py`, and fake adapters in
   `tests/fakes.py`. Never import from another test file. Tests must run without models, network or a GPU.
@@ -84,13 +88,13 @@ This is how the pipeline learns. To change what a judge or the thinker knows, **
   nitpick. Do not write "when unsure, fail": that judge rejected every good take.
 - **Retire** an old lesson with `status: retired`.
 - Quote a value that contains `: ` or it will not parse.
-- A judge's version is a hash of its template (`prompts/*.md`) and rules, so a new lesson re-judges cached takes.
+- A judge's version is a hash of its template (`src/nonsensical_studio/prompts/*.md`) and rules, so a new lesson re-judges cached takes.
 
 **Every review note becomes code:**
 
-1. Label the take with `just review`. Categories are in `src/domain/animation/takes.py`.
-2. Make `just eval-gate` catch it with a lesson, a metric in `src/domain/animation/clip_quality.py`, or a project check.
-3. If the prompt caused it, add a `Rule` with the reason to `src/domain/animation/prompt_rules.py`.
+1. Label the take with `just review`. Categories are in `src/nonsensical_studio/domain/animation/takes.py`.
+2. Make `just eval-gate` catch it with a lesson, a metric in `src/nonsensical_studio/domain/animation/clip_quality.py`, or a project check.
+3. If the prompt caused it, add a `Rule` with the reason to `src/nonsensical_studio/domain/animation/prompt_rules.py`.
 4. Only then generate again.
 
 ## Animation
@@ -118,7 +122,7 @@ Wan 2.2 animates an approved still and follows the picture far more than the tex
 - **Generated, do not edit by hand:** `docs/gate-results.md` and `datasets/preference_pairs.jsonl` (`just eval-gate`).
 - **Lake layers:** raw, bronze (full history, SCD2), processed, feature store (current versions only, SCD1). Retire
   files with `just lake --retire <media_id> --reason "..."`. Pinned files are refused.
-- **Saved queries** are `knowledge/queries/NN-name.sql`, shown in `just lake-ui`. The first line must be `-- title`.
+- **Saved queries** are `src/nonsensical_studio/queries/NN-name.sql`, shown in `just lake-ui`. The first line must be `-- title`.
   They are DuckDB SQL over `bronze.*` and `feature_store.*`, plus `bm25()`, `ann()` and `hybrid()` search.
 
 ## Ground rules
@@ -126,7 +130,7 @@ Wan 2.2 animates an approved still and follows the picture far more than the tex
 - **Secrets:** never print, log or commit `HF_TOKEN` or the lake keys in `~/.config/nonsensical-studio/lake.env`.
 - **Media is not committed:** pictures, audio, video and builds are git-ignored, except the GIFs in `docs/media/`.
 - **Licences:** add only models whose licence allows commercial use (`ALLOWED_LICENCES` in
-  `src/domain/lake/model_store.py`), and list them in the README table.
+  `src/nonsensical_studio/domain/lake/model_store.py`), and list them in the README table.
 - **Voices:** clone only the user's own voice or one with clear consent.
 - **Other creators' work:** research uses metadata only. Never store or train on their video, audio or captions.
 - **Content:** no gore. Every script line needs a sourced event (`just era <topic> --check`), and legends need a hedge

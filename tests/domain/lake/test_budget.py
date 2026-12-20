@@ -1,6 +1,6 @@
 import pytest
 
-from domain.lake.budget import GB, OverBudget, check
+from nonsensical_studio.domain.lake.budget import GB, OverBudget, check
 
 
 def test_budget_stops_at_half_of_free_tier() -> None:

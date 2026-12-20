@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from adapters.lake.delta_lance_lake import DeltaLanceLake
+from nonsensical_studio.adapters.lake.delta_lance_lake import DeltaLanceLake
 
 
 def test_lake_keeps_columns_missing_from_the_first_row(tmp_path: Path) -> None:

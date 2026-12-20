@@ -1,4 +1,4 @@
-from domain.stills.still_fix import better, instruction, needs_reference, severe_issues
+from nonsensical_studio.domain.stills.still_fix import better, instruction, needs_reference, severe_issues
 
 
 def test_still_fix_builds_an_edit_from_severe_issues_and_keeps_only_improvements() -> None:

@@ -1,5 +1,5 @@
-from application.audio.generate_music import generate_music
-from models.script.script import Script
+from nonsensical_studio.application.audio.generate_music import generate_music
+from nonsensical_studio.models.script.script import Script
 from tests.fakes import FakeRepo
 
 

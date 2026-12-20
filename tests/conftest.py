@@ -5,9 +5,9 @@ from typing import Any
 import pytest
 import yaml
 
-from config import ROOT
-from models.script.script import Script
-from models.script.word import Word
+from nonsensical_studio.config import ROOT
+from nonsensical_studio.models.script.script import Script
+from nonsensical_studio.models.script.word import Word
 from tests.fakes import Calls, words_from
 
 

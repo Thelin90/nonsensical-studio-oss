@@ -1,4 +1,4 @@
-from domain.stills.still_judge import eval_still_judge, verdict
+from nonsensical_studio.domain.stills.still_judge import eval_still_judge, verdict
 
 
 def test_still_judge_blocks_severity_three_and_is_scored_on_owner_labels() -> None:

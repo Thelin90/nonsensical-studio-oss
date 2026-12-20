@@ -61,6 +61,20 @@ just animate <topic> [shots] --profile a14b
 just render <topic> --animated
 ```
 
+## Use it from your own repo
+
+Keep your projects, lessons and research in a separate (private) repo and install the engine into it, pinned to a tag:
+
+```toml
+# pyproject.toml
+dependencies = ["nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.2.0"]
+```
+
+Run `python -m nonsensical_studio <command>` from that repo's folder (or set `STUDIO_HOME` to it). The engine reads
+`projects/`, `knowledge/lessons.yaml`, `research/` and `CLAUDE.md` there and writes `logs/` there. It ships its own
+prompts, fonts and saved queries; a file with the same name in your `prompts/` or `knowledge/queries/` replaces the
+shipped one. The `just` recipes are in the package too: import `nonsensical_studio/studio.just` from your `justfile`.
+
 ## Requirements
 
 - An Apple Silicon Mac; developed on an M5 Pro with 24 GB. Wan 2.2 at 704x1280 swaps on 24 GB, so close other apps
@@ -105,5 +119,5 @@ Check each model card yourself before commercial use; licences can change.
 
 ## Licence
 
-[MIT](LICENSE) for the code. Models keep their own licences (above). Fonts in `fonts/` are under the SIL Open Font
+[MIT](LICENSE) for the code. Models keep their own licences (above). Fonts in `src/nonsensical_studio/fonts/` are under the SIL Open Font
 Licence.

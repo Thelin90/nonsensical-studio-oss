@@ -3,9 +3,9 @@
 from pathlib import Path
 from typing import Any
 
-from models.render.timeline import Timeline
-from models.script.script import Script
-from models.script.word import Word
+from nonsensical_studio.models.render.timeline import Timeline
+from nonsensical_studio.models.script.script import Script
+from nonsensical_studio.models.script.word import Word
 
 
 def words_from(text: str, step: float = 0.5) -> list[Word]:

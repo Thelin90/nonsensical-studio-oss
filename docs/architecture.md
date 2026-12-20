@@ -90,12 +90,12 @@ flowchart TB
 
 | Folder | Holds | Rule |
 |---|---|---|
-| `src/models` | frozen dataclasses | no logic |
-| `src/domain` | pure functions (gate, timing, captions) | no I/O; fully unit tested |
-| `src/ports` | `Protocol` interfaces | one file per port |
-| `src/application` | use cases that wire ports and domain | no model code |
-| `src/adapters` | real implementations and worker scripts | the only place that touches models, files, ffmpeg |
-| `tests/` | pytest with fake adapters; mirrors `src/` folder for folder | runs without any model (`just check`) |
+| `src/nonsensical_studio/models` | frozen dataclasses | no logic |
+| `src/nonsensical_studio/domain` | pure functions (gate, timing, captions) | no I/O; fully unit tested |
+| `src/nonsensical_studio/ports` | `Protocol` interfaces | one file per port |
+| `src/nonsensical_studio/application` | use cases that wire ports and domain | no model code |
+| `src/nonsensical_studio/adapters` | real implementations and worker scripts | the only place that touches models, files, ffmpeg |
+| `tests/` | pytest with fake adapters; mirrors `src/nonsensical_studio/` folder for folder | runs without any model (`just check`) |
 
 Inside each layer, the folders follow the stages of the pipeline, so one stage has the same name everywhere. For
 example, animation is `models/animation`, `domain/animation`, `ports/animation`, `application/animation` and
@@ -186,7 +186,7 @@ An earlier "when unsure, fail it" judge failed every good take.
 ### Context engineering: what goes into the thinker's and judge's prompt
 
 After an hour of runs, a naive prompt fills with retries, old rules and unchecked labels. Each of the four ways a
-long context fails has one fix, implemented in `src/domain/llm/context.py` over the [data lake](data-lake.md):
+long context fails has one fix, implemented in `src/nonsensical_studio/domain/llm/context.py` over the [data lake](data-lake.md):
 
 | Failure | What happens | Fix |
 |---|---|---|

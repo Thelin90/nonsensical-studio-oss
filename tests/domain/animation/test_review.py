@@ -1,7 +1,7 @@
-from domain.animation.review import parse_time, shot_at
-from models.render.motion import Motion
-from models.render.shot import Shot
-from models.render.timeline import Timeline
+from nonsensical_studio.domain.animation.review import parse_time, shot_at
+from nonsensical_studio.models.render.motion import Motion
+from nonsensical_studio.models.render.shot import Shot
+from nonsensical_studio.models.render.timeline import Timeline
 
 
 def test_review_times_map_to_the_shot_on_screen() -> None:

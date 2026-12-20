@@ -1,4 +1,4 @@
-from adapters.llm.qwen_vl import loads_lenient
+from nonsensical_studio.adapters.llm.qwen_vl import loads_lenient
 
 
 def test_qwen_json_missing_comma_is_repaired() -> None:

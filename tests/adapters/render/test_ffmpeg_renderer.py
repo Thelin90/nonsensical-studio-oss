@@ -1,4 +1,4 @@
-from adapters.render.ffmpeg_renderer import audio_graph
+from nonsensical_studio.adapters.render.ffmpeg_renderer import audio_graph
 
 
 def test_audio_without_music_is_padded_narration() -> None:
