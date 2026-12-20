@@ -158,7 +158,10 @@ def _lineage(
     text = found[0] if found else take.get("prompt")
     inferred = None
     if not text and prompts.get(shot):  # legacy take (no key): the wording committed when the file was made
-        made = datetime.fromtimestamp(min(path.stat().st_birthtime, path.stat().st_mtime)).strftime("%Y-%m-%dT%H:%M:%S")
+        st = path.stat()  # birth time is macOS/BSD only; on Linux fall back to the modification time
+        made = datetime.fromtimestamp(min(getattr(st, "st_birthtime", st.st_mtime), st.st_mtime)).strftime(
+            "%Y-%m-%dT%H:%M:%S"
+        )
         earlier = [t for when, t in prompts[shot] if when <= made]
         inferred = earlier[-1] if earlier else prompts[shot][0][1]
         text = inferred
