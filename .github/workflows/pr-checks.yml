@@ -1,0 +1,58 @@
+# PR checks: every pull request must be up to date with main and pass lint, types and tests.
+# Both jobs are required checks in the "Protect main" ruleset, so GitHub blocks merging until they pass.
+name: PR checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main] # main moved: re-mark every open PR
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  up-to-date:
+    name: up to date with main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark open PRs as up to date with main, or behind
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "${PR_SHA}" ]; then shas="${PR_SHA}"
+          else shas=$(gh pr list -R "$REPO" --state open --json headRefOid --jq '.[].headRefOid'); fi
+          worst=0
+          for sha in $shas; do
+            behind=$(gh api "repos/$REPO/compare/main...$sha" --jq .behind_by)
+            if [ "$behind" = 0 ]; then state=success; desc="up to date with main"
+            else state=failure; desc="$behind commit(s) behind main: rebase on main"; worst=1; fi
+            # a fork's PR gets a read-only token: the job result below still shows on the PR
+            gh api -X POST "repos/$REPO/statuses/$sha" -f state="$state" \
+              -f context="up to date with main" -f description="$desc" > /dev/null || true
+            echo "$sha: $desc"
+          done
+          if [ -n "${PR_SHA}" ]; then exit $worst; fi
+
+  check:
+    name: check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install with dev tools
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python -e ".[dev]"
+      - name: Lint
+        run: .venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests
+      - name: Types
+        run: .venv/bin/mypy src
+      - name: Tests
+        run: .venv/bin/python -m pytest -q
