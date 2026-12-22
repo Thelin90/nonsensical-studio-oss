@@ -20,6 +20,7 @@ def test_chat_payload_puts_images_first_in_order_and_forces_the_schema() -> None
 def test_issues_schema_limits_categories_and_severity() -> None:
     issue = issues_schema(["a", "b"])["properties"]["issues"]["items"]["properties"]
     assert issue["category"]["enum"] == ["a", "b"] and issue["severity"]["enum"] == [1, 2, 3]
+    assert issue["what"]["maxLength"] > 0 and issues_schema(["a"])["properties"]["issues"]["maxItems"] > 0
 
 
 def test_ollama_payload_sets_a_big_context_no_thinking_and_the_schema() -> None:
