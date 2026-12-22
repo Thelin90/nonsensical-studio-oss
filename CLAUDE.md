@@ -33,7 +33,8 @@ just review <topic> "0:23 a third leg" -c limb_loss   # label the take that was 
 just eval-gate                 # every labelled take must still be called right
 ```
 
-`era`, `think`, `judge-stills`, `animate` and `eval-gate` call Claude through `claude -p`. `shots`, `voice` and
+`judge-stills`, `animate` and `eval-gate` call the open judge model through Ollama (`ollama serve`, README "Open
+models"); `era` and `think` still call Claude through `claude -p`. `shots`, `voice` and
 `animate` load large local models, and an `animate` take can run for up to an hour. Ask before starting these. Use
 `just check` to verify code changes.
 
@@ -88,7 +89,8 @@ This is how the pipeline learns. To change what a judge or the thinker knows, **
   nitpick. Do not write "when unsure, fail": that judge rejected every good take.
 - **Retire** an old lesson with `status: retired`.
 - Quote a value that contains `: ` or it will not parse.
-- A judge's version is a hash of its template (`src/nonsensical_studio/prompts/*.md`) and rules, so a new lesson re-judges cached takes.
+- A judge's version is a hash of its template (`src/nonsensical_studio/prompts/*.md`), rules and model, so a new lesson
+  or model re-judges cached takes.
 
 **Every review note becomes code:**
 

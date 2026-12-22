@@ -46,7 +46,8 @@ flowchart LR
 | Music | ACE-Step 1.5 | MIT | `~/code/ace-step` |
 | Animation | Wan 2.2 TI2V-5B, 704x1280, 24 fps, 40 steps | Apache 2.0 | `~/code/video-gen/.venv` |
 | Quality gate | CLIP ViT-L/14, LAION aesthetic head, OpenCV, OWLv2, SAM 2.1 tiny | MIT / Apache 2.0 | `~/code/video-gen/.venv` |
-| Thinker and judge | Claude via the `claude` CLI (`claude -p`) | Anthropic subscription | the `claude` CLI on the Mac |
+| Judges (stills, takes) | Qwen3-VL-8B through Ollama's OpenAI-compatible API, answers forced to a JSON Schema | Apache 2.0 (Ollama: MIT) | Ollama on the Mac |
+| Thinker, era and topic research | Claude via the `claude` CLI (`claude -p`), moving to the open model | Anthropic subscription | the `claude` CLI on the Mac |
 | Render | ffmpeg (xfade, zoompan, loudnorm) | LGPL/GPL tool, called as a program | system |
 | Data lake | Delta (delta-rs), Lance, VersityGW (local S3) | Apache 2.0 | `.venv`, Homebrew |
 
@@ -109,7 +110,7 @@ example, animation is `models/animation`, `domain/animation`, `ports/animation`,
 | `stills` | painting, editing and judging stills, subject identity |
 | `animation` | Wan takes, metric gate, take log, prompt lint, eval gate |
 | `render` | timeline, shots, captions, transitions, ffmpeg, thumbnail |
-| `llm` | Claude and Qwen calls (thinker, judges, era research), their context and trace log |
+| `llm` | the open-model client (`llm.py`) and the judges (`judges.py`); Claude calls for the thinker and research; context and trace log |
 | `lake` | data lake tables, storage budget, feature groups, embeddings, model store |
 | `explorer` | the lake explorer page and API, jobs, comparing versions of a Short |
 | `project` | the project folder on disk, call timing |
@@ -135,7 +136,7 @@ flowchart TD
         W --> TK[("Take archive<br/>takes/NN/key-seedK.mp4<br/>manifest.jsonl, never deleted")]
         TK --> M["④ Metric gate<br/>clip_score_worker"]
         M -- problems --> R1[rejected, logged]
-        M -- clean --> J["⑤ Judge<br/>Claude looks at a contact sheet<br/>+ first vs last frame"]
+        M -- clean --> J["⑤ Judge<br/>Qwen3-VL looks at a contact sheet<br/>+ first vs last frame"]
         J -- "severity 3 issue" --> R2[rejected, logged]
         J -- pass --> P["Pick best<br/>aesthetic + sharpness + drift"]
         P --> C[clips/NN.mp4]
@@ -159,7 +160,7 @@ flowchart TD
 | ③ Generate | best-of-N takes | Wan 2.2 TI2V-5B | `adapters/animation/wan_worker.py` | |
 | Take archive | every take, scores, verdicts, labels | none | `takes/manifest.jsonl`, `domain/animation/takes.py` | nothing is lost; the eval set and training data |
 | ④ Metric gate | cheap numeric checks | CLIP, LAION aesthetic, Farnebäck, OWLv2 + SAM 2.1 | `adapters/animation/clip_score_worker.py`, `domain/animation/clip_quality.py` | red regrowth, white heads (partly), melting, frozen, chaos, morph, sinking |
-| ⑤ Judge | a vision check of each take | Claude (`claude -p`, Read) | `adapters/llm/claude_judge.py`, `judge.txt` per project | tiny beaks, swelling, missing actions, lost limbs, intruders, steam |
+| ⑤ Judge | a vision check of each take | Qwen3-VL-8B (Ollama), JSON Schema | `adapters/llm/judges.py`, `judge.txt` per project | tiny beaks, swelling, missing actions, lost limbs, intruders, steam |
 | ⑥ Owner review | the final say | a human | `just review` | everything else |
 | ⑦ Eval | regression test for ④ and ⑤ | the same as ④ and ⑤ | `application/animation/eval_gate.py`, `just eval-gate` | the gate getting worse, or never learning |
 
