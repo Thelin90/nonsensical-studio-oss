@@ -94,11 +94,12 @@ answer is forced to the judge's JSON Schema, so it is always valid JSON. Nothing
 ```bash
 brew install ollama
 ollama serve                  # or open the Ollama app; leave it running
-ollama pull qwen3-vl:8b       # about 6 GB, once
+ollama pull qwen3-vl:8b-instruct  # about 6 GB, once. The Instruct tag: plain qwen3-vl:8b is the
+                                  # Thinking model, which spends its whole answer budget reasoning
 ```
 
 To use another model or server, such as vLLM on a GPU host, set `LLM_ENDPOINT` (default
-`http://localhost:11434`), `LLM_MODEL` (default `qwen3-vl:8b`) and, if the server needs one, `LLM_API_KEY`. A judge's
+`http://localhost:11434`), `LLM_MODEL` (default `qwen3-vl:8b-instruct`) and, if the server needs one, `LLM_API_KEY`. A judge's
 version includes the model name, so changing the model re-judges cached takes. Don't run a judge while `animate`
 is generating: both need the Mac's memory.
 

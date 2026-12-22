@@ -14,7 +14,7 @@ RESEARCH = ROOT / "research"
 # The judges run on an open-weight model behind an OpenAI-compatible server (adapters/llm/llm.py): Ollama on the Mac.
 # LLM_ENDPOINT / LLM_MODEL in the environment override these (a vLLM server on a GPU host, another model).
 LLM_ENDPOINT = "http://localhost:11434"
-LLM_MODEL = "qwen3-vl:8b"
+LLM_MODEL = "qwen3-vl:8b-instruct"
 # The thinker, era and research still use Claude through `claude -p` until they move to the open model too.
 CLAUDE_MODEL = "claude-opus-5-5"
 LOGS = ROOT / "logs"  # long jobs log here; the lake explorer's Jobs tab shows them
