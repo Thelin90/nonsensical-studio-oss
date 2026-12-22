@@ -1,11 +1,12 @@
-"""The thinker: before any GPU time, Claude (headless `claude -p`) plans each shot's motion from the approved still,
-the narration line and everything we have learned (prompt rules + CLAUDE.md animation lessons)."""
+"""The thinker: before any GPU time, the open vision model plans each shot's motion from the approved still
+(attached), the narration line and everything we have learned (prompt rules + CLAUDE.md animation lessons)."""
 
 from pathlib import Path
 from typing import Any
 
-from nonsensical_studio.adapters.llm.claude_cli import ask_claude_json
+from nonsensical_studio.adapters.llm.llm import ask_json
 from nonsensical_studio.domain.animation.prompt_rules import RULES
+from nonsensical_studio.domain.llm.plan_schema import plan_schema
 
 
 def lessons(claude_md: Path) -> str:
@@ -16,7 +17,7 @@ def lessons(claude_md: Path) -> str:
     return text[start:end] if start >= 0 else ""
 
 
-class ClaudeThinker:
+class Thinker:
     def __init__(self, claude_md: Path, notes: str = "", rules: list[str] | None = None) -> None:
         self.claude_md = claude_md
         self.notes = notes  # project rules (judge.txt), e.g. "Mike is HEADLESS"
@@ -25,7 +26,7 @@ class ClaudeThinker:
     def plan(self, still: Path, line: str, current: str, complaint: str = "") -> dict[str, Any]:
         rules = "\n".join(f"- avoid /{r.pattern}/ ({r.category}): {r.why}" for r in RULES)
         prompt = f"""You plan one shot of an AI-animated YouTube Short. Wan 2.2 image-to-video will animate this
-approved still (read it): {still}
+approved still (attached image 1).
 Narration over this shot: "{line}"
 Current motion prompt: "{current}"
 Problem with the last take (from the owner's review, may be empty): "{complaint}"
@@ -45,5 +46,5 @@ the motion metrics will call it frozen: then set gate to {{"min_motion": 0.02, "
 "max_head": 0.5}} so the judge decides instead; otherwise gate is null.
 Answer with only JSON: {{"prompt": str, "checks": [str], "risks": [str], "still_edit": str | null,
 "gate": object | null}}"""
-        plan: dict[str, Any] = ask_claude_json(prompt, allowed_tools="Read", timeout=600, kind="thinker")
+        plan: dict[str, Any] = ask_json(prompt, [still], kind="thinker", schema=plan_schema())
         return plan
