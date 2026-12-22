@@ -11,9 +11,11 @@ ROOT = Path(os.environ.get("STUDIO_HOME", Path.cwd())).resolve()
 VENV_BIN = Path(sys.prefix) / "bin"  # mflux and mlx-audio are installed next to the engine
 PROJECTS = Path(os.environ.get("STUDIO_PROJECTS", ROOT / "projects"))  # a worktree can point at the real media
 RESEARCH = ROOT / "research"
-# The judges run on an open-weight model behind an OpenAI-compatible server (adapters/llm/llm.py): Ollama on the Mac.
-# LLM_ENDPOINT / LLM_MODEL in the environment override these (a vLLM server on a GPU host, another model).
+# The judges run on an open-weight model (adapters/llm/llm.py): Ollama on the Mac. LLM_API, LLM_ENDPOINT, LLM_MODEL
+# and LLM_CONTEXT in the environment override these (a vLLM server on a GPU host, another model).
+LLM_API = "ollama"  # or "openai" for vLLM and other OpenAI-compatible servers
 LLM_ENDPOINT = "http://localhost:11434"
+LLM_CONTEXT = 16384  # tokens of prompt + answer; Ollama's default 4,096 cut the judges off
 LLM_MODEL = "qwen3-vl:8b-instruct"
 # The thinker, era and research still use Claude through `claude -p` until they move to the open model too.
 CLAUDE_MODEL = "claude-opus-5-5"

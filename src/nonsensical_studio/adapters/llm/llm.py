@@ -1,8 +1,10 @@
-"""The one LLM client: an open-weight model behind an OpenAI-compatible server.
+"""The one LLM client: an open-weight model on a local or hosted server.
 
-On the Mac that is Ollama (`ollama serve`, default http://localhost:11434) with Qwen3-VL-8B; on a GPU host, vLLM.
-Set LLM_ENDPOINT, LLM_MODEL and (if the server needs one) LLM_API_KEY to point elsewhere. A JSON Schema, when given,
-forces the answer's shape, so the judge never gets broken or cut-off JSON back.
+On the Mac that is Ollama (`ollama serve`, default http://localhost:11434) with Qwen3-VL-8B, through its own
+/api/chat: only that API takes a context size, and Ollama's default of 4,096 tokens cut the judge's answer off
+mid-JSON (the prompt alone is about 3,700). On a GPU host it is vLLM's OpenAI-compatible API: set LLM_API=openai,
+LLM_ENDPOINT, LLM_MODEL and (if the server needs one) LLM_API_KEY. A JSON Schema, when given, forces the answer's
+shape.
 """
 
 import base64
@@ -14,7 +16,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from nonsensical_studio.config import LLM_ENDPOINT, LLM_MODEL
+from nonsensical_studio.config import LLM_API, LLM_CONTEXT, LLM_ENDPOINT, LLM_MODEL
+
+MAX_ANSWER = 3000  # tokens
 
 
 def model() -> str:
@@ -46,7 +50,7 @@ def chat_payload(name: str, prompt: str, images: list[bytes], schema: dict[str, 
         "model": name,
         "messages": [{"role": "user", "content": content}],
         "temperature": 0.0,
-        "max_tokens": 3000,
+        "max_tokens": MAX_ANSWER,
     }
     if schema is not None:
         payload["response_format"] = {
@@ -56,16 +60,38 @@ def chat_payload(name: str, prompt: str, images: list[bytes], schema: dict[str, 
     return payload
 
 
+def ollama_payload(name: str, prompt: str, images: list[bytes], schema: dict[str, Any] | None) -> dict[str, Any]:
+    """Ollama's own chat request: a context big enough for prompt + answer, no hidden reasoning, schema as format."""
+    message: dict[str, Any] = {"role": "user", "content": prompt}
+    if images:
+        message["images"] = [base64.b64encode(b).decode() for b in images]
+    payload: dict[str, Any] = {
+        "model": name,
+        "messages": [message],
+        "stream": False,
+        "think": False,
+        "options": {"temperature": 0.0, "num_ctx": int(os.environ.get("LLM_CONTEXT", LLM_CONTEXT)),
+                    "num_predict": MAX_ANSWER},
+    }  # fmt: skip
+    if schema is not None:
+        payload["format"] = schema
+    return payload
+
+
 def _ask(prompt: str, images: list[Path], timeout: int, schema: dict[str, Any] | None) -> Any:
-    payload = chat_payload(model(), prompt, [p.read_bytes() for p in images], schema)
+    files = [p.read_bytes() for p in images]
+    base = os.environ.get("LLM_ENDPOINT", LLM_ENDPOINT).rstrip("/")
+    ollama = os.environ.get("LLM_API", LLM_API) == "ollama"
+    payload = (ollama_payload if ollama else chat_payload)(model(), prompt, files, schema)
     headers = {"Content-Type": "application/json"}
     if key := os.environ.get("LLM_API_KEY"):
         headers["Authorization"] = f"Bearer {key}"
-    url = os.environ.get("LLM_ENDPOINT", LLM_ENDPOINT).rstrip("/") + "/v1/chat/completions"
+    url = base + ("/api/chat" if ollama else "/v1/chat/completions")
     req = urllib.request.Request(url, json.dumps(payload).encode(), headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            text = json.load(r)["choices"][0]["message"]["content"]
+            body = json.load(r)
+        text = body["message"]["content"] if ollama else body["choices"][0]["message"]["content"]
     except urllib.error.HTTPError as e:  # the server answered with an error (unknown model, bad request)
         raise RuntimeError(f"LLM server {url} refused the request ({e.code}): {e.read()[:300]!r}") from e
     except urllib.error.URLError as e:
