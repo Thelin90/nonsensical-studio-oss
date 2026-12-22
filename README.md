@@ -88,8 +88,8 @@ shipped one. The `just` recipes are in the package too: import `nonsensical_stud
 
 ### Open models (Ollama)
 
-The still judge and the take judge use Qwen3-VL-8B, served by Ollama through its OpenAI-compatible API. Every
-answer is forced to the judge's JSON Schema, so it is always valid JSON. Nothing is sent to a paid API.
+The still judge and the take judge use Qwen3-VL-8B, served by Ollama through its own chat API with a 16k-token
+context (Ollama's default of 4,096 cuts long answers off). Every answer is forced to the judge's JSON Schema, so it is always valid JSON. Nothing is sent to a paid API.
 
 ```bash
 brew install ollama
@@ -98,7 +98,7 @@ ollama pull qwen3-vl:8b-instruct  # about 6 GB, once. The Instruct tag: plain qw
                                   # Thinking model, which spends its whole answer budget reasoning
 ```
 
-To use another model or server, such as vLLM on a GPU host, set `LLM_ENDPOINT` (default
+To use another model or server, such as vLLM on a GPU host, set `LLM_API=openai`, `LLM_ENDPOINT` (default
 `http://localhost:11434`), `LLM_MODEL` (default `qwen3-vl:8b-instruct`) and, if the server needs one, `LLM_API_KEY`. A judge's
 version includes the model name, so changing the model re-judges cached takes. Don't run a judge while `animate`
 is generating: both need the Mac's memory.

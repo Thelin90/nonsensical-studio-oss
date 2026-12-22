@@ -1,4 +1,4 @@
-from nonsensical_studio.adapters.llm.llm import chat_payload, loads_lenient
+from nonsensical_studio.adapters.llm.llm import chat_payload, loads_lenient, ollama_payload
 from nonsensical_studio.domain.llm.judge_schema import issues_schema
 
 
@@ -20,3 +20,15 @@ def test_chat_payload_puts_images_first_in_order_and_forces_the_schema() -> None
 def test_issues_schema_limits_categories_and_severity() -> None:
     issue = issues_schema(["a", "b"])["properties"]["issues"]["items"]["properties"]
     assert issue["category"]["enum"] == ["a", "b"] and issue["severity"]["enum"] == [1, 2, 3]
+
+
+def test_ollama_payload_sets_a_big_context_no_thinking_and_the_schema() -> None:
+    schema = issues_schema(["a"])
+    p = ollama_payload("m", "judge this", [b"one"], schema)
+    assert p["options"]["num_ctx"] >= 16384 and p["think"] is False and p["stream"] is False
+    assert p["format"] == schema and p["messages"][0]["content"] == "judge this"
+    assert len(p["messages"][0]["images"]) == 1
+    assert (
+        "format" not in ollama_payload("m", "x", [], None)
+        and "images" not in ollama_payload("m", "x", [], None)["messages"][0]
+    )
