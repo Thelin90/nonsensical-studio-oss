@@ -15,7 +15,8 @@ from typing import Any
 from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
 from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
 from nonsensical_studio.adapters.llm.claude_cli import ClaudeTopicIdeas, ClaudeVidiqBenchmarks, ClaudeVidiqDemand
-from nonsensical_studio.adapters.llm.claude_judge import judge_notes
+from nonsensical_studio.adapters.llm.judges import judge_notes
+from nonsensical_studio.adapters.llm.llm import model as llm_model
 from nonsensical_studio.adapters.project.fs_project import FsProject
 from nonsensical_studio.adapters.project.timed import timed
 from nonsensical_studio.adapters.render.ffmpeg_renderer import FfmpegRenderer
@@ -37,7 +38,6 @@ from nonsensical_studio.application.research.research_topics import research_top
 from nonsensical_studio.application.stills.generate_shots import generate_shots
 from nonsensical_studio.config import (
     ANIMATE_PROFILES,
-    CLAUDE_MODEL,
     LOGS,
     PROJECTS,
     RESEARCH,
@@ -153,7 +153,7 @@ def _judge_tries(repo: FsProject, shots: list[int], lines: list[str], era: dict[
             print(f"  {'PASS' if v.passed else 'fail'} {path.name}: {','.join(v.categories)}  {v.reasons[:220]}")
 
 
-def _still_judge(repo: Any, kind: str = "claude") -> Any:
+def _still_judge(repo: Any) -> Any:
     """The still judge built from prompts/still_judge.md + still-judge lessons, with the owner-approved reference
     picture of the subject (projects/<p>/refs/subject.png) when there is one: identity is judged against the
     picture the owner approved, not the written description (Stubby v2: FLUX's dog was approved as Stubby)."""
@@ -166,13 +166,9 @@ def _still_judge(repo: Any, kind: str = "claude") -> Any:
     rules = judge_rules(lessons, "still-judge")
     ref = repo.root / "refs" / "subject.png"
     reference = ref if ref.exists() else None
-    if kind == "qwen":
-        from nonsensical_studio.adapters.llm.qwen_vl import QwenStillJudge
+    from nonsensical_studio.adapters.llm.judges import StillJudge
 
-        return QwenStillJudge(template, rules, judge_notes(repo.root), reference)
-    from nonsensical_studio.adapters.llm.claude_still_judge import ClaudeStillJudge
-
-    return ClaudeStillJudge(template, rules, judge_notes(repo.root), reference)
+    return StillJudge(template, rules, judge_notes(repo.root), reference)
 
 
 def cmd_judge_stills(a: argparse.Namespace) -> None:
@@ -184,7 +180,7 @@ def cmd_judge_stills(a: argparse.Namespace) -> None:
     repo = _project(a.project)
     era = _require_era(repo)
     lines = split_sentences(repo.load_script().narration)
-    judge = _still_judge(repo, a.judge)
+    judge = _still_judge(repo)
     stills = {int(p.stem): p for p in sorted(repo.root.glob("shots/[0-9][0-9].png"))}
     if a.shots:
         stills = {k: v for k, v in stills.items() if k in a.shots}
@@ -352,23 +348,16 @@ def _scorer(repo: FsProject) -> ClipScorer:
     return timed(WorkerClipScorer(subject), "clip-scorer")
 
 
-JUDGE_MODEL = {"name": "claude"}  # set by --judge on eval-gate / animate; the winner per role comes from the evals
-
-
 def _judge(repo: FsProject) -> ClipJudge:
     import yaml
 
-    from nonsensical_studio.adapters.llm.claude_judge import ClaudeJudge
+    from nonsensical_studio.adapters.llm.judges import ClipJudge
     from nonsensical_studio.domain.llm.context import judge_rules
 
     lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
     template = prompt_file("judge.md").read_text()
     args = (repo.work_dir() / "judge", judge_notes(repo.root), template, judge_rules(lessons))
-    if JUDGE_MODEL["name"] == "qwen":
-        from nonsensical_studio.adapters.llm.qwen_vl import QwenClipJudge
-
-        return timed(QwenClipJudge(*args), "qwen3-vl-judge")
-    return timed(ClaudeJudge(*args), "claude-judge")
+    return timed(ClipJudge(*args), "judge")
 
 
 def _eval(projects: list[FsProject], judge: bool = True) -> None:
@@ -378,11 +367,6 @@ def _eval(projects: list[FsProject], judge: bool = True) -> None:
     results, pairs = eval_gate(projects, _scorer, _judge if judge else lambda _: None)  # type: ignore[arg-type]
     text, green = report(results)
     print(text)
-    if JUDGE_MODEL["name"] != "claude":  # a candidate judge: report only, never overwrite the live results
-        out = ROOT / "docs" / f"gate-results-{JUDGE_MODEL['name']}.md"
-        out.write_text(f"# Candidate judge {JUDGE_MODEL['name']} on every labelled take\n\n{text}\n")
-        print(f"candidate judge report: {out}")
-        return
     out = ROOT / "docs" / "gate-results.md"
     out.write_text(f"# Gate + judge on every labelled take (`just eval-gate`)\n\n{text}\n")
     data = ROOT / "datasets" / "preference_pairs.jsonl"
@@ -397,7 +381,6 @@ def _labelled_projects() -> list[FsProject]:
 
 
 def cmd_eval_gate(a: argparse.Namespace) -> None:
-    JUDGE_MODEL["name"] = a.judge
     _eval([_project(n) for n in a.projects] if a.projects else _labelled_projects(), judge=not a.no_judge)
 
 
@@ -436,7 +419,7 @@ def cmd_lake(a: argparse.Namespace) -> None:
     template = prompt_file("judge.md").read_text()
     from nonsensical_studio.domain.llm.context import version
 
-    groups = registry(CLAUDE_MODEL, version(template), judge_lessons, opencv_version())
+    groups = registry(llm_model(), version(template), judge_lessons, opencv_version())
     from nonsensical_studio.adapters.lake.git_history import motion_prompt_versions
 
     projects = sorted(p for p in PROJECTS.iterdir() if p.is_dir())
@@ -878,7 +861,6 @@ def main() -> None:
     js = add("judge-stills", cmd_judge_stills, "judge stills vs their line + era dossier; eval on owner labels")
     js.add_argument("shots", type=int, nargs="*")
     js.add_argument("--labels", action="store_true", help="also judge every owner-labelled still and score the judge")
-    js.add_argument("--judge", choices=("claude", "qwen"), default="claude")
     js.add_argument("--tries", action="store_true", help="judge and rank every try of the shots instead")
     md = sub.add_parser("models", help="model weights in our S3 bucket (VersityGW): store from the HF cache, list")
     md.add_argument("action", choices=("store", "list"))
@@ -955,7 +937,6 @@ def main() -> None:
     ev = sub.add_parser("eval-gate", help="re-check gate + judge on every labelled take -> docs/gate-results.md")
     ev.add_argument("projects", nargs="*")
     ev.add_argument("--no-judge", action="store_true")
-    ev.add_argument("--judge", choices=("claude", "qwen"), default="claude", help="candidate judge to evaluate")
     ev.set_defaults(fn=cmd_eval_gate)
     lk = sub.add_parser("lake", help="build the data lake: bronze (SCD2) + feature store (SCD1); docs/data-lake.md")
     lk.add_argument("projects", nargs="*")

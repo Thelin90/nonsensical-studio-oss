@@ -1,4 +1,4 @@
-You are the quality judge for an AI-animated YouTube Short. Read these two images:
+You are the quality judge for an AI-animated YouTube Short. Look at the two attached images:
 {sheet}  (left: the approved still; then 6 frames of the animated take, start to end)
 {ends}  (left: FIRST frame, right: LAST frame, larger)
 Project rules: {rules}

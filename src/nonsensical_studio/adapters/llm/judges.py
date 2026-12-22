@@ -1,15 +1,21 @@
-"""The judge: Claude (headless `claude -p`) looks at frames of a take and says what is wrong with it.
+"""The judges: an open vision model looks at a still (before animation) or at frames of a take (after), and says
+what is wrong with it, as {"issues": [{"category", "severity": 1-3, "what"}]} forced by a JSON Schema.
 
-Catches what the metric gate cannot measure (review 2026-12-09): a tiny beak growing behind the neck, a body
-swelling upward, an arm vanishing in a crowd, an eyedropper that never reaches its target.
+Each prompt is a template (prompts/still_judge.md, prompts/judge.md) filled with the severity rule of every active
+lesson for that judge in knowledge/lessons.yaml, so everything learned on every run reaches the judge. A judge's
+version hashes template, rules and model: a new lesson or model re-judges cached takes instead of reusing verdicts.
 """
 
+import json
 import subprocess
 from pathlib import Path
 
-from nonsensical_studio.adapters.llm.claude_cli import ask_claude_json
+from nonsensical_studio.adapters.llm.llm import ask_json, model
+from nonsensical_studio.adapters.llm.trace import file_sha
 from nonsensical_studio.domain.animation.takes import CATEGORIES
 from nonsensical_studio.domain.llm.context import version
+from nonsensical_studio.domain.llm.judge_schema import issues_schema
+from nonsensical_studio.domain.stills.still_judge import STILL_CATEGORIES, verdict
 from nonsensical_studio.models.animation.verdict import Verdict
 
 CHECKLIST = """\
@@ -55,21 +61,44 @@ def contact_sheets(clip: Path, source: Path, folder: Path) -> tuple[Path, Path]:
 SEVERE = 3  # fail only what a casual viewer would notice; calibrated on the labelled takes (just eval-gate)
 
 
-class ClaudeJudge:
-    """The prompt is prompts/judge.md filled with every active judge lesson in knowledge/lessons.yaml: everything
-    learned on every run reaches the judge. The version is a hash of template + rules, so a new lesson changes it
-    and `just eval-gate` re-judges the labelled takes instead of reusing old verdicts."""
+class StillJudge:
+    """prompts/still_judge.md + the severity rules of every active `still-judge` lesson, with the owner-approved
+    reference picture of the subject attached when there is one."""
+
+    def __init__(self, template: str, rules: list[str], notes: str = "", reference: Path | None = None) -> None:
+        self.template, self.rules, self.notes, self.reference = template, rules, notes, reference
+        self.version = "S-" + version(template, rules + [file_sha(reference), model()])
+
+    def prompt(self, line: str, era: str) -> str:
+        return self.template.format(
+            still="(attached image 1)",
+            reference="(attached image 2)" if self.reference else "-",
+            line=line.replace('"', "'"),
+            era=era or "-",
+            rules=self.notes or "-",
+            severity_rules="\n".join(self.rules),
+            categories=json.dumps(list(STILL_CATEGORIES[1:])),
+        )
+
+    def judge(self, still: Path, line: str, era: str) -> Verdict:
+        images = [still, self.reference] if self.reference else [still]
+        schema = issues_schema(list(STILL_CATEGORIES[1:]))
+        return verdict(ask_json(self.prompt(line, era), images, kind="still_judge", schema=schema))
+
+
+class ClipJudge:
+    """prompts/judge.md + every active `judge` lesson; the two contact sheets are attached as images."""
 
     def __init__(self, work: Path, notes: str = "", template: str = "", rules: list[str] | None = None) -> None:
         self.work = work  # where contact sheets are written (build/judge/)
         self.notes = notes  # project rules, e.g. "Mike is HEADLESS: any head or beak is a defect"
         self.template, self.rules = template, rules or []
-        self.version = "L-" + version(template, self.rules)
+        self.version = "L-" + version(template, self.rules + [model()])
 
-    def prompt(self, sheet: Path, ends: Path, checks: list[str]) -> str:
+    def prompt(self, checks: list[str]) -> str:
         return self.template.format(
-            sheet=sheet,
-            ends=ends,
+            sheet="(attached image 1)",
+            ends="(attached image 2)",
             rules=self.notes or "-",
             checklist=CHECKLIST,
             checks="\n".join(f"- {c}" for c in checks) or "- (none)",
@@ -80,10 +109,12 @@ class ClaudeJudge:
 
     def judge(self, clip: Path, source: Path, checks: list[str]) -> Verdict:
         sheet, ends = contact_sheets(clip, source, self.work / f"{clip.parent.name}-{clip.stem}")
-        answer = ask_claude_json(self.prompt(sheet, ends, checks), allowed_tools="Read", timeout=600, kind="clip_judge")
+        answer = ask_json(
+            self.prompt(checks), [sheet, ends], kind="clip_judge", schema=issues_schema(list(CATEGORIES[1:]))
+        )
         issues = [i for i in answer.get("issues", []) if i.get("category") in CATEGORIES]
         severe = [i for i in issues if int(i.get("severity", 3)) >= SEVERE]
-        reasons = "; ".join(f"[{i['severity']}] {i['category']}: {i.get('what', '')}" for i in issues)
+        reasons = "; ".join(f"[{i.get('severity')}] {i['category']}: {i.get('what', '')}" for i in issues)
         return Verdict(not severe, sorted({i["category"] for i in severe}), reasons)
 
 

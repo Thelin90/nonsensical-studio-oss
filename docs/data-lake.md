@@ -288,7 +288,7 @@ Every page answers its main question first in one sentence, gives each item one 
 numbers one click away (progressive disclosure):
 
 - **Verdicts** use the same words everywhere, served by `GET /api/words` from `domain/explorer/inference.py`: your label
-  first, then the Claude judge, then the automatic check ("✗ The head grows back", "✓ Passed the checks and the
+  first, then the judge, then the automatic check ("✗ The head grows back", "✓ Passed the checks and the
   judge", "★ in the short").
 - **Explore** cards show the shot, the seed and the verdict; the Inspector opens with the verdict, and every score
   is under "All scores and features".

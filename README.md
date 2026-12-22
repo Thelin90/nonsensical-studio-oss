@@ -82,8 +82,25 @@ shipped one. The `just` recipes are in the package too: import `nonsensical_stud
 - [`just`](https://github.com/casey/just) and [`uv`](https://github.com/astral-sh/uv).
 - The heavy models run as worker scripts in their own virtual environments (`~/code/video-gen`, `~/code/chatterbox`,
   `~/code/ace-step`) and print one JSON line each; the studio itself never imports torch.
-- The thinker and the default judges call Claude through the [Claude Code](https://claude.com/claude-code) CLI
-  (`claude -p`). `--judge qwen` runs the still judge locally with Qwen3-VL instead.
+- The judges run on an open-weight model on your Mac, through [Ollama](https://ollama.com) (below).
+- The thinker, era research and topic research still call Claude through the
+  [Claude Code](https://claude.com/claude-code) CLI (`claude -p`); they are moving to the open model next.
+
+### Open models (Ollama)
+
+The still judge and the take judge use Qwen3-VL-8B, served by Ollama through its OpenAI-compatible API. Every
+answer is forced to the judge's JSON Schema, so it is always valid JSON. Nothing is sent to a paid API.
+
+```bash
+brew install ollama
+ollama serve                  # or open the Ollama app; leave it running
+ollama pull qwen3-vl:8b       # about 6 GB, once
+```
+
+To use another model or server, such as vLLM on a GPU host, set `LLM_ENDPOINT` (default
+`http://localhost:11434`), `LLM_MODEL` (default `qwen3-vl:8b`) and, if the server needs one, `LLM_API_KEY`. A judge's
+version includes the model name, so changing the model re-judges cached takes. Don't run a judge while `animate`
+is generating: both need the Mac's memory.
 
 ## Models
 
@@ -99,7 +116,7 @@ Hugging Face at run time and are not part of this repo.
 | Word timings | faster-whisper | MIT |
 | Music | ACE-Step | Apache 2.0 |
 | Gate | OWLv2, SAM 2.1, CLIP, DINOv2 | Apache 2.0 / MIT |
-| Local judge | Qwen3-VL-8B | Apache 2.0 |
+| Judges (stills, takes) | Qwen3-VL-8B (via Ollama, MIT) | Apache 2.0 |
 
 Check each model card yourself before commercial use; licences can change.
 

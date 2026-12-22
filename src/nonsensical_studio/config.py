@@ -11,8 +11,11 @@ ROOT = Path(os.environ.get("STUDIO_HOME", Path.cwd())).resolve()
 VENV_BIN = Path(sys.prefix) / "bin"  # mflux and mlx-audio are installed next to the engine
 PROJECTS = Path(os.environ.get("STUDIO_PROJECTS", ROOT / "projects"))  # a worktree can point at the real media
 RESEARCH = ROOT / "research"
-# One pinned Claude model for the thinker and the judge, so a verdict names the model that made it
-# (feature group claude_judge). Change it on purpose and bump ClaudeJudge.version.
+# The judges run on an open-weight model behind an OpenAI-compatible server (adapters/llm/llm.py): Ollama on the Mac.
+# LLM_ENDPOINT / LLM_MODEL in the environment override these (a vLLM server on a GPU host, another model).
+LLM_ENDPOINT = "http://localhost:11434"
+LLM_MODEL = "qwen3-vl:8b"
+# The thinker, era and research still use Claude through `claude -p` until they move to the open model too.
 CLAUDE_MODEL = "claude-opus-5-5"
 LOGS = ROOT / "logs"  # long jobs log here; the lake explorer's Jobs tab shows them
 FONTS = PACKAGE / "fonts"

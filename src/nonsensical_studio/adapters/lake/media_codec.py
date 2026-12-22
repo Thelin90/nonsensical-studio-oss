@@ -113,6 +113,6 @@ class FfmpegPillowCodec:
         return _frames(path)
 
     def contact_sheet(self, clip: Path, still: Path, folder: Path) -> tuple[Path, Path]:
-        from nonsensical_studio.adapters.llm.claude_judge import contact_sheets
+        from nonsensical_studio.adapters.llm.judges import contact_sheets
 
         return contact_sheets(clip, still, folder)
