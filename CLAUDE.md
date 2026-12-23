@@ -39,6 +39,14 @@ those pages. `shots`, `voice` and
 `animate` load large local models, and an `animate` take can run for up to an hour. Ask before starting these. Use
 `just check` to verify code changes.
 
+## Writing code
+
+- **Lean first.** Write the least code that has the most impact: extend what exists before adding a module, a
+  function before a class, a class only when it holds state used across calls. Delete what a change makes unused.
+- **Keep the design, not ceremony.** Follow the layers above, but add no layer, port, wrapper or option that has one
+  caller and no test reason. A port is a `Callable` alias unless it needs several methods.
+- **Small diffs.** One change per PR; docs (README, CLAUDE.md, `docs/`) and `studio.just` change in the same PR.
+
 ## Code layout (hexagonal)
 
 | Folder | Holds | Rule |
