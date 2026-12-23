@@ -1,0 +1,15 @@
+# Opens one PR per updated package (weekly) so each update runs the full checks on its own.
+# Nothing merges automatically: the owner reviews and merges each one.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    labels: ["dependencies"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels: ["dependencies"]

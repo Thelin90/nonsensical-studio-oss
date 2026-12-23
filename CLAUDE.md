@@ -53,6 +53,12 @@ those pages. `shots`, `voice` and
 - **Keep the design, not ceremony.** Follow the layers above, but add no layer, port, wrapper or option that has one
   caller and no test reason. A port is a `Callable` alias unless it needs several methods.
 - **Small diffs.** One change per PR; docs (README, CLAUDE.md, `docs/`) and `studio.just` change in the same PR.
+- **Exact versions only.** Every dependency is pinned with `==` (a test enforces it) and `uv.lock` pins the rest;
+  `just setup` and CI install the lock with `uv sync --frozen`, and CI fails if the two disagree. Never loosen a
+  pin or run a bare `uv lock --upgrade`. Updates arrive as Dependabot PRs, one package each, weekly: read the
+  release notes, let CI run, try it on a real Short where it matters (`just dev-engine`), then merge by hand.
+  To move one package yourself: `just upgrade <package>`. Packages only for Apple Silicon (mflux, mlx-audio) are
+  marked `sys_platform == 'darwin'`; tools only some commands need go in an extra (`explorer`).
 
 ## Code layout (hexagonal)
 

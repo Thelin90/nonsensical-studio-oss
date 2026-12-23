@@ -46,10 +46,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Install with dev tools
+      - name: Install the locked versions
         run: |
-          uv venv --python 3.12 .venv
-          uv pip install --python .venv/bin/python -e ".[dev]"
+          uv lock --check
+          uv sync --frozen --extra dev --extra explorer
       - name: Lint
         run: .venv/bin/ruff check src tests && .venv/bin/ruff format --check src tests
       - name: Types

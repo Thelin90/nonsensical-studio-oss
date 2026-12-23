@@ -6,27 +6,26 @@ build-backend = "hatchling.build"
 name = "nonsensical-studio"
 version = "0.3.6"
 description = "Local open-model pipeline for animated history Shorts, with a quality gate and vision judges"
-requires-python = ">=3.12"
+requires-python = "==3.12.*"
 dependencies = [
-    "mflux",
-    "mlx-audio",
-    "misaki[en]",
-    "faster-whisper",
-    "pillow",
-    "numpy",
-    "pytrends",
-    "fastapi",
-    "uvicorn",
-    "deltalake>=1.7",  # data lake tables (docs/data-lake.md)
-    "pylance>=15",  # Lance search table, BM25
-    "pyarrow>=26",
-    "pyyaml",
-    "duckdb>=2.0",  # lake explorer: native Delta + Lance SQL
-    "yt-dlp>=2026.12.12",
+    "mflux==0.25.0; sys_platform == 'darwin'",  # Apple Silicon only: run as command-line tools
+    "mlx-audio==0.6.13; sys_platform == 'darwin'",
+    "misaki[en]==0.9.4",
+    "faster-whisper==1.2.1",
+    "pillow==13.0.0",
+    "numpy==2.5.5",
+    "pytrends==4.9.2",
+    "deltalake==1.7.0",  # data lake tables (docs/data-lake.md)
+    "pylance==15.0.0",  # Lance search table, BM25
+    "pyarrow==27.0.0",
+    "pyyaml==6.0.5",
+    "duckdb==2.0.1",  # lake explorer: native Delta + Lance SQL
+    "yt-dlp==2026.12.12",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "mypy", "pre-commit"]
+explorer = ["fastapi==0.168.4", "uvicorn==0.58.0"]  # `just lake-ui` only
+dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0", "pre-commit==4.7.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/nonsensical_studio"]  # with its prompts, fonts, queries and studio.just
@@ -49,3 +48,7 @@ mypy_path = "src"
 explicit_package_bases = true
 ignore_missing_imports = true
 warn_unused_ignores = true
+
+[tool.uv]
+# Lock for the two places this runs: Apple Silicon Macs and the Linux CI runner.
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'", "sys_platform == 'linux'"]
