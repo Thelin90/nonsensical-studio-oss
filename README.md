@@ -124,7 +124,8 @@ just render <topic> --animated
 ```
 
 Or let it decide end to end, on this Mac, after `era` and `voice` (and `shots` for the tries): `just auto <topic>
-[shots]`. The still judge picks each shot's picture, the thinker's plans go straight to `animate.json`, Wan animates
+[shots]`. The still judge picks each shot's picture (never replacing one you labelled good), the thinker's plans go
+straight to `animate.json` (re-planned when a lesson's prompt lint flags them), Wan animates
 two takes a shot and the gate and judge keep the best, then it renders. It stops before upload, and the finished
 Short still needs your review (`just review` labels what it got wrong; the next run reads it).
 
