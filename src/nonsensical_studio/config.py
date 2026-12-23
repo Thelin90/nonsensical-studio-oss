@@ -17,8 +17,6 @@ LLM_API = "ollama"  # or "openai" for vLLM and other OpenAI-compatible servers
 LLM_ENDPOINT = "http://localhost:11434"
 LLM_CONTEXT = 16384  # tokens of prompt + answer; Ollama's default 4,096 cut the judges off
 LLM_MODEL = "qwen3-vl:8b-instruct"
-# Topic research still uses Claude through `claude -p` until it moves to the open model too.
-CLAUDE_MODEL = "claude-opus-5-5"
 LOGS = ROOT / "logs"  # long jobs log here; the lake explorer's Jobs tab shows them
 FONTS = PACKAGE / "fonts"
 CAPTION_FONT = FONTS / "Anton-Regular.ttf"
