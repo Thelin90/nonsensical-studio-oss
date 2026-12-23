@@ -44,6 +44,7 @@ VOICE_SPEED = 1.05
 # saved as research/voices/owner_ref.wav (git-ignored).
 # Picked by ear on 2026-12-13 over the bm_lewis clone: "makes it very unique". Real human voice also helps authenticity.
 CHATTERBOX_DIR = Path.home() / "code" / "chatterbox"
+DEEPFILTER_DIR = Path.home() / "code" / "deepfilter"  # optional: cleans echo and noise from the cloned voice
 VIDEO_GEN_DIR = Path.home() / "code" / "video-gen"  # Wan 2.2 (torch/diffusers) lives in its own venv
 VOICE_REFERENCE = RESEARCH / "voices" / "owner_ref.wav"
 NARRATOR_WORDS_PER_SECOND = 2.92  # owner clone, measured on the Stubby hook A/B (bm_lewis clone: 2.44)
