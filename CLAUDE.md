@@ -26,12 +26,16 @@ just era <topic>               # sourced era dossier; `shots` and `think` refuse
 just voice <topic>             # narration and word timings
 just shots <topic>             # stills
 just judge-stills <topic>      # still judge; then `just pick <topic> <shot> <seed>`
-just think <topic> <shots...>  # writes shot_plans.json; the human copies approved plans into animate.json
+just think <topic> [shots]     # writes shot_plans.json; --apply also writes them to animate.json
 just animate <topic> [shots]   # takes, metric gate, judge
 just render <topic> --animated
 just review <topic> "0:23 a third leg" -c limb_loss   # label the take that was on screen
 just eval-gate                 # every labelled take must still be called right
 ```
+
+`just auto <topic> [shots]` runs the same steps without the human choices: `judge-stills --tries --pick`, `think
+--apply`, `animate --profile a14b --candidates 2 --no-eval`, `render --animated --allow-stills`, `thumbnail`. It
+stops before upload; the owner reviews the result and every label they add is read by the next run.
 
 `research`, `era`, `think`, `judge-stills`, `animate` and `eval-gate` call the open model through Ollama (`ollama
 serve`, README "Open models"); nothing calls a paid API. `era` reads Wikipedia and Wikidata itself and cites only
