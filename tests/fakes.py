@@ -1,5 +1,6 @@
 """In-memory adapters: let tests run the use cases without models, ffmpeg or the file system."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -114,22 +115,13 @@ class FakeTranscriber:
         return self.words
 
 
-class FakeProbe:
-    def duration(self, media: Path) -> float:
-        return 6.0
+def fake_duration(media: Path) -> float:
+    return 6.0
 
 
-class FakeRenderer:
-    def __init__(self, calls: Calls) -> None:
-        self.calls = calls
-
-    def render(self, timeline: Timeline, workdir: Path, out: Path) -> None:
-        self.calls.append(f"render {len(timeline.shots)} shots")
+def fake_renderer(calls: Calls) -> Callable[[Timeline, Path, Path], None]:
+    return lambda timeline, workdir, out: calls.append(f"render {len(timeline.shots)} shots")
 
 
-class FakeThumbs:
-    def __init__(self, calls: Calls) -> None:
-        self.calls = calls
-
-    def render(self, image: Path, lines: list[str], out: Path) -> None:
-        self.calls.append(f"thumbnail {' / '.join(lines)}")
+def fake_thumbnail(calls: Calls) -> Callable[[Path, list[str], Path], None]:
+    return lambda image, lines, out: calls.append(f"thumbnail {' / '.join(lines)}")

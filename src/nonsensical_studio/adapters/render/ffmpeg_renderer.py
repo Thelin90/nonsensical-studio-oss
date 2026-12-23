@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from nonsensical_studio.adapters.render.ffprobe import duration
 from nonsensical_studio.adapters.render.slab_text import draw_slab_title
 from nonsensical_studio.config import CAPTION_FONT
 from nonsensical_studio.domain.render.transitions import FADE, segment_seconds
@@ -65,16 +66,6 @@ def fit_font(text: str, draw: ImageDraw.ImageDraw) -> ImageFont.FreeTypeFont:
     return font
 
 
-def _duration(media: str) -> float:
-    out = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", media],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    return float(out.strip())
-
-
 def caption_enable(start: float, end: float) -> str:
     """Shown from start up to, not including, end. ffmpeg's between() includes both ends, so a frame exactly on a
     boundary (6.0 s = frame 144 at 24 fps) drew two captions on top of each other (review 2026-12-09)."""
@@ -107,68 +98,66 @@ def _zoompan(shot: Shot, frames: int) -> tuple[str, str, str]:
             return f"{1 + z}", f"(iw-iw/zoom)*on/{frames}", centre_y
 
 
-class FfmpegRenderer:
+def ffmpeg_render(timeline: Timeline, workdir: Path, out: Path) -> None:
     """1080x1920 H.264 short: stills with camera motion, burned-in captions, hook title, narration."""
+    workdir.mkdir(parents=True, exist_ok=True)
+    inputs: list[str] = []
+    graph: list[str] = []
 
-    def render(self, timeline: Timeline, workdir: Path, out: Path) -> None:
-        workdir.mkdir(parents=True, exist_ok=True)
-        inputs: list[str] = []
-        graph: list[str] = []
+    lengths = segment_seconds([s.duration for s in timeline.shots])
+    for k, (shot, seconds) in enumerate(zip(timeline.shots, lengths, strict=True)):
+        frames = max(1, round(seconds * FPS))
+        if shot.clip:
+            inputs += ["-i", shot.clip]
+            graph.append(f"[{k}:v]{clip_filter(duration(shot.clip), seconds)}[s{k}]")
+            continue
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{seconds:.3f}", "-i", shot.image]
+        z, x, y = _zoompan(shot, frames)
+        graph.append(
+            f"[{k}:v]{CROP},scale={2 * W}:{2 * H}:flags=lanczos,"
+            f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={W}x{H}:fps={FPS},"
+            f"trim=end_frame={frames},setpts=PTS-STARTPTS,setsar=1[s{k}]"
+        )
+    n = len(timeline.shots)
+    graph += crossfade_graph([s.start for s in timeline.shots])
 
-        lengths = segment_seconds([s.duration for s in timeline.shots])
-        for k, (shot, seconds) in enumerate(zip(timeline.shots, lengths, strict=True)):
-            frames = max(1, round(seconds * FPS))
-            if shot.clip:
-                inputs += ["-i", shot.clip]
-                graph.append(f"[{k}:v]{clip_filter(_duration(shot.clip), seconds)}[s{k}]")
-                continue
-            inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{seconds:.3f}", "-i", shot.image]
-            z, x, y = _zoompan(shot, frames)
-            graph.append(
-                f"[{k}:v]{CROP},scale={2 * W}:{2 * H}:flags=lanczos,"
-                f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={W}x{H}:fps={FPS},"
-                f"trim=end_frame={frames},setpts=PTS-STARTPTS,setsar=1[s{k}]"
-            )
-        n = len(timeline.shots)
-        graph += crossfade_graph([s.start for s in timeline.shots])
+    audio_idx = n
+    inputs += ["-i", timeline.audio]
+    last, next_input = "v0", n + 1
 
-        audio_idx = n
-        inputs += ["-i", timeline.audio]
-        last, next_input = "v0", n + 1
+    for i, cap in enumerate(timeline.captions):
+        img = Image.new("RGBA", (W, 260), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        font = fit_font(cap.text, draw)
+        tw = draw.textlength(cap.text, font=font)
+        draw.text(((W - tw) / 2, 80), cap.text, font=font, fill="white", stroke_width=9, stroke_fill="black")
+        png = workdir / f"cap{i:02d}.png"
+        img.save(png)
+        inputs += ["-i", str(png)]
+        enable = caption_enable(cap.start, cap.end)
+        graph.append(f"[{last}][{next_input}:v]overlay=0:{CAPTION_Y}:enable='{enable}'[c{i}]")
+        last, next_input = f"c{i}", next_input + 1
 
-        for i, cap in enumerate(timeline.captions):
-            img = Image.new("RGBA", (W, 260), (0, 0, 0, 0))
-            draw = ImageDraw.Draw(img)
-            font = fit_font(cap.text, draw)
-            tw = draw.textlength(cap.text, font=font)
-            draw.text(((W - tw) / 2, 80), cap.text, font=font, fill="white", stroke_width=9, stroke_fill="black")
-            png = workdir / f"cap{i:02d}.png"
-            img.save(png)
-            inputs += ["-i", str(png)]
-            enable = caption_enable(cap.start, cap.end)
-            graph.append(f"[{last}][{next_input}:v]overlay=0:{CAPTION_Y}:enable='{enable}'[c{i}]")
-            last, next_input = f"c{i}", next_input + 1
+    if timeline.hook:
+        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        draw_slab_title(img, timeline.hook.lines, HOOK_CENTER_Y)
+        png = workdir / "hook.png"
+        img.save(png)
+        inputs += ["-i", str(png)]
+        graph.append(f"[{last}][{next_input}:v]overlay=0:0:enable='lt(t,{timeline.hook.until:.2f})'[hook]")
+        last, next_input = "hook", next_input + 1
 
-        if timeline.hook:
-            img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            draw_slab_title(img, timeline.hook.lines, HOOK_CENTER_Y)
-            png = workdir / "hook.png"
-            img.save(png)
-            inputs += ["-i", str(png)]
-            graph.append(f"[{last}][{next_input}:v]overlay=0:0:enable='lt(t,{timeline.hook.until:.2f})'[hook]")
-            last, next_input = "hook", next_input + 1
-
-        music_idx = None
-        if timeline.music:
-            inputs += ["-stream_loop", "-1", "-i", timeline.music]
-            music_idx = next_input
-        graph += audio_graph(audio_idx, music_idx, timeline.duration)
-        cmd = [
-            "ffmpeg", "-y", "-v", "error", *inputs,
-            "-filter_complex", ";".join(graph),
-            "-map", f"[{last}]", "-map", "[a]",
-            "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-            "-t", f"{timeline.duration:.3f}", "-movflags", "+faststart", str(out),
-        ]  # fmt: skip
-        subprocess.run(cmd, check=True)
+    music_idx = None
+    if timeline.music:
+        inputs += ["-stream_loop", "-1", "-i", timeline.music]
+        music_idx = next_input
+    graph += audio_graph(audio_idx, music_idx, timeline.duration)
+    cmd = [
+        "ffmpeg", "-y", "-v", "error", *inputs,
+        "-filter_complex", ";".join(graph),
+        "-map", f"[{last}]", "-map", "[a]",
+        "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+        "-t", f"{timeline.duration:.3f}", "-movflags", "+faststart", str(out),
+    ]  # fmt: skip
+    subprocess.run(cmd, check=True)

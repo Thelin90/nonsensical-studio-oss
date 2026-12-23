@@ -18,9 +18,9 @@ from nonsensical_studio.adapters.llm.judges import judge_notes
 from nonsensical_studio.adapters.llm.llm import model as llm_model
 from nonsensical_studio.adapters.project.fs_project import FsProject
 from nonsensical_studio.adapters.project.timed import timed
-from nonsensical_studio.adapters.render.ffmpeg_renderer import FfmpegRenderer
-from nonsensical_studio.adapters.render.ffprobe import FfprobeProbe
-from nonsensical_studio.adapters.render.pillow_thumbnail import SlabThumbnail
+from nonsensical_studio.adapters.render.ffmpeg_renderer import ffmpeg_render
+from nonsensical_studio.adapters.render.ffprobe import duration
+from nonsensical_studio.adapters.render.pillow_thumbnail import slab_thumbnail
 from nonsensical_studio.adapters.research.google_trends import GoogleTrends
 from nonsensical_studio.adapters.research.json_backlog import JsonBacklog
 from nonsensical_studio.adapters.research.json_benchmarks import JsonBenchmarks
@@ -48,7 +48,6 @@ from nonsensical_studio.config import (
 from nonsensical_studio.domain.animation.takes import CATEGORIES
 from nonsensical_studio.domain.render.mismatches import caption_mismatches
 from nonsensical_studio.domain.script.sentences import split_sentences
-from nonsensical_studio.models.research.demand import Demand
 from nonsensical_studio.models.research.topic import ScoredTopic
 from nonsensical_studio.ports.animation.clip_judge import ClipJudge
 from nonsensical_studio.ports.animation.clip_scorer import ClipScorer
@@ -323,7 +322,7 @@ def cmd_animate(a: argparse.Namespace) -> None:
     if not a.no_eval:
         # every labelled take from every project (a new project has none: checking only it would always be green)
         _eval(_labelled_projects(), judge=not a.no_judge)
-    shots = plan_timeline(repo, FfprobeProbe()).shots
+    shots = plan_timeline(repo, duration).shots
     frames = {k: frames_for(s) for k, s in enumerate(segment_seconds([s.duration for s in shots]), start=1)}
     if a.profile:  # a named profile sets the model and its settings (config.ANIMATE_PROFILES)
         p = ANIMATE_PROFILES[a.profile]
@@ -556,7 +555,7 @@ def cmd_review(a: argparse.Namespace) -> None:
 
     repo = _project(a.project)
     when, _, note = a.note.partition(" ")
-    shot = a.shot or shot_at(parse_time(when), plan_timeline(repo, FfprobeProbe(), animated=True))
+    shot = a.shot or shot_at(parse_time(when), plan_timeline(repo, duration, animated=True))
     picked = [t for t in latest(repo.take_events()).values() if t.get("shot") == shot and t.get("picked")]
     if not picked:
         raise SystemExit(f"shot {shot:02d} has no picked take in takes/manifest.jsonl")
@@ -611,7 +610,7 @@ def _warn_mismatches(repo: FsProject) -> None:
 
 def cmd_plan(a: argparse.Namespace) -> None:
     repo = _project(a.project)
-    t = plan_timeline(repo, FfprobeProbe())
+    t = plan_timeline(repo, duration)
     for k, (shot, sentence) in enumerate(zip(t.shots, split_sentences(repo.load_script().narration), strict=True)):
         print(f"shot {k + 1:02d} @ {shot.start:5.2f}s  {shot.motion.value:<13} {sentence}")
     print(f"end {t.duration:.2f}s | hook {t.hook}")
@@ -684,17 +683,17 @@ def cmd_reorder(a: argparse.Namespace) -> None:
 def cmd_render(a: argparse.Namespace) -> None:
     repo = _project(a.project)
     _warn_mismatches(repo)
-    _warn_packaging(repo, plan_timeline(repo, FfprobeProbe()))
+    _warn_packaging(repo, plan_timeline(repo, duration))
     if a.animated:
         from nonsensical_studio.domain.animation.coverage import still_shots
 
-        stills = still_shots(plan_timeline(repo, FfprobeProbe(), animated=True).shots, repo.intentional_stills())
+        stills = still_shots(plan_timeline(repo, duration, animated=True).shots, repo.intentional_stills())
         if stills:
             print(f"coverage: shots {stills} would play as stills (animate them, or mark them "
                   '"intentional_still": true in animate.json)', file=sys.stderr)  # fmt: skip
             if not a.allow_stills:
                 raise SystemExit("coverage gate: red (pass --allow-stills for a review draft)")
-    render_video(repo, FfprobeProbe(), timed(FfmpegRenderer(), "ffmpeg"), a.animated)
+    render_video(repo, duration, timed(ffmpeg_render, "ffmpeg"), a.animated)
     print(f"wrote {repo.animated_video_path() if a.animated else repo.video_path()}")
 
 
@@ -704,13 +703,13 @@ def cmd_music(a: argparse.Namespace) -> None:
     )
 
     repo = _project(a.project)
-    generate_music(repo, timed(AceStepMusic(), "ace-step"), FfprobeProbe(), a.style, a.seed)
+    generate_music(repo, timed(AceStepMusic(), "ace-step"), duration, a.style, a.seed)
     print(f"wrote {repo.music_path()} (re-render to mix it in)")
 
 
 def cmd_thumbnail(a: argparse.Namespace) -> None:
     repo = _project(a.project)
-    make_thumbnail(repo, SlabThumbnail(), a.lines or None)
+    make_thumbnail(repo, slab_thumbnail, a.lines or None)
     print(f"wrote {repo.thumbnail_path()}")
 
 
@@ -721,9 +720,9 @@ def cmd_make(a: argparse.Namespace) -> None:
         timed(ChatterboxVoice(), "chatterbox"),
         timed(WhisperTranscriber(), "whisper"),
         timed(FluxSchnell(), "flux-schnell"),
-        FfprobeProbe(),
-        timed(FfmpegRenderer(), "ffmpeg"),
-        SlabThumbnail(),
+        duration,
+        timed(ffmpeg_render, "ffmpeg"),
+        slab_thumbnail,
     )
     if a.mode == "image":
         print(f"ready for review (text -> image): {repo.video_path()} and {repo.thumbnail_path()}")
@@ -735,27 +734,18 @@ def cmd_make(a: argparse.Namespace) -> None:
             f"--mode video needs motion prompts in {a.project}/animate.json (`just think {a.project} <shots>`)"
         )
     cmd_animate(a.parser.parse_args(["animate", a.project, *shlex.split(a.animate_args)]))
-    render_video(repo, FfprobeProbe(), timed(FfmpegRenderer(), "ffmpeg"), True)
+    render_video(repo, duration, timed(ffmpeg_render, "ffmpeg"), True)
     print(f"ready for review (text -> image -> video): {repo.animated_video_path()} and {repo.thumbnail_path()}")
-
-
-class _NoYoutube:
-    """YouTube demand counts as unknown: research uses only free signals (Wikipedia, Google Trends, benchmarks)."""
-
-    def demand(self, topic: str) -> Demand:
-        return Demand()
 
 
 def cmd_research(a: argparse.Namespace) -> None:
     from nonsensical_studio.adapters.llm.topic_ideas import TopicIdeas
 
-    youtube = _NoYoutube()
     playbook = RESEARCH / "playbook.md"
     ideas = TopicIdeas(playbook.read_text() if playbook.exists() else "", benchmark_digest(JsonBenchmarks(RESEARCH)))
     ranked = research_topics(
         ideas,
         WikipediaPageviews(),
-        youtube,
         JsonBacklog(RESEARCH),
         a.niche,
         a.count,

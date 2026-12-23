@@ -260,10 +260,10 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
     def _timeline(path: Path, lineup: dict[int, str], out: Path) -> list[dict[str, Any]]:
         from nonsensical_studio.adapters.project.lineup_project import LineupProject
-        from nonsensical_studio.adapters.render.ffprobe import FfprobeProbe
+        from nonsensical_studio.adapters.render.ffprobe import duration
         from nonsensical_studio.application.render.plan_timeline import plan_timeline
 
-        shots = plan_timeline(LineupProject(path, lineup, out), FfprobeProbe(), animated=True).shots
+        shots = plan_timeline(LineupProject(path, lineup, out), duration, animated=True).shots
         return [{"shot": i, "start": round(s.start, 2), "end": round(s.end, 2), "take": lineup.get(i),
                  "how": "exact" if lineup.get(i) else "still"} for i, s in enumerate(shots, start=1)]  # fmt: skip
 
@@ -275,15 +275,15 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
         def work(progress: Any) -> Any:
             from nonsensical_studio.adapters.project.lineup_project import LineupProject
-            from nonsensical_studio.adapters.render.ffmpeg_renderer import FfmpegRenderer
-            from nonsensical_studio.adapters.render.ffprobe import FfprobeProbe
+            from nonsensical_studio.adapters.render.ffmpeg_renderer import ffmpeg_render
+            from nonsensical_studio.adapters.render.ffprobe import duration
             from nonsensical_studio.application.render.render_video import render_video
 
             with render_lock:  # one ffmpeg render at a time
                 if not out.exists():
                     out.parent.mkdir(parents=True, exist_ok=True)
                     progress(f"rendering {body.version}: {len(lineup)} takes")
-                    render_video(LineupProject(path, lineup, out), FfprobeProbe(), FfmpegRenderer(), animated=True)
+                    render_video(LineupProject(path, lineup, out), duration, ffmpeg_render, animated=True)
             return {"file": out.name}
 
         return accepted(jobs.submit("render", {"project": body.project, "version": body.version}, work))
