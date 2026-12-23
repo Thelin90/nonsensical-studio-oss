@@ -135,7 +135,7 @@ Keep your projects, lessons and research in a separate (private) repo and instal
 
 ```toml
 # pyproject.toml
-dependencies = ["nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.3.2"]
+dependencies = ["nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.3.3"]
 ```
 
 Run `python -m nonsensical_studio <command>` from that repo's folder (or set `STUDIO_HOME` to it). The engine reads
