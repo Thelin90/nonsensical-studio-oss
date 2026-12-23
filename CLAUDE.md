@@ -34,10 +34,11 @@ just eval-gate                 # every labelled take must still be called right
 ```
 
 `just auto <topic> [shots]` runs the same steps without the human choices: `judge-stills --tries --pick`, `think
---apply`, `animate --profile a14b --candidates 2 --no-eval`, `render --animated --allow-stills`, `thumbnail`. It
+--apply`, `animate --profile a14b --candidates 2 --no-judge --no-eval`, `render --animated --allow-stills`, `thumbnail`. It
 stops before upload; the owner reviews the result and every label they add is read by the next run. Earlier runs
 steer it: a still the owner labelled good is never replaced, a plan the prompt lint blocks loses the risky clause (or is planned again with the
-lint's reason; a shot still risky is skipped and plays as a still), and the thinker's gate is not applied (the open model copies the example gate onto every shot).
+lint's reason; a shot still risky is skipped and plays as a still), and the thinker's gate is not applied (the open model copies the example gate onto every shot). The take judge is
+off (`--no-judge`) until it passes `just eval-gate`; the metric gate and the owner's review decide.
 
 `research`, `era`, `think`, `judge-stills`, `animate` and `eval-gate` call the open model through Ollama (`ollama
 serve`, README "Open models"); nothing calls a paid API. `era` reads Wikipedia and Wikidata itself and cites only
