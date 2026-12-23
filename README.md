@@ -69,7 +69,7 @@ Keep your projects, lessons and research in a separate (private) repo and instal
 
 ```toml
 # pyproject.toml
-dependencies = ["nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.2.0"]
+dependencies = ["nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.3.0"]
 ```
 
 Run `python -m nonsensical_studio <command>` from that repo's folder (or set `STUDIO_HOME` to it). The engine reads
@@ -118,7 +118,7 @@ Hugging Face at run time and are not part of this repo.
 | Word timings | faster-whisper | MIT |
 | Music | ACE-Step | Apache 2.0 |
 | Gate | OWLv2, SAM 2.1, CLIP, DINOv2 | Apache 2.0 / MIT |
-| Judges (stills, takes) | Qwen3-VL-8B (via Ollama, MIT) | Apache 2.0 |
+| Topic ideas, era dossier, thinker, judges | Qwen3-VL-8B Instruct (via Ollama, MIT; pulled with `ollama pull`) | Apache 2.0 |
 
 Check each model card yourself before commercial use; licences can change.
 
