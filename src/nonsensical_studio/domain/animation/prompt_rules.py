@@ -69,3 +69,16 @@ def lint(prompt: str, headless: bool = False) -> list[tuple[str, str]]:
         if match:
             found.append((rule.category, f'"{match.group(0)}" -> {rule.category}: {rule.why}'))
     return found
+
+
+def blocking(prompt: str, headless: bool = False) -> list[str]:
+    """The warnings that stop `animate` (every risk except advice)."""
+    return [w for c, w in lint(prompt, headless) if c not in ADVICE_ONLY]
+
+
+def drop_risky_clauses(prompt: str, headless: bool = False) -> str:
+    """The prompt without the comma or "and" clauses that trip a blocking rule ("..., and a flag ripples in the
+    breeze" -> "..."), or "" when nothing safe is left."""
+    clauses = re.split(r",\s*(?:and\s+|while\s+)?|;\s*", prompt.rstrip(". "))
+    kept = [c for c in clauses if c.strip() and not blocking(c, headless)]
+    return ", ".join(kept) + "." if kept and len(kept[0].split()) > 3 else ""

@@ -334,6 +334,11 @@ def cmd_animate(a: argparse.Namespace) -> None:
 
     repo = _project(a.project)
     prompts = repo.animation_prompts()
+    if missing := [s for s in a.shots if s not in prompts]:
+        print(f"shots {missing}: no prompt in animate.json, skipped (they play as stills)", file=sys.stderr)
+        a.shots = [s for s in a.shots if s in prompts]
+        if not a.shots:
+            return
     blocking = []
     for index in a.shots or sorted(prompts):
         for category, warning in lint(prompts.get(index, ""), _headless(repo)):
@@ -623,7 +628,7 @@ def cmd_think(a: argparse.Namespace) -> None:
     """The thinker proposes prompt, judge checks and still edits per shot -> shot_plans.json (approve, then copy
     the prompts and checks into animate.json)."""
     from nonsensical_studio.adapters.llm.thinker import Thinker
-    from nonsensical_studio.domain.animation.prompt_rules import ADVICE_ONLY, lint
+    from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_risky_clauses
 
     repo = _project(a.project)
     _require_era(repo)
@@ -639,14 +644,20 @@ def cmd_think(a: argparse.Namespace) -> None:
     for index in a.shots or range(1, len(lines) + 1):
         complaint = " ".join(a.complaint) if a.complaint else ""
         plan = thinker.plan(repo.shot_path(index), lines[index - 1], prompts.get(index, ""), complaint)
-        risky = [w for c, w in lint(plan["prompt"], _headless(repo)) if c not in ADVICE_ONLY]
-        if risky:  # a lesson from an earlier run says this prompt will fail: plan again with that reason
-            print(f"shot {index:02d}: re-planning, the prompt lint says: {'; '.join(risky)}")
-            plan = thinker.plan(repo.shot_path(index), lines[index - 1], plan["prompt"], " ".join(risky))
+        if risky := blocking(plan["prompt"], _headless(repo)):  # a lesson from an earlier run says it will fail
+            print(f"shot {index:02d}: the prompt lint says: {'; '.join(risky)}")
+            if safe := drop_risky_clauses(plan["prompt"], _headless(repo)):
+                plan["prompt"] = safe  # keep the plan, drop only the risky clause
+            else:
+                avoid = f"Your last prompt was rejected, do not reuse it: {plan['prompt']} Reason: {' '.join(risky)}"
+                plan = thinker.plan(repo.shot_path(index), lines[index - 1], prompts.get(index, ""), avoid)
+            risky = blocking(plan["prompt"], _headless(repo))
         plans[str(index)] = plan
         out.write_text(json.dumps(plans, indent=1))
         print(f"shot {index:02d}: {json.dumps(plan, indent=1)}")
-        if a.apply:
+        if a.apply and risky:
+            print(f"shot {index:02d}: still risky after re-planning, not applied (it plays as a still)")
+        elif a.apply:
             _apply_plan(repo.root / "animate.json", index, plan)
 
 
