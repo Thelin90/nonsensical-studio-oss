@@ -14,7 +14,6 @@ from typing import Any
 
 from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
 from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
-from nonsensical_studio.adapters.llm.claude_cli import ClaudeTopicIdeas, ClaudeVidiqBenchmarks, ClaudeVidiqDemand
 from nonsensical_studio.adapters.llm.judges import judge_notes
 from nonsensical_studio.adapters.llm.llm import model as llm_model
 from nonsensical_studio.adapters.project.fs_project import FsProject
@@ -741,18 +740,18 @@ def cmd_make(a: argparse.Namespace) -> None:
 
 
 class _NoYoutube:
-    """--free: skip vidIQ (no credits); YouTube demand counts as unknown."""
+    """YouTube demand counts as unknown: research uses only free signals (Wikipedia, Google Trends, benchmarks)."""
 
     def demand(self, topic: str) -> Demand:
         return Demand()
 
 
 def cmd_research(a: argparse.Namespace) -> None:
-    youtube = _NoYoutube() if a.free else ClaudeVidiqDemand()
+    from nonsensical_studio.adapters.llm.topic_ideas import TopicIdeas
+
+    youtube = _NoYoutube()
     playbook = RESEARCH / "playbook.md"
-    ideas = ClaudeTopicIdeas(
-        playbook.read_text() if playbook.exists() else "", benchmark_digest(JsonBenchmarks(RESEARCH))
-    )
+    ideas = TopicIdeas(playbook.read_text() if playbook.exists() else "", benchmark_digest(JsonBenchmarks(RESEARCH)))
     ranked = research_topics(
         ideas,
         WikipediaPageviews(),
@@ -767,7 +766,9 @@ def cmd_research(a: argparse.Namespace) -> None:
 
 def cmd_benchmark(a: argparse.Namespace) -> None:
     store = JsonBenchmarks(RESEARCH)
-    summaries = refresh_benchmarks(ClaudeVidiqBenchmarks(), store) if a.refresh else []
+    from nonsensical_studio.adapters.research.ytdlp_benchmarks import YtdlpBenchmarks
+
+    summaries = refresh_benchmarks(YtdlpBenchmarks(), store) if a.refresh else []
     if not a.refresh:
         from nonsensical_studio.domain.research.benchmarks import summarise
 
@@ -834,10 +835,9 @@ def main() -> None:
     research = sub.add_parser("research", help="propose, measure and rank topics into research/topics.json")
     research.add_argument("--niche", default="absurd and surprising history")
     research.add_argument("--count", type=int, default=15)
-    research.add_argument("--free", action="store_true", help="skip vidIQ (no credits)")
     research.set_defaults(fn=cmd_research)
     bench = sub.add_parser("benchmark", help="what works on the channels we learn from (research/benchmarks.json)")
-    bench.add_argument("--refresh", action="store_true", help="pull their Shorts from vidIQ (10 credits per channel)")
+    bench.add_argument("--refresh", action="store_true", help="read their latest Shorts (yt-dlp, metadata)")
     bench.set_defaults(fn=cmd_benchmark)
     topics = sub.add_parser("topics", help="show the ranked backlog")
     topics.add_argument("--top", type=int, default=10)

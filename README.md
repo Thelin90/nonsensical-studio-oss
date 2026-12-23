@@ -84,14 +84,12 @@ shipped one. The `just` recipes are in the package too: import `nonsensical_stud
 - [`just`](https://github.com/casey/just) and [`uv`](https://github.com/astral-sh/uv).
 - The heavy models run as worker scripts in their own virtual environments (`~/code/video-gen`, `~/code/chatterbox`,
   `~/code/ace-step`) and print one JSON line each; the studio itself never imports torch.
-- The thinker, the judges and era research run on an open-weight model on your Mac, through
-  [Ollama](https://ollama.com) (below).
-- Topic research still calls Claude through the [Claude Code](https://claude.com/claude-code) CLI (`claude -p`); it
-  is moving to the open model next.
+- Topic ideas, era research, the thinker and the judges run on an open-weight model on your Mac, through
+  [Ollama](https://ollama.com) (below). No paid API or account is needed.
 
 ### Open models (Ollama)
 
-The thinker, era research, the still judge and the take judge use Qwen3-VL-8B, served by Ollama through its own chat API with a 16k-token
+Topic ideas, era research, the thinker, the still judge and the take judge use Qwen3-VL-8B, served by Ollama through its own chat API with a 16k-token
 context (Ollama's default of 4,096 cuts long answers off). Every answer is forced to the judge's JSON Schema, so it is always valid JSON. Nothing is sent to a paid API.
 
 ```bash

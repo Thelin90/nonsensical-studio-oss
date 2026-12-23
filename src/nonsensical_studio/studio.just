@@ -131,11 +131,11 @@ bench *args:
 
 # ---- research: what to make next ------------------------------------------
 
-# what works on the channels we learn from; --refresh pulls their Shorts from vidIQ
+# what works on the channels we learn from; --refresh reads their latest Shorts with yt-dlp (metadata only)
 benchmark *args:
     {{studio}} benchmark "$@"
 
-# propose, measure and rank topics (vidIQ costs ~10 credits per topic; add --free to skip it)
+# propose (open model), measure (Wikipedia, Google Trends) and rank topics; free
 research *args:
     {{studio}} research {{args}}
 

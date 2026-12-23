@@ -46,9 +46,9 @@ flowchart LR
 | Music | ACE-Step 1.5 | MIT | `~/code/ace-step` |
 | Animation | Wan 2.2 TI2V-5B, 704x1280, 24 fps, 40 steps | Apache 2.0 | `~/code/video-gen/.venv` |
 | Quality gate | CLIP ViT-L/14, LAION aesthetic head, OpenCV, OWLv2, SAM 2.1 tiny | MIT / Apache 2.0 | `~/code/video-gen/.venv` |
-| Thinker, era dossier and judges | Qwen3-VL-8B through Ollama (its own chat API, 16k context), answers forced to a JSON Schema | Apache 2.0 (Ollama: MIT) | Ollama on the Mac |
+| Topic ideas, thinker, era dossier and judges | Qwen3-VL-8B through Ollama (its own chat API, 16k context), answers forced to a JSON Schema | Apache 2.0 (Ollama: MIT) | Ollama on the Mac |
 | Era sources | Wikipedia (MediaWiki API) and Wikidata, fetched by `adapters/research/wikipedia_sources.py` | CC BY-SA text, CC0 data; read, never republished | free, no key |
-| Topic research | Claude via the `claude` CLI (`claude -p`), moving to the open model | Anthropic subscription | the `claude` CLI on the Mac |
+| Benchmark Shorts | yt-dlp (metadata only, throttled), `adapters/research/ytdlp_benchmarks.py` | Unlicense | `.venv` |
 | Render | ffmpeg (xfade, zoompan, loudnorm) | LGPL/GPL tool, called as a program | system |
 | Data lake | Delta (delta-rs), Lance, VersityGW (local S3) | Apache 2.0 | `.venv`, Homebrew |
 
@@ -111,7 +111,7 @@ example, animation is `models/animation`, `domain/animation`, `ports/animation`,
 | `stills` | painting, editing and judging stills, subject identity |
 | `animation` | Wan takes, metric gate, take log, prompt lint, eval gate |
 | `render` | timeline, shots, captions, transitions, ffmpeg, thumbnail |
-| `llm` | the open-model client (`llm.py`), the thinker (`thinker.py`) and the judges (`judges.py`); Claude calls for research; context and trace log |
+| `llm` | the open-model client (`llm.py`), the thinker, the judges, era research and topic ideas; context and trace log |
 | `lake` | data lake tables, storage budget, feature groups, embeddings, model store |
 | `explorer` | the lake explorer page and API, jobs, comparing versions of a Short |
 | `project` | the project folder on disk, call timing |
