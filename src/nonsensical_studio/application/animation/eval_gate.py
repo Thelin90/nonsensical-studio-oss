@@ -31,6 +31,9 @@ def eval_gate(
             clip, shot = Path(take["clip"]), take["shot"]
             if not clip.exists():
                 continue
+            if not repo.shot_path(shot).exists():  # still gone (shots reordered or cut)
+                print(f"eval: skipped {clip.name}: shot {shot:02d} has no still any more")
+                continue
             score = known_score(take) or scorer.score(clip, repo.shot_path(shot))
             found, shot_checks = problems(score, gates.get(shot)), checks.get(shot, [])
             verdict = known_verdict(take, shot_checks, judge.version if judge else "")
