@@ -8,10 +8,7 @@ from nonsensical_studio.domain.animation.clip_quality import best, problems, qua
 from nonsensical_studio.domain.animation.takes import latest, take_key
 from nonsensical_studio.models.animation.clip_score import ClipScore
 from nonsensical_studio.models.animation.verdict import Verdict
-from nonsensical_studio.ports.animation.clip_judge import ClipJudge
-from nonsensical_studio.ports.animation.clip_scorer import ClipScorer
-from nonsensical_studio.ports.animation.video_animator import VideoAnimator
-from nonsensical_studio.ports.project.project_repository import ProjectRepository
+from nonsensical_studio.ports import ClipJudge, ClipScorer, ProjectRepository, VideoAnimator
 
 
 def known_score(record: dict[str, Any] | None) -> ClipScore | None:

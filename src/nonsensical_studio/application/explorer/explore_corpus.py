@@ -4,7 +4,7 @@
 from typing import Any
 
 from nonsensical_studio.domain.lake.obt import bins, facet_kind, grain_key, group_of, quote, where
-from nonsensical_studio.ports.lake.lake_query import LakeQuery
+from nonsensical_studio.ports import LakeQuery
 
 Row = dict[str, Any]
 CACHE = "obt_cache"  # in-memory copies made at refresh, so 40 facet queries don't each re-read Delta

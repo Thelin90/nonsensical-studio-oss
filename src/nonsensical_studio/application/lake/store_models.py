@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from nonsensical_studio.domain.lake.model_store import licence_ok, missing, model_key
-from nonsensical_studio.ports.lake.lake import Lake
+from nonsensical_studio.ports import Lake
 
 
 def sha256(path: Path) -> str:

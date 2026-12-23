@@ -5,11 +5,7 @@ from dataclasses import replace
 from nonsensical_studio.domain.research.scoring import Weights, rank
 from nonsensical_studio.models.research.demand import Demand
 from nonsensical_studio.models.research.topic import ScoredTopic, Topic
-from nonsensical_studio.ports.research.interest_source import InterestSource
-from nonsensical_studio.ports.research.topic_backlog import TopicBacklog
-from nonsensical_studio.ports.research.topic_ideas import TopicIdeas
-from nonsensical_studio.ports.research.trend_source import TrendSource
-from nonsensical_studio.ports.research.youtube_demand import YoutubeDemand
+from nonsensical_studio.ports import InterestSource, TopicBacklog, TopicIdeas, TrendSource, YoutubeDemand
 
 
 def research_topics(

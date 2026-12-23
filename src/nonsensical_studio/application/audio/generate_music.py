@@ -1,8 +1,6 @@
 """Make the background music for a project."""
 
-from nonsensical_studio.ports.audio.music_generator import MusicGenerator
-from nonsensical_studio.ports.project.project_repository import ProjectRepository
-from nonsensical_studio.ports.render.media_probe import MediaProbe
+from nonsensical_studio.ports import MediaProbe, MusicGenerator, ProjectRepository
 
 TAIL = 2.0  # a little longer than the narration so the bed never runs out before the video ends
 

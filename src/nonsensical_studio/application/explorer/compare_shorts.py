@@ -19,7 +19,7 @@ from nonsensical_studio.domain.explorer.short_versions import (
     versions,
 )
 from nonsensical_studio.domain.explorer.shot_cost import shot_costs
-from nonsensical_studio.ports.lake.lake_query import LakeQuery
+from nonsensical_studio.ports import LakeQuery
 
 Row = dict[str, Any]
 ROW_KEYS = ("shot", "seed", "uri", "sheet_uri", "claude_judge__passed", "gate_rules__passed", "review__label",

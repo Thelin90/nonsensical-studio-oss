@@ -5,9 +5,7 @@ import shutil
 from nonsensical_studio.domain.script.numbers import merge_spoken_years
 from nonsensical_studio.domain.script.sentences import spoken_text
 from nonsensical_studio.domain.script.text import misheard
-from nonsensical_studio.ports.audio.transcriber import Transcriber
-from nonsensical_studio.ports.audio.voice_synthesizer import VoiceSynthesizer
-from nonsensical_studio.ports.project.project_repository import ProjectRepository
+from nonsensical_studio.ports import ProjectRepository, Transcriber, VoiceSynthesizer
 
 SEEDS = (7, 8, 9, 10)  # up to 4 takes; Chatterbox is stochastic, a slurred word usually comes out clean on a retry
 

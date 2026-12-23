@@ -27,7 +27,7 @@ from nonsensical_studio.application.explorer.compare_shorts import (
 from nonsensical_studio.application.explorer.compare_shorts import projects as short_projects
 from nonsensical_studio.application.explorer.explore_corpus import embedding_map, facets, grains
 from nonsensical_studio.application.explorer.inspect_entity import inspect, resolve
-from nonsensical_studio.ports.lake.lake_query import LakeQuery
+from nonsensical_studio.ports import LakeQuery
 
 PAGE = Path(__file__).with_name("lake_explorer.html")
 HISTORY = Path.home() / ".cache" / "nonsensical-lake" / "query-history.jsonl"

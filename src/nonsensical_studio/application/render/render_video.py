@@ -1,9 +1,7 @@
 """Render the Short from its timeline."""
 
 from nonsensical_studio.application.render.plan_timeline import plan_timeline
-from nonsensical_studio.ports.project.project_repository import ProjectRepository
-from nonsensical_studio.ports.render.media_probe import MediaProbe
-from nonsensical_studio.ports.render.video_renderer import VideoRenderer
+from nonsensical_studio.ports import MediaProbe, ProjectRepository, VideoRenderer
 
 
 def render_video(repo: ProjectRepository, probe: MediaProbe, renderer: VideoRenderer, animated: bool = False) -> None:

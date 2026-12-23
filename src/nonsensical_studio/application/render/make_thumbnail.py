@@ -1,7 +1,6 @@
 """Make a project's thumbnail."""
 
-from nonsensical_studio.ports.project.project_repository import ProjectRepository
-from nonsensical_studio.ports.render.thumbnail_renderer import ThumbnailRenderer
+from nonsensical_studio.ports import ProjectRepository, ThumbnailRenderer
 
 
 def make_thumbnail(repo: ProjectRepository, thumbs: ThumbnailRenderer, lines: list[str] | None = None) -> None:
