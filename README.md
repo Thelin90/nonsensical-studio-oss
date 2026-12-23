@@ -116,12 +116,17 @@ just new <topic>              # scaffold projects/<topic>
 just era <topic>              # era dossier (shots and think refuse to run without it)
 just voice <topic>            # narration + word timings
 just shots <topic>            # stills; --only 3 5 --tries 4 for more tries
-just judge-stills <topic>     # still judge; --tries ranks every try
+just judge-stills <topic>     # still judge; --tries ranks every try, --pick uses the best
 just pick <topic> <shot> <seed>
-just think <topic> <shots...> # shot plans
+just think <topic> [shots]   # shot plans; --apply writes animate.json
 just animate <topic> [shots] --profile a14b
 just render <topic> --animated
 ```
+
+Or let it decide end to end, on this Mac, after `era` and `voice` (and `shots` for the tries): `just auto <topic>
+[shots]`. The still judge picks each shot's picture, the thinker's plans go straight to `animate.json`, Wan animates
+two takes a shot and the gate and judge keep the best, then it renders. It stops before upload, and the finished
+Short still needs your review (`just review` labels what it got wrong; the next run reads it).
 
 ## Use it from your own repo
 

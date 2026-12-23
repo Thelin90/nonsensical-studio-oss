@@ -2,7 +2,7 @@
 
 Nonsensical Studio turns a history topic into a finished, fully animated YouTube Short on one Mac (M5 Pro, 24 GB), using only open models.
 
-The core idea is **paint first, then animate**. Every shot is first made as a still that a human approves or edits. Only then is it animated with image-to-video, and every animated take is scored by an automatic quality gate before it may be used.
+The core idea is **paint first, then animate**. Every shot is first made as a still that a human approves or edits (or, with `just auto`, that the still judge picks). Only then is it animated with image-to-video, and every animated take is scored by an automatic quality gate before it may be used.
 
 ## What this is
 - **An inference-time harness.** The model weights never change. The thinker, prompt lint, best-of-N takes, metric gate and judge decide what gets asked for and which take is used. This is test-time compute with a verifier.
@@ -18,7 +18,7 @@ flowchart LR
     V --> W[Word timings<br/>faster-whisper]
     S --> P[Shot prompts<br/>prompts.txt]
     P --> I[Stills<br/>FLUX.1 schnell]
-    I --> H{Human<br/>approve / pick}
+    I --> H{"Human approves<br/>or just auto, judge picks"}
     H -- edit --> E[Edit<br/>Qwen-Image-Edit]
     E --> H
     H -- approved --> TH[Thinker + prompt lint<br/>open model, see section 3]
@@ -128,7 +128,7 @@ flowchart TD
         S[Approved still + narration line] --> T["① Thinker<br/>Qwen3-VL, sees the still<br/>just think"]
         L[(Lessons<br/>knowledge/lessons.yaml + prompt rules)] --> T
         T --> PL["Plan<br/>prompt, judge checks,<br/>still edit if needed"]
-        PL --> H1{Owner approves<br/>→ animate.json}
+        PL --> H1{"Owner approves, or<br/>think --apply → animate.json"}
         H1 --> LINT["② Prompt lint<br/>domain/animation/prompt_rules.py<br/>refuses known-bad phrases"]
     end
     subgraph GEN["Generate and check (just animate)"]
@@ -212,7 +212,7 @@ projects/<topic>/
   narration.txt   one line per shot
   prompts.txt     one image prompt per shot
   animate.json    motion prompt per shot, or {"prompt": ..., "checks": [...]} (no "bird" words for Mike)
-  shot_plans.json the thinker's proposals (approve, then copy into animate.json)
+  shot_plans.json the thinker's proposals (approve, then copy into animate.json; `think --apply` writes them)
   subject.txt     what the gate tracks, e.g. "a white chicken"
   judge.txt       project rules for the judge, e.g. "Mike is HEADLESS"
   fixes.json      caption spelling fixes

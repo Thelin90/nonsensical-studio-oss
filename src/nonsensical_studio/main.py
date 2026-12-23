@@ -126,8 +126,9 @@ def cmd_era(a: argparse.Namespace) -> None:
 
 
 def _judge_tries(repo: FsProject, shots: list[int], lines: list[str], era: dict[str, Any], judge: Any,
-                 cache: Path) -> None:  # fmt: skip
-    """Judge every current try of these shots (4 at a time) and list them per shot, passing ones first."""
+                 cache: Path) -> dict[int, Path]:  # fmt: skip
+    """Judge every current try of these shots and the shot's still (4 at a time), list them per shot, passing ones
+    first, and return the best picture per shot."""
     import re
     from concurrent.futures import ThreadPoolExecutor
 
@@ -135,6 +136,7 @@ def _judge_tries(repo: FsProject, shots: list[int], lines: list[str], era: dict[
 
     current = re.compile(r"^\d\d-\d+\.png$")  # NN-SEED.png; kept-aside tries carry a timestamp
     tries = [(n, p) for n in shots for p in sorted(repo.root.glob(f"tries/{n:02d}-*.png")) if current.match(p.name)]
+    tries += [(n, repo.shot_path(n)) for n in shots if repo.shot_path(n).exists()]
     with ThreadPoolExecutor(4) as pool:  # each call writes the cache; collect first, then save once
 
         def one(t: tuple[int, Path]) -> tuple[tuple[int, Path], Any]:
@@ -145,12 +147,18 @@ def _judge_tries(repo: FsProject, shots: list[int], lines: list[str], era: dict[
                 return t, None
 
         results = [r for r in pool.map(one, tries) if r[1] is not None]
+    best: dict[int, Path] = {}
     for n in shots:
         rows = [(t[1], v[n][1]) for t, v in results if t[0] == n]
-        rows.sort(key=lambda r: (not r[1].passed, len(r[1].categories)))
+        rows.sort(
+            key=lambda r: (not r[1].passed, len(r[1].categories), r[0].parent.name != "shots")
+        )  # ties keep the still
         print(f"shot {n:02d}:")
         for path, v in rows:
             print(f"  {'PASS' if v.passed else 'fail'} {path.name}: {','.join(v.categories)}  {v.reasons[:220]}")
+        if rows:
+            best[n] = rows[0][0]
+    return best
 
 
 def _still_judge(repo: Any) -> Any:
@@ -187,7 +195,10 @@ def cmd_judge_stills(a: argparse.Namespace) -> None:
     labels = _still_labels(repo.root) if a.labels else []
     cache = repo.root / "still_verdicts.json"
     if a.tries:
-        _judge_tries(repo, a.shots or sorted(stills), lines, era, judge, cache)
+        best = _judge_tries(repo, a.shots or sorted(stills), lines, era, judge, cache)
+        for shot, path in sorted(best.items()) if a.pick else ():
+            if path != repo.shot_path(shot):
+                _pick(repo, shot, path)
         return
     verdicts = judge_stills(stills, lines, era, judge, cache)
     blocked = []
@@ -312,6 +323,8 @@ def _headless(repo: FsProject) -> bool:
 def cmd_animate(a: argparse.Namespace) -> None:
     from nonsensical_studio.adapters.animation.wan_animator import WanAnimator
     from nonsensical_studio.application.animation.animate_shots import animate_shots
+
+    os.environ.setdefault("LLM_KEEP_ALIVE", "0")  # free the judge's memory before each Wan take
     from nonsensical_studio.domain.animation.prompt_rules import ADVICE_ONLY, lint
     from nonsensical_studio.domain.render.transitions import frames_for, segment_seconds
 
@@ -618,26 +631,44 @@ def cmd_think(a: argparse.Namespace) -> None:
     thinker = Thinker(ROOT / "CLAUDE.md", judge_notes(repo.root), role_rules(lessons, "thinker"))
     out = repo.root / "shot_plans.json"
     plans = json.loads(out.read_text()) if out.exists() else {}
-    for index in a.shots:
+    for index in a.shots or range(1, len(lines) + 1):
         complaint = " ".join(a.complaint) if a.complaint else ""
         plan = thinker.plan(repo.shot_path(index), lines[index - 1], prompts.get(index, ""), complaint)
         plans[str(index)] = plan
         out.write_text(json.dumps(plans, indent=1))
         print(f"shot {index:02d}: {json.dumps(plan, indent=1)}")
+        if a.apply:
+            _apply_plan(repo.root / "animate.json", index, plan)
+
+
+def _apply_plan(path: Path, shot: int, plan: dict[str, Any]) -> None:
+    """Write the thinker's prompt, checks and gate into animate.json, keeping the shot's other keys."""
+    shots = json.loads(path.read_text()) if path.exists() else {}
+    old = shots.get(str(shot))
+    entry: dict[str, Any] = old if isinstance(old, dict) else {}
+    entry.update({k: plan[k] for k in ("prompt", "checks", "gate") if plan.get(k)})
+    shots[str(shot)] = entry
+    path.write_text(json.dumps(shots, indent=1) + "\n")
+    if plan.get("still_edit"):
+        print(f"  shot {shot:02d}: the thinker suggests a still edit, not applied: {plan['still_edit']}")
 
 
 def cmd_pick(a: argparse.Namespace) -> None:
     repo = _project(a.project)
-    src, dst = repo.try_path(a.shot, a.seed), repo.shot_path(a.shot)
+    _pick(repo, a.shot, repo.try_path(a.shot, a.seed))
+
+
+def _pick(repo: FsProject, shot: int, src: Path) -> None:
     from nonsensical_studio.application.stills.edit_shots import keep
 
+    dst = repo.shot_path(shot)
     if dst.exists():  # never lost: the replaced still moves to edits/ with a timestamp
-        aside = repo.edit_path(a.shot, "replaced")
+        aside = repo.edit_path(shot, "replaced")
         aside.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(dst, aside)
         keep(aside)
     shutil.copy(src, dst)
-    print(f"shot {a.shot:02d} <- {src.name}")
+    print(f"shot {shot:02d} <- {src.name}")
 
 
 def _warn_mismatches(repo: FsProject) -> None:
@@ -893,6 +924,7 @@ def main() -> None:
     js.add_argument("shots", type=int, nargs="*")
     js.add_argument("--labels", action="store_true", help="also judge every owner-labelled still and score the judge")
     js.add_argument("--tries", action="store_true", help="judge and rank every try of the shots instead")
+    js.add_argument("--pick", action="store_true", help="with --tries: use the best picture as each shot's still")
     md = sub.add_parser("models", help="model weights in our S3 bucket (VersityGW): store from the HF cache, list")
     md.add_argument("action", choices=("store", "list"))
     md.add_argument("repo_ids", nargs="*")
@@ -935,7 +967,7 @@ def main() -> None:
     animate.add_argument("--profile", choices=sorted(ANIMATE_PROFILES), help="model profile (config.ANIMATE_PROFILES)")
     animate.add_argument("--force", action="store_true", help="animate despite prompt-lint warnings")
     animate.add_argument("--no-eval", action="store_true", help="skip the eval-gate check before animating")
-    animate.add_argument("--no-judge", action="store_true", help="metrics only, no Claude judge")
+    animate.add_argument("--no-judge", action="store_true", help="metrics only, no vision judge")
     review = add("review", cmd_review, "label the take on screen at a time: review <p> '0:31 nothing moves' -c frozen")
     review.add_argument("note", help="'m:ss what is wrong' (time of the animated short)")
     review.add_argument("-c", "--category", required=True, choices=CATEGORIES)
@@ -946,7 +978,10 @@ def main() -> None:
     stills.add_argument("--tries", action="store_true", help="rank the current tries of every shot by identity")
     stills.add_argument("--label", nargs="+", help='N wrong_subject|good "note": the owner\'s label on a still')
     think = add("think", cmd_think, "plan motion prompts, judge checks and still edits -> shot_plans.json")
-    think.add_argument("shots", type=int, nargs="+")
+    think.add_argument("shots", type=int, nargs="*", help="default: every shot")
+    think.add_argument(
+        "--apply", action="store_true", help="also write each plan's prompt, checks and gate to animate.json"
+    )
     think.add_argument("--complaint", nargs="*", help="what was wrong with the last take")
     music = add("music", cmd_music, "generate a background music bed (music/bed.wav)")
     music.add_argument("style", help='e.g. "1940s military march, snare and brass, light, warm"')
