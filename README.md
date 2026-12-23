@@ -136,7 +136,7 @@ Keep your projects, lessons and research in a separate (private) repo and instal
 
 ```toml
 # pyproject.toml
-dependencies = ["nonsensical-studio[explorer] @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.3.6"]
+dependencies = ["nonsensical-studio[explorer] @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.3.7"]
 ```
 
 The `explorer` extra adds FastAPI and uvicorn for `just lake-ui`; leave it out if you do not use the explorer.
