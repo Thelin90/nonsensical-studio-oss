@@ -41,12 +41,6 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def pixel_sha256(path: Path) -> str:
-    """Identity of an image by its decoded pixels, so a lossless re-encode keeps the same id."""
-    with Image.open(path) as im:
-        return hashlib.sha256(im.convert("RGB").tobytes()).hexdigest()
-
-
 def to_webp(src: Path, dest: Path, lossless: bool) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     with Image.open(src) as im:

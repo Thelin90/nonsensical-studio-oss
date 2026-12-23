@@ -46,7 +46,6 @@ VOICE_SPEED = 1.05
 CHATTERBOX_DIR = Path.home() / "code" / "chatterbox"
 VIDEO_GEN_DIR = Path.home() / "code" / "video-gen"  # Wan 2.2 (torch/diffusers) lives in its own venv
 VOICE_REFERENCE = RESEARCH / "voices" / "owner_ref.wav"
-VOICE_REFERENCE_LEWIS = RESEARCH / "voices" / "chatterbox_ref_lewis_ex08.wav"  # previous narrator, kept for A/Bs
 NARRATOR_WORDS_PER_SECOND = 2.92  # owner clone, measured on the Stubby hook A/B (bm_lewis clone: 2.44)
 CHATTERBOX_EXAGGERATION = 1.0
 CHATTERBOX_CFG = 0.25

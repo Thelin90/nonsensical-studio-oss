@@ -167,10 +167,6 @@ def choose(project: Path, lineup: dict[int, str], source: str) -> list[int]:
     return changed
 
 
-def _seconds_of(iso: str) -> float:
-    return datetime.fromisoformat(iso).timestamp()
-
-
 def notes(project: Path) -> list[Row]:
     """The owner's labels, newest last, with where in which render they were made (if made in the explorer)."""
     return [

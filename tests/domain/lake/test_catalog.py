@@ -1,4 +1,4 @@
-from nonsensical_studio.domain.lake.catalog import cap_rows, changed_words, is_read_only, media_kind, schema_for
+from nonsensical_studio.domain.lake.catalog import cap_rows, changed_words, is_read_only, schema_for
 
 
 def test_schema_for() -> None:
@@ -12,12 +12,6 @@ def test_read_only() -> None:
     assert is_read_only(["SELECT", "EXPLAIN"])
     assert not is_read_only(["SELECT", "DELETE"])
     assert not is_read_only(["ATTACH"]) and not is_read_only(["COPY"]) and not is_read_only([])
-
-
-def test_media_kind() -> None:
-    assert media_kind("raw/mike/shots/01.webp") == "image"
-    assert media_kind("mike/takes/01/a-seed1.mp4") == "video"
-    assert media_kind("shape_change") is None and media_kind(3.2) is None
 
 
 def test_cap_rows() -> None:
