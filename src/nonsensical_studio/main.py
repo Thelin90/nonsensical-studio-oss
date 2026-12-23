@@ -566,7 +566,7 @@ def cmd_review(a: argparse.Namespace) -> None:
 def cmd_think(a: argparse.Namespace) -> None:
     """The thinker proposes prompt, judge checks and still edits per shot -> shot_plans.json (approve, then copy
     the prompts and checks into animate.json)."""
-    from nonsensical_studio.adapters.llm.claude_thinker import ClaudeThinker
+    from nonsensical_studio.adapters.llm.thinker import Thinker
 
     repo = _project(a.project)
     _require_era(repo)
@@ -576,7 +576,7 @@ def cmd_think(a: argparse.Namespace) -> None:
     from nonsensical_studio.domain.llm.context import role_rules
 
     lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
-    thinker = ClaudeThinker(ROOT / "CLAUDE.md", judge_notes(repo.root), role_rules(lessons, "thinker"))
+    thinker = Thinker(ROOT / "CLAUDE.md", judge_notes(repo.root), role_rules(lessons, "thinker"))
     out = repo.root / "shot_plans.json"
     plans = json.loads(out.read_text()) if out.exists() else {}
     for index in a.shots:

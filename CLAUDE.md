@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repo. Read `README.md` for the ove
 pipeline and the quality gate, and `docs/data-lake.md` before touching the lake.
 
 **This file is also read by the code.** `just think` puts the Animation section below into the thinker's prompt
-(`src/nonsensical_studio/adapters/llm/claude_thinker.py`). Keep that section's heading, and keep it to advice about motion prompts.
+(`src/nonsensical_studio/adapters/llm/thinker.py`). Keep that section's heading, and keep it to advice about motion prompts.
 
 ## Commands
 
@@ -33,8 +33,8 @@ just review <topic> "0:23 a third leg" -c limb_loss   # label the take that was 
 just eval-gate                 # every labelled take must still be called right
 ```
 
-`judge-stills`, `animate` and `eval-gate` call the open judge model through Ollama (`ollama serve`, README "Open
-models"); `era` and `think` still call Claude through `claude -p`. `shots`, `voice` and
+`think`, `judge-stills`, `animate` and `eval-gate` call the open model through Ollama (`ollama serve`, README "Open
+models"); `era` still calls Claude through `claude -p`. `shots`, `voice` and
 `animate` load large local models, and an `animate` take can run for up to an hour. Ask before starting these. Use
 `just check` to verify code changes.
 

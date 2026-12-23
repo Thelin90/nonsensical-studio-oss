@@ -21,7 +21,7 @@ flowchart LR
     I --> H{Human<br/>approve / pick}
     H -- edit --> E[Edit<br/>Qwen-Image-Edit]
     E --> H
-    H -- approved --> TH[Thinker + prompt lint<br/>Claude, see section 3]
+    H -- approved --> TH[Thinker + prompt lint<br/>open model, see section 3]
     TH --> A[Animate<br/>Wan 2.2 TI2V-5B<br/>N takes per shot]
     A --> G{Metric gate<br/>then judge}
     G -- all takes fail --> TH
@@ -46,8 +46,8 @@ flowchart LR
 | Music | ACE-Step 1.5 | MIT | `~/code/ace-step` |
 | Animation | Wan 2.2 TI2V-5B, 704x1280, 24 fps, 40 steps | Apache 2.0 | `~/code/video-gen/.venv` |
 | Quality gate | CLIP ViT-L/14, LAION aesthetic head, OpenCV, OWLv2, SAM 2.1 tiny | MIT / Apache 2.0 | `~/code/video-gen/.venv` |
-| Judges (stills, takes) | Qwen3-VL-8B through Ollama's OpenAI-compatible API, answers forced to a JSON Schema | Apache 2.0 (Ollama: MIT) | Ollama on the Mac |
-| Thinker, era and topic research | Claude via the `claude` CLI (`claude -p`), moving to the open model | Anthropic subscription | the `claude` CLI on the Mac |
+| Thinker and judges (stills, takes) | Qwen3-VL-8B through Ollama (its own chat API, 16k context), answers forced to a JSON Schema | Apache 2.0 (Ollama: MIT) | Ollama on the Mac |
+| Era and topic research | Claude via the `claude` CLI (`claude -p`), moving to the open model | Anthropic subscription | the `claude` CLI on the Mac |
 | Render | ffmpeg (xfade, zoompan, loudnorm) | LGPL/GPL tool, called as a program | system |
 | Data lake | Delta (delta-rs), Lance, VersityGW (local S3) | Apache 2.0 | `.venv`, Homebrew |
 
@@ -110,7 +110,7 @@ example, animation is `models/animation`, `domain/animation`, `ports/animation`,
 | `stills` | painting, editing and judging stills, subject identity |
 | `animation` | Wan takes, metric gate, take log, prompt lint, eval gate |
 | `render` | timeline, shots, captions, transitions, ffmpeg, thumbnail |
-| `llm` | the open-model client (`llm.py`) and the judges (`judges.py`); Claude calls for the thinker and research; context and trace log |
+| `llm` | the open-model client (`llm.py`), the thinker (`thinker.py`) and the judges (`judges.py`); Claude calls for research; context and trace log |
 | `lake` | data lake tables, storage budget, feature groups, embeddings, model store |
 | `explorer` | the lake explorer page and API, jobs, comparing versions of a Short |
 | `project` | the project folder on disk, call timing |
@@ -124,7 +124,7 @@ Video models drift toward what they expect: a headless chicken grows its head ba
 ```mermaid
 flowchart TD
     subgraph BEFORE["Before GPU time"]
-        S[Approved still + narration line] --> T["① Thinker<br/>Claude, reads the still<br/>just think"]
+        S[Approved still + narration line] --> T["① Thinker<br/>Qwen3-VL, sees the still<br/>just think"]
         L[(Lessons<br/>knowledge/lessons.yaml + prompt rules)] --> T
         T --> PL["Plan<br/>prompt, judge checks,<br/>still edit if needed"]
         PL --> H1{Owner approves<br/>→ animate.json}
@@ -155,7 +155,7 @@ flowchart TD
 
 | Step | Component | Model / tool | File | Catches |
 |---|---|---|---|---|
-| ① Thinker | plans motion, judge checks and still edits | Claude (`claude -p`, Read) | `adapters/llm/claude_thinker.py`, `just think` | asking for the wrong thing: "stands upright", a tool not at its target, crowds |
+| ① Thinker | plans motion, judge checks and still edits | Qwen3-VL-8B (Ollama), plan JSON Schema | `adapters/llm/thinker.py`, `just think` | asking for the wrong thing: "stands upright", a tool not at its target, crowds |
 | ② Prompt lint | lessons as regex rules | none | `domain/animation/prompt_rules.py` | known-bad phrases, before GPU time |
 | ③ Generate | best-of-N takes | Wan 2.2 TI2V-5B | `adapters/animation/wan_worker.py` | |
 | Take archive | every take, scores, verdicts, labels | none | `takes/manifest.jsonl`, `domain/animation/takes.py` | nothing is lost; the eval set and training data |
