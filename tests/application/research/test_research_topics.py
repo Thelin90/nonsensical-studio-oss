@@ -21,9 +21,8 @@ class Interest:
         return {"Emu_War": (4000.0, 1.2), "Pig_War": (1500.0, 1.0)}.get(wikipedia_title, (5.0, 1.0))
 
 
-class Youtube:
-    def demand(self, topic: str) -> Demand:
-        return {"Emu War": Demand([10_000_000, 6_000_000], 200.0, 2)}.get(topic, Demand([3_000], 0.0, 0))
+def youtube(topic: str) -> Demand:
+    return {"Emu War": Demand([10_000_000, 6_000_000], 200.0, 2)}.get(topic, Demand([3_000], 0.0, 0))
 
 
 class Backlog:
@@ -46,14 +45,14 @@ class Trends:
 
 
 def test_google_momentum_is_recorded() -> None:
-    ranked = research_topics(Ideas(), Interest(), Youtube(), Backlog(), trends=Trends())
+    ranked = research_topics(Ideas(), Interest(), Backlog(), trends=Trends(), youtube=youtube)
     emu = next(s for s in ranked if s.topic.name == "Emu War")
     assert emu.topic.signals.google_momentum == 2.0
 
 
 def test_research_ranks_proven_topics_first_and_skips_used() -> None:
     ideas, backlog = Ideas(), Backlog()
-    ranked = research_topics(ideas, Interest(), Youtube(), backlog)
+    ranked = research_topics(ideas, Interest(), backlog, youtube=youtube)
     assert ideas.avoided == ["Pig War"]
     assert ranked[0].topic.name == "Emu War"
     assert ranked[0].topic.signals.wiki_daily_views == 4000.0

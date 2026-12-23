@@ -17,7 +17,7 @@ def plan_timeline(repo: ProjectRepository, probe: MediaProbe, animated: bool = F
     words = repo.load_words()
     sentences = split_sentences(script.narration)
     images = [str(repo.shot_path(i)) for i in range(1, len(script.prompts) + 1)]
-    shots = plan_shots(images, sentences, words, probe.duration(repo.voice_path()))
+    shots = plan_shots(images, sentences, words, probe(repo.voice_path()))
     if animated:
         clips = [repo.clip_path(i) for i in range(1, len(shots) + 1)]
         shots = [replace(s, clip=str(c)) if c.exists() else s for s, c in zip(shots, clips, strict=True)]

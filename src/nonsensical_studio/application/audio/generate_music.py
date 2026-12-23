@@ -13,4 +13,4 @@ def generate_music(
     """Make a background bed as long as the narration (plus a tail) for this project."""
     out = repo.music_path()
     out.parent.mkdir(parents=True, exist_ok=True)
-    music.generate(style, probe.duration(repo.voice_path()) + TAIL, seed, out)
+    music.generate(style, probe(repo.voice_path()) + TAIL, seed, out)

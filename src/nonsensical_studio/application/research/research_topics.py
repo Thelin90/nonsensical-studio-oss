@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from nonsensical_studio.domain.research.scoring import Weights, rank
+from nonsensical_studio.models.research.demand import Demand
 from nonsensical_studio.models.research.topic import ScoredTopic, Topic
 from nonsensical_studio.ports.research.interest_source import InterestSource
 from nonsensical_studio.ports.research.topic_backlog import TopicBacklog
@@ -14,19 +15,19 @@ from nonsensical_studio.ports.research.youtube_demand import YoutubeDemand
 def research_topics(
     ideas: TopicIdeas,
     interest: InterestSource,
-    youtube: YoutubeDemand,
     backlog: TopicBacklog,
     niche: str = "absurd and surprising history",
     count: int = 15,
     weights: Weights | None = None,
     trends: TrendSource | None = None,
+    youtube: YoutubeDemand | None = None,
 ) -> list[ScoredTopic]:
     """Propose topics, measure each one's popularity, rank them, and save the backlog."""
     used = backlog.used()
     enriched: list[Topic] = []
     for topic in ideas.propose(niche, count, sorted(used)):
         daily, trend = interest.interest(topic.wikipedia_title)
-        d = youtube.demand(topic.name)
+        d = youtube(topic.name) if youtube else Demand()
         signals = replace(
             topic.signals,
             wiki_daily_views=daily,
