@@ -55,11 +55,6 @@ def problems(era: dict[str, Any], line_count: int = 0) -> list[str]:
     return out
 
 
-def _matches(item: dict[str, Any], names: set[str], places: set[str]) -> bool:
-    who, place = (item.get("who") or item.get("name") or "").lower(), (item.get("where") or "").lower()
-    return any(n in who or who in n for n in names if n and who) or any(p in place for p in places if p)
-
-
 def line_brief(era: dict[str, Any], line: int) -> dict[str, list[str]]:
     """The era cues for one narration line: what must show, what must never show, and the facts behind it."""
     events = [e for e in era.get("events") or [] if e.get("id") in (era.get("lines") or {}).get(str(line), [])]

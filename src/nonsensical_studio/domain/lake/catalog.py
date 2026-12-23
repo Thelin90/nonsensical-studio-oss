@@ -7,8 +7,6 @@ from typing import Any
 SCHEMAS = ("raw", "bronze", "feature_store", "obt", "search")  # pipeline order: obt sits on the feature store
 READ_ONLY = {"SELECT", "EXPLAIN"}  # DuckDB statement types; DESCRIBE/SHOW/SUMMARIZE parse as SELECT
 MAX_ROWS = 5000
-IMAGE = (".webp", ".png", ".jpg", ".jpeg")
-VIDEO = (".mp4", ".mov")
 
 
 def schema_for(table: str, lance: bool = False) -> str:
@@ -27,18 +25,6 @@ def schema_for(table: str, lance: bool = False) -> str:
 def is_read_only(statement_types: list[str]) -> bool:
     """True when every statement only reads. An empty list (nothing to run) is not allowed."""
     return bool(statement_types) and all(t.upper() in READ_ONLY for t in statement_types)
-
-
-def media_kind(value: Any) -> str | None:
-    """'image' or 'video' when a value names a lake file (raw/..., processed/...) or a project media path."""
-    if not isinstance(value, str) or len(value) > 500:
-        return None
-    lower = value.lower()
-    if lower.endswith(IMAGE):
-        return "image"
-    if lower.endswith(VIDEO):
-        return "video"
-    return None
 
 
 def cap_rows(rows: list[Any], limit: int = MAX_ROWS) -> tuple[list[Any], bool]:

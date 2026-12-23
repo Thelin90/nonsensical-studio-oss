@@ -34,17 +34,6 @@ def purge_plan(media: list[Row]) -> list[str]:
     return [m["media_id"] for m in media if not m["live"] and m["stored"]]
 
 
-def tier_candidates(media: list[Row], tier: int) -> list[Row]:
-    """Media a tier would retire (never pinned, only live)."""
-    want = {
-        1: lambda m: m["layer"] == "processed",
-        2: lambda m: m["kind"] == "old_render",
-        3: lambda m: m["kind"] == "try",
-    }
-    want[4] = lambda m: m["kind"] == "take"
-    return [m for m in media if m["live"] and not m["pinned"] and want[tier](m)]
-
-
 def stored_bytes(media: list[Row]) -> int:
     """Bucket usage from metadata alone (no list call): the stored object sizes."""
     return sum(int(m.get("object_bytes") or 0) for m in media if m["stored"])
