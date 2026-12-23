@@ -130,7 +130,7 @@ auto topic *shots:
     @mkdir -p logs
     {{studio}} judge-stills {{topic}} {{shots}} --tries --pick 2>&1 | tee logs/{{topic}}-auto.log
     {{studio}} think {{topic}} {{shots}} --apply 2>&1 | tee -a logs/{{topic}}-auto.log
-    {{studio}} animate {{topic}} {{shots}} --profile a14b --candidates 2 --no-eval 2>&1 | tee -a logs/{{topic}}-auto.log
+    {{studio}} animate {{topic}} {{shots}} --profile a14b --candidates 2 --no-judge --no-eval 2>&1 | tee -a logs/{{topic}}-auto.log
     {{studio}} render {{topic}} --animated --allow-stills 2>&1 | tee -a logs/{{topic}}-auto.log
     {{studio}} thumbnail {{topic}} 2>&1 | tee -a logs/{{topic}}-auto.log
 
