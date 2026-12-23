@@ -44,8 +44,66 @@ flowchart LR
     L -.-> SJ & T & G
 ```
 
-More detail: [docs/architecture.md](docs/architecture.md) (pipeline, hexagonal code layout, learning loop) and
-[docs/data-lake.md](docs/data-lake.md).
+## Architecture
+
+### The system
+
+Everything runs on one Mac. The `just` recipes call one CLI. It runs the small models itself, sends the heavy
+models (FLUX, Wan, Chatterbox, the gate's scorers) to worker scripts in their own virtual environments, and asks
+the open model in Ollama for plans and verdicts. A project folder holds one Short; the data lake keeps every take,
+verdict and label.
+
+```mermaid
+flowchart LR
+    U(["You: just ..."]) --> CLI["nonsensical-studio CLI<br/>main.py"]
+    CLI -->|subprocess, one JSON line back| W["Worker venvs<br/>FLUX, Wan 2.2, Chatterbox,<br/>OWLv2 + SAM 2 + CLIP"]
+    CLI -->|HTTP, JSON Schema answers| O["Ollama<br/>Qwen3-VL-8B"]
+    CLI -->|HTTP| WEB["Wikipedia, Wikidata,<br/>Google Trends, yt-dlp"]
+    CLI <--> P[("projects/topic/<br/>script, stills, takes, renders")]
+    CLI <--> K[("knowledge/lessons.yaml")]
+    CLI --> L[("Data lake<br/>Delta + Lance on S3 API")]
+    L --> X["Explorer<br/>just lake-ui"]
+```
+
+### The code
+
+Hexagonal: the rules are pure functions, and everything that touches a model, a file or the network sits behind
+a port, so tests run with fakes and no model. Each layer is split by pipeline stage with the same folder names
+(`research`, `script`, `audio`, `stills`, `animation`, `render`, `llm`, `lake`, `explorer`, `project`).
+
+```mermaid
+flowchart TB
+    CLI["main.py<br/>CLI, wires adapters in"] --> APP["application/<br/>use cases"]
+    APP --> DOM["domain/<br/>pure rules: gate, timing, lint, context"]
+    APP --> PORTS["ports.py<br/>interfaces"]
+    DOM --> MOD["models/<br/>dataclasses"]
+    ADP["adapters/<br/>models, files, ffmpeg, lake, Ollama"] -. implements .-> PORTS
+    CLI --> ADP
+```
+
+| Where | What it holds | Rule |
+|---|---|---|
+| [`models/`](src/nonsensical_studio/models) | dataclasses: `Shot`, `Timeline`, `ClipScore`, `Verdict` ... | no logic |
+| [`domain/`](src/nonsensical_studio/domain) | the gate thresholds, timing, captions, prompt lint, prompt context | no I/O, unit tested |
+| [`ports.py`](src/nonsensical_studio/ports.py) | what the application needs from outside | interfaces only |
+| [`application/`](src/nonsensical_studio/application) | use cases: `animate_shots`, `render_video`, `build_lake` ... | never imports an adapter |
+| [`adapters/`](src/nonsensical_studio/adapters) | FLUX, Wan, Chatterbox, ffmpeg, Ollama, the lake, worker scripts | the only layer with I/O |
+| [`main.py`](src/nonsensical_studio/main.py), [`studio.just`](src/nonsensical_studio/studio.just) | the CLI and its recipes | heavy imports inside each command |
+| [`config.py`](src/nonsensical_studio/config.py) | paths, model settings, animate profiles | the only place for machine paths |
+| [`tests/`](tests) | pytest with fakes, mirroring `src/` | `just check`, no model needed |
+
+### Read more
+
+| Topic | Where |
+|---|---|
+| Pipeline, stage by stage | [architecture §1](docs/architecture.md#1-pipeline) |
+| Code layout, folder by folder | [architecture §2](docs/architecture.md#2-code-layout-hexagonal) |
+| The learning loop: thinker → generate → gate → judge → human → eval | [architecture §3](docs/architecture.md#3-the-learning-loop-thinker--generate--gate--judge--human--eval) |
+| Timeline and transitions | [architecture §4](docs/architecture.md#4-timeline-and-transitions) |
+| A project's files | [architecture §5](docs/architecture.md#5-project-files) |
+| Time and memory on the Mac | [architecture §6](docs/architecture.md#6-runtime-on-the-mac) |
+| Data lake: tables, versions, search, the explorer | [docs/data-lake.md](docs/data-lake.md) |
+| Code rules for contributors | [CLAUDE.md](CLAUDE.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Quick start
 
