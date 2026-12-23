@@ -19,7 +19,7 @@ Profiles live in `config.ANIMATE_PROFILES`; run one with `just animate <topic> 5
   picture, and the judge sees a different dog by the last frame on both seeds). Not usable for paint-first shots.
   It could still serve shots without a recurring subject (sky, smoke, a flag), untested.
 - **Gate:** a subject running at the camera grows 6–8×, and a red-brown dog trips the red "regrowth" check meant for
-  Mike's head. `animate.json` "gate" now takes `max_grow` and `max_regrowth` per shot.
+  Mike's head. `animate.json` "gate" now takes `max_grow`, `max_regrowth` and `min_shrink` per shot.
 - **Owner (2026-12-13):** FastWan's motion is good, and its speed could allow longer videos. Next: image-anchored
   variants. The gate now fails a repaint itself (`restyle`: saturation change over frames 0-6;
   FastWan +30, base takes 0.3-5.8), instead of relying on the judge alone.
