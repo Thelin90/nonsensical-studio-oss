@@ -4,8 +4,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from nonsensical_studio.ports.project.project_repository import ProjectRepository
-from nonsensical_studio.ports.stills.image_editor import ImageEditor
+from nonsensical_studio.ports import ImageEditor, ProjectRepository
 
 SEED = 1
 

@@ -4,7 +4,7 @@ the media, what made it (exact prompt, seed, still), its lineage, its features a
 from typing import Any
 
 from nonsensical_studio.domain.lake.catalog import changed_words
-from nonsensical_studio.ports.lake.lake_query import LakeQuery
+from nonsensical_studio.ports import LakeQuery
 
 Row = dict[str, Any]
 

@@ -73,7 +73,7 @@ flowchart TB
     DOM --> MOD[models: dataclasses<br/>ClipScore, Shot, Timeline, Word ...]
 
     APP --> PORTS
-    subgraph PORTS[ports: interfaces]
+    subgraph PORTS[ports.py: interfaces]
         direction LR
         p1[ImageGenerator] ~~~ p2[ImageEditor] ~~~ p3[VideoAnimator] ~~~ p4[ClipScorer] ~~~ p5[VoiceSynthesizer] ~~~ p6[VideoRenderer] ~~~ p7[Lake]
     end
@@ -94,13 +94,13 @@ flowchart TB
 |---|---|---|
 | `src/nonsensical_studio/models` | frozen dataclasses | no logic |
 | `src/nonsensical_studio/domain` | pure functions (gate, timing, captions) | no I/O; fully unit tested |
-| `src/nonsensical_studio/ports` | `Protocol` interfaces | one file per port |
+| `src/nonsensical_studio/ports.py` | every port: `Protocol` interfaces and `Callable` types | one file, grouped by stage |
 | `src/nonsensical_studio/application` | use cases that wire ports and domain | no model code |
 | `src/nonsensical_studio/adapters` | real implementations and worker scripts | the only place that touches models, files, ffmpeg |
 | `tests/` | pytest with fake adapters; mirrors `src/nonsensical_studio/` folder for folder | runs without any model (`just check`) |
 
 Inside each layer, the folders follow the stages of the pipeline, so one stage has the same name everywhere. For
-example, animation is `models/animation`, `domain/animation`, `ports/animation`, `application/animation` and
+example, animation is `models/animation`, `domain/animation`, `application/animation` and
 `adapters/animation`. A layer only has the folders it needs.
 
 | Folder | Stage |

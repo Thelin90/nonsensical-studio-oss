@@ -8,9 +8,7 @@ from typing import Any
 from nonsensical_studio.application.animation.animate_shots import known_score, known_verdict
 from nonsensical_studio.domain.animation.clip_quality import problems
 from nonsensical_studio.domain.animation.takes import caught, eval_table, explicit, labelled, preference_pairs
-from nonsensical_studio.ports.animation.clip_judge import ClipJudge
-from nonsensical_studio.ports.animation.clip_scorer import ClipScorer
-from nonsensical_studio.ports.project.project_repository import ProjectRepository
+from nonsensical_studio.ports import ClipJudge, ClipScorer, ProjectRepository
 
 
 def eval_gate(

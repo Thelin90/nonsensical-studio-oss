@@ -1,8 +1,7 @@
 """Paint the stills, one per narration line, with optional extra tries."""
 
 from nonsensical_studio.application.stills.edit_shots import keep
-from nonsensical_studio.ports.project.project_repository import ProjectRepository
-from nonsensical_studio.ports.stills.image_generator import ImageGenerator
+from nonsensical_studio.ports import ImageGenerator, ProjectRepository
 
 BASE_SEED = 1000
 

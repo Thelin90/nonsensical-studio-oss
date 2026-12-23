@@ -7,8 +7,7 @@ from nonsensical_studio.domain.render.hook import plan_hook
 from nonsensical_studio.domain.render.shots import plan_shots
 from nonsensical_studio.domain.script.sentences import split_sentences
 from nonsensical_studio.models.render.timeline import Timeline
-from nonsensical_studio.ports.project.project_repository import ProjectRepository
-from nonsensical_studio.ports.render.media_probe import MediaProbe
+from nonsensical_studio.ports import MediaProbe, ProjectRepository
 
 
 def plan_timeline(repo: ProjectRepository, probe: MediaProbe, animated: bool = False) -> Timeline:

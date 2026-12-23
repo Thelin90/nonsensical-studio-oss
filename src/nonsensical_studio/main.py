@@ -49,9 +49,7 @@ from nonsensical_studio.domain.animation.takes import CATEGORIES
 from nonsensical_studio.domain.render.mismatches import caption_mismatches
 from nonsensical_studio.domain.script.sentences import split_sentences
 from nonsensical_studio.models.research.topic import ScoredTopic
-from nonsensical_studio.ports.animation.clip_judge import ClipJudge
-from nonsensical_studio.ports.animation.clip_scorer import ClipScorer
-from nonsensical_studio.ports.lake.lake import Lake
+from nonsensical_studio.ports import ClipJudge, ClipScorer, Lake
 
 
 def _project(name: str) -> FsProject:

@@ -21,8 +21,7 @@ from nonsensical_studio.domain.lake.scd import current, history, scd1, scd2
 from nonsensical_studio.domain.llm.context import shot_summary, shot_tags, version
 from nonsensical_studio.domain.script.sentences import split_sentences
 from nonsensical_studio.models.animation.clip_score import ClipScore
-from nonsensical_studio.ports.lake.lake import Lake
-from nonsensical_studio.ports.lake.media_codec import MediaCodec
+from nonsensical_studio.ports import Lake, MediaCodec
 
 Row = dict[str, Any]
 MEDIA_KEY = ("media_id",)

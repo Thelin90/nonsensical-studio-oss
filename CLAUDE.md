@@ -45,7 +45,7 @@ those pages. `shots`, `voice` and
 |---|---|---|
 | `src/nonsensical_studio/models` | dataclasses | no logic |
 | `src/nonsensical_studio/domain` | pure rules: gate, timing, lint, context | no I/O; unit tested |
-| `src/nonsensical_studio/ports` | `Protocol` interfaces | one file per port |
+| `src/nonsensical_studio/ports.py` | every port: `Protocol` interfaces and `Callable` types | one file, grouped by stage |
 | `src/nonsensical_studio/application` | use cases | uses ports and domain, never imports adapters |
 | `src/nonsensical_studio/adapters` | models, files, ffmpeg, lake, workers | the only layer with I/O |
 | `src/nonsensical_studio/main.py` | the CLI that wires it together | heavy imports go inside each `cmd_*` |

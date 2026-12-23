@@ -2,8 +2,7 @@
 
 from nonsensical_studio.domain.research.benchmarks import summarise, unique_by_title
 from nonsensical_studio.models.research.benchmark import BenchmarkSummary
-from nonsensical_studio.ports.research.benchmark_source import BenchmarkSource
-from nonsensical_studio.ports.research.benchmark_store import BenchmarkStore
+from nonsensical_studio.ports import BenchmarkSource, BenchmarkStore
 
 
 def refresh_benchmarks(source: BenchmarkSource, store: BenchmarkStore) -> list[BenchmarkSummary]:
