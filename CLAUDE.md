@@ -33,8 +33,9 @@ just review <topic> "0:23 a third leg" -c limb_loss   # label the take that was 
 just eval-gate                 # every labelled take must still be called right
 ```
 
-`think`, `judge-stills`, `animate` and `eval-gate` call the open model through Ollama (`ollama serve`, README "Open
-models"); `era` still calls Claude through `claude -p`. `shots`, `voice` and
+`era`, `think`, `judge-stills`, `animate` and `eval-gate` call the open model through Ollama (`ollama serve`, README
+"Open models"); `era` reads Wikipedia and Wikidata itself and cites only those pages. Topic research still calls
+Claude through `claude -p`. `shots`, `voice` and
 `animate` load large local models, and an `animate` take can run for up to an hour. Ask before starting these. Use
 `just check` to verify code changes.
 

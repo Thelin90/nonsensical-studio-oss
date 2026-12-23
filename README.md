@@ -17,8 +17,10 @@ prompts and shot plans are in [`projects/mike-headless-chicken/`](projects/mike-
 
 1. **Research** (`just topics`): rank topics by Wikipedia pageviews, Google Trends and an outlier score (a video's
    views divided by its channel's median). Benchmark Shorts can be read with yt-dlp (metadata and replay heatmaps).
-2. **Era dossier** (`just era`): dated events, people, places, dress, myths and a never-show list, each with a source.
-   The script lines are tied to it, and the stills are judged against it.
+2. **Era dossier** (`just era`): dated events, people, places, dress, myths and a never-show list. The code reads
+   the Wikipedia article, the linked articles it mentions most and their Wikidata dates; the open model writes the
+   dossier from those pages only, and every entry cites one of them (`--wikipedia` picks the article, `--check`
+   rejects a source that was not read). The script lines are tied to it, and the stills are judged against it.
 3. **Script and voice:** Chatterbox, cloned from your own voice, plus word timings from faster-whisper.
 4. **Stills:** FLUX paints several tries per shot; the still judge ranks them against the line and the era.
    Qwen-Image-Edit makes targeted fixes.
@@ -82,13 +84,14 @@ shipped one. The `just` recipes are in the package too: import `nonsensical_stud
 - [`just`](https://github.com/casey/just) and [`uv`](https://github.com/astral-sh/uv).
 - The heavy models run as worker scripts in their own virtual environments (`~/code/video-gen`, `~/code/chatterbox`,
   `~/code/ace-step`) and print one JSON line each; the studio itself never imports torch.
-- The judges run on an open-weight model on your Mac, through [Ollama](https://ollama.com) (below).
-- Era research and topic research still call Claude through the
-  [Claude Code](https://claude.com/claude-code) CLI (`claude -p`); they are moving to the open model next.
+- The thinker, the judges and era research run on an open-weight model on your Mac, through
+  [Ollama](https://ollama.com) (below).
+- Topic research still calls Claude through the [Claude Code](https://claude.com/claude-code) CLI (`claude -p`); it
+  is moving to the open model next.
 
 ### Open models (Ollama)
 
-The thinker, the still judge and the take judge use Qwen3-VL-8B, served by Ollama through its own chat API with a 16k-token
+The thinker, era research, the still judge and the take judge use Qwen3-VL-8B, served by Ollama through its own chat API with a 16k-token
 context (Ollama's default of 4,096 cuts long answers off). Every answer is forced to the judge's JSON Schema, so it is always valid JSON. Nothing is sent to a paid API.
 
 ```bash

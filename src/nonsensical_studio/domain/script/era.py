@@ -3,21 +3,20 @@
 Every topic gets one (`just era <topic>` -> projects/<topic>/era.json) before the script and the pictures. The script
 ties each line to dated events, the picture prompts get the matching cues, and the judges check pictures against it.
 
-Shape (keys the pipeline reads; Claude may add more):
+Shape (keys the pipeline reads):
 {
   "topic": str, "period": str, "country": str,
   "events": [{"id": str, "date": str, "place": str, "people": [str], "fact": str,
               "certainty": "documented" | "reported" | "legend", "sources": [url]}],
-  "characters": [{"name": str, "kind": "person" | "animal", "role": str, "look": str, "looks_by_date": {date: str},
-                  "quotes": [{"text": str, "certainty": str, "source": url}], "refs": [{"url": str, "licence": str}],
-                  "sources": [url]}],
+  "characters": [{"name": str, "kind": "person" | "animal", "role": str, "look": str, "sources": [url]}],
   "places": [{"name": str, "date": str, "show": [str], "never": [str], "sources": [url]}],
   "dress": [{"who": str, "date": str, "show": [str], "never": [str], "sources": [url]}],
   "mood": [{"where": str, "show": [str], "sources": [url]}],
   "world": [{"date": str, "event": str, "sources": [url]}],
   "myths": [{"claim": str, "verdict": "true" | "reported" | "legend" | "false", "say": str, "sources": [url]}],
   "never": [str],
-  "lines": {"<narration line number>": [event id, ...]}
+  "lines": {"<narration line number>": [event id, ...]},
+  "read": [url]  (added by the code: the pages the model was given; every source must be one of them)
 }
 """
 
@@ -37,6 +36,12 @@ def problems(era: dict[str, Any], line_count: int = 0) -> list[str]:
             if not item.get("sources"):
                 label = item.get("id") or item.get("name") or item.get("who") or item.get("claim") or item.get("where")
                 out.append(f"{section}: {label!r} has no source")
+    if read := set(era.get("read") or []):  # a source the model was never given is made up
+        for section in SECTIONS:
+            for item in era.get(section) or []:
+                label = item.get("id") or item.get("name") or item.get("who") or item.get("claim") or item.get("where")
+                out += [f"{section}: {label!r} cites a page that was not read: {u}" for u in item.get("sources") or []
+                        if u not in read]  # fmt: skip
     ids = {e.get("id") for e in era.get("events") or []}
     for e in era.get("events") or []:
         if e.get("certainty") not in CERTAINTY:

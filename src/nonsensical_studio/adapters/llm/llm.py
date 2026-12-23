@@ -31,15 +31,18 @@ def ask_json(
     kind: str = "",
     schema: dict[str, Any] | None = None,
     timeout: int = 900,
+    answer_tokens: int = MAX_ANSWER,
 ) -> Any:
     """One request; the images are attached in order ("attached image 1", "2", ...). Traced (adapters/llm/trace.py)."""
     from nonsensical_studio.adapters.llm.trace import traced
 
     files = list(images)
-    return traced(kind, f"llm:{model()}", prompt, files, lambda: _ask(prompt, files, timeout, schema))
+    return traced(kind, f"llm:{model()}", prompt, files, lambda: _ask(prompt, files, timeout, schema, answer_tokens))
 
 
-def chat_payload(name: str, prompt: str, images: list[bytes], schema: dict[str, Any] | None) -> dict[str, Any]:
+def chat_payload(
+    name: str, prompt: str, images: list[bytes], schema: dict[str, Any] | None, answer_tokens: int = MAX_ANSWER
+) -> dict[str, Any]:
     """An OpenAI-style chat request: the images first, then the prompt; a schema forces the JSON shape."""
     content: list[dict[str, Any]] = [
         {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(b).decode()}}
@@ -50,7 +53,7 @@ def chat_payload(name: str, prompt: str, images: list[bytes], schema: dict[str, 
         "model": name,
         "messages": [{"role": "user", "content": content}],
         "temperature": 0.0,
-        "max_tokens": MAX_ANSWER,
+        "max_tokens": answer_tokens,
     }
     if schema is not None:
         payload["response_format"] = {
@@ -60,7 +63,9 @@ def chat_payload(name: str, prompt: str, images: list[bytes], schema: dict[str, 
     return payload
 
 
-def ollama_payload(name: str, prompt: str, images: list[bytes], schema: dict[str, Any] | None) -> dict[str, Any]:
+def ollama_payload(
+    name: str, prompt: str, images: list[bytes], schema: dict[str, Any] | None, answer_tokens: int = MAX_ANSWER
+) -> dict[str, Any]:
     """Ollama's own chat request: a context big enough for prompt + answer, no hidden reasoning, schema as format."""
     message: dict[str, Any] = {"role": "user", "content": prompt}
     if images:
@@ -71,18 +76,18 @@ def ollama_payload(name: str, prompt: str, images: list[bytes], schema: dict[str
         "stream": False,
         "think": False,
         "options": {"temperature": 0.0, "num_ctx": int(os.environ.get("LLM_CONTEXT", LLM_CONTEXT)),
-                    "num_predict": MAX_ANSWER},
+                    "num_predict": answer_tokens},
     }  # fmt: skip
     if schema is not None:
         payload["format"] = schema
     return payload
 
 
-def _ask(prompt: str, images: list[Path], timeout: int, schema: dict[str, Any] | None) -> Any:
+def _ask(prompt: str, images: list[Path], timeout: int, schema: dict[str, Any] | None, answer_tokens: int) -> Any:
     files = [p.read_bytes() for p in images]
     base = os.environ.get("LLM_ENDPOINT", LLM_ENDPOINT).rstrip("/")
     ollama = os.environ.get("LLM_API", LLM_API) == "ollama"
-    payload = (ollama_payload if ollama else chat_payload)(model(), prompt, files, schema)
+    payload = (ollama_payload if ollama else chat_payload)(model(), prompt, files, schema, answer_tokens)
     headers = {"Content-Type": "application/json"}
     if key := os.environ.get("LLM_API_KEY"):
         headers["Authorization"] = f"Bearer {key}"
