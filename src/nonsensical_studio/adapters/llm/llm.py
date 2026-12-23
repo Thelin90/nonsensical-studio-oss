@@ -75,6 +75,7 @@ def ollama_payload(
         "messages": [message],
         "stream": False,
         "think": False,
+        "keep_alive": os.environ.get("LLM_KEEP_ALIVE", "5m"),  # "0" unloads after the answer (animate needs the memory)
         "options": {"temperature": 0.0, "num_ctx": int(os.environ.get("LLM_CONTEXT", LLM_CONTEXT)),
                     "num_predict": answer_tokens},
     }  # fmt: skip
