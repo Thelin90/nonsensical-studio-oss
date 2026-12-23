@@ -6,7 +6,7 @@ The core idea is **paint first, then animate**. Every shot is first made as a st
 
 ## What this is
 - **An inference-time harness.** The model weights never change. The thinker, prompt lint, best-of-N takes, metric gate and judge decide what gets asked for and which take is used. This is test-time compute with a verifier.
-- **An eval of the verifier.** `just eval-gate` replays every human-labelled take through the gate and the judge before each batch, as a regression test against human judgement.
+- **An eval of the verifier.** `just eval-gate` replays every human-labelled take through the gate and the judge before each batch, as a regression test against human judgement. Each run logs the judge's score per version (`logs/judge_scores.jsonl`) and keeps every disagreement with a human label as a fine-tuning opportunity (`datasets/finetune_opportunities.jsonl`).
 - **Not post-training yet.** The labels and `datasets/preference_pairs.jsonl` are the bridge to it later (FLUX LoRA, Wan DPO).
 
 ## 1. Pipeline

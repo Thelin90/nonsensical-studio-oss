@@ -30,6 +30,8 @@ prompts and shot plans are in [`projects/mike-headless-chicken/`](projects/mike-
 7. **Render:** timeline, crossfades, captions, music (ACE-Step) at -14 LUFS.
 8. **Human review:** `just review <topic> "0:23 a third leg"` labels the take; `just eval-gate` must then catch it.
    Lessons live in [`knowledge/lessons.yaml`](knowledge/lessons.yaml) and are built into every judge prompt.
+   Each eval run logs the judge's score per version (`logs/judge_scores.jsonl`), and every case where it disagrees
+   with you is kept in `datasets/finetune_opportunities.jsonl`: the examples to fine-tune the open judge on later.
 
 Every take, verdict and label stays on disk (`takes/manifest.jsonl`) as eval data and preference pairs for
 post-training later. A Delta + Lance data lake (`just lake`, `just lake-ui`) versions takes, prompts and lessons.

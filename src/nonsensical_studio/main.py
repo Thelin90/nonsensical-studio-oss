@@ -220,6 +220,12 @@ def cmd_judge_stills(a: argparse.Namespace) -> None:
         )
         for r in report["rows"]:
             print(f"  {'ok   ' if r['ok'] else 'MISS '} still {r['shot']:02d} {r['category']}: {r['note'][:70]}")
+        misses = [
+            {"id": r["sha"], "project": repo.root.name, "picture": f"still_labels/{r['sha']}.png",
+             "line": r.get("line", ""), "owner": r["category"], "note": r.get("note", ""), "judge": r["judge"]}
+            for r in report["rows"] if not r["ok"]
+        ]  # fmt: skip
+        _track("still", judge.version, {k: report[k] for k in ("caught", "faults", "false_alarms", "goods")}, misses)
     print(f"blocked stills {blocked}: fix them before animating" if blocked else "every still passed")
 
 
@@ -385,8 +391,43 @@ def _eval(projects: list[FsProject], judge: bool = True) -> None:
     data = ROOT / "datasets" / "preference_pairs.jsonl"
     data.parent.mkdir(exist_ok=True)
     data.write_text("".join(json.dumps(p) + "\n" for p in pairs))
+    if judge:
+        from nonsensical_studio.domain.animation.takes import caught, explicit
+
+        rows = [r for r in {r["clip"]: r for r in results}.values() if explicit(r)]
+        faults, goods = [r for r in rows if r["label"] != "good"], [r for r in rows if r["label"] == "good"]
+        score = {"caught": sum(map(caught, faults)), "faults": len(faults)}
+        score |= {"false_alarms": sum(map(caught, goods)), "goods": len(goods)}
+        version = next((r["judge"]["version"] for r in rows if r.get("judge")), "")
+        misses = [
+            {"id": r["clip"], "project": r["project"], "shot": r["shot"], "owner": r["label"],
+             "problems": r.get("problems"), "judge": (r.get("judge") or {}).get("reasons", "")}
+            for r in rows if caught(r) == (r["label"] == "good")
+        ]  # fmt: skip
+        _track("take", version, score, misses)
     if not green:
         raise SystemExit("eval-gate is red: a labelled take is called wrong (see docs/gate-results.md)")
+
+
+SCORES = ROOT / "logs" / "judge_scores.jsonl"  # one line per eval run: is each judge version getting better?
+OPPORTUNITIES = ROOT / "datasets" / "finetune_opportunities.jsonl"  # every disagreement with an owner label
+
+
+def _track(kind: str, version: str, score: dict[str, int], misses: list[dict[str, Any]]) -> None:
+    """Log the judge's score on the owner's labels and keep each disagreement (once per judge version) as a
+    fine-tuning opportunity: the examples to train the open judge on later."""
+    read = lambda p: [json.loads(x) for x in p.read_text().splitlines() if x] if p.exists() else []  # noqa: E731
+    for r in [r for r in read(SCORES) if r["kind"] == kind][-3:]:
+        print(f"  earlier {r['ts'][:10]} {r['version']}: caught {r['caught']}/{r['faults']}, "
+              f"false alarms {r['false_alarms']}/{r['goods']}")  # fmt: skip
+    ts = time.strftime("%Y-%m-%dT%H:%M:%S")
+    seen = {(r["kind"], r["id"], r["version"]) for r in read(OPPORTUNITIES)}
+    new = [{"ts": ts, "kind": kind, "version": version, **m} for m in misses if (kind, m["id"], version) not in seen]
+    for path, rows in ((SCORES, [{"ts": ts, "kind": kind, "version": version, **score}]), (OPPORTUNITIES, new)):
+        path.parent.mkdir(exist_ok=True)
+        with path.open("a") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
+    print(f"  logged to {SCORES.name}; {len(new)} new fine-tuning opportunities in {OPPORTUNITIES.name}")
 
 
 def _labelled_projects() -> list[FsProject]:
@@ -399,7 +440,6 @@ def cmd_eval_gate(a: argparse.Namespace) -> None:
 
 def _lake() -> Lake:
     """LAKE_URI from the environment or lake.env (s3://<bucket> on MinIO, R2 or S3), else the local lake/ folder."""
-    import os
 
     from nonsensical_studio.adapters.lake.delta_lance_lake import DeltaLanceLake
 
@@ -455,7 +495,6 @@ def cmd_lake_then_exit(a: argparse.Namespace) -> None:
 def _exit_now() -> None:
     """Arrow's thread pool can deadlock at interpreter exit after delta-rs and Lance ran (seen 2026-12-10, the
     process sat at 0% CPU in ThreadPool::Shutdown). Every write is committed before this, so leave directly."""
-    import os
 
     sys.stdout.flush()
     sys.stderr.flush()

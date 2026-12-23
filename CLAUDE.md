@@ -134,7 +134,10 @@ Wan 2.2 animates an approved still and follows the picture far more than the tex
 - **Never delete a take.** Every clip stays in `projects/<topic>/takes/`, and `takes/manifest.jsonl` is append-only.
   Bad takes are the eval set.
 - **Only human labels are ground truth.** Never write a label as `"by": "human"` on the user's behalf.
-- **Generated, do not edit by hand:** `docs/gate-results.md` and `datasets/preference_pairs.jsonl` (`just eval-gate`).
+- **Generated, do not edit by hand:** `docs/gate-results.md` and `datasets/preference_pairs.jsonl` (`just eval-gate`);
+  `logs/judge_scores.jsonl` (each judge version's score on the owner's labels) and
+  `datasets/finetune_opportunities.jsonl` (every disagreement with an owner label, once per judge version), both
+  appended by `just eval-gate` and `just judge-stills <topic> --labels`.
 - **Lake layers:** raw, bronze (full history, SCD2), processed, feature store (current versions only, SCD1). Retire
   files with `just lake --retire <media_id> --reason "..."`. Pinned files are refused.
 - **Saved queries** are `src/nonsensical_studio/queries/NN-name.sql`, shown in `just lake-ui`. The first line must be `-- title`.
