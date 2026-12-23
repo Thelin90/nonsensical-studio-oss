@@ -10,7 +10,9 @@ the reference picture wins: the owner approved that look. wrong_subject means "n
 (breed, build, size against the men, coat colour, markings, ears, tail), not "unlike the text".
 Project rules: {rules}
 Check, looking closely at uniforms, badges, armbands, flags, buildings, faces and every animal:
-1. caption_mismatch: does the picture show the action of the line (not just the characters standing around)?
+1. caption_mismatch: the line names a concrete action or event and the picture does not show it (only the characters
+   standing around). If the picture shows that action, it is not a mismatch, however it is drawn. A question, hook or
+   summary line names no single action: judge it by whether the scene fits the story, never as caption_mismatch.
 2. period_wrong: clothes, uniforms, insignia (colour and place), armbands, helmets, weapons, vehicles, flags or
    buildings that are wrong for this date and country, or anything on the "never show" list.
 3. wrong_place: does the place read as the right country and setting (e.g. an American campus, a French trench)?
