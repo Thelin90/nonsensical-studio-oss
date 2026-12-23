@@ -88,14 +88,14 @@ def _require_era(repo: FsProject) -> dict[str, Any]:
 
 
 def cmd_era(a: argparse.Namespace) -> None:
-    from nonsensical_studio.adapters.llm.claude_era import ClaudeEra
+    from nonsensical_studio.adapters.llm.era import Era
     from nonsensical_studio.domain.script.era import problems, unhedged
 
     repo = _project(a.project)
     path = repo.root / "era.json"
     narration = split_sentences(repo.load_script().narration) if (repo.root / "narration.txt").exists() else []
     if a.lines:
-        from nonsensical_studio.adapters.llm.claude_era import link_lines
+        from nonsensical_studio.adapters.llm.era import link_lines
 
         dossier = json.loads(path.read_text())
         dossier["lines"] = link_lines(dossier, narration)
@@ -104,8 +104,11 @@ def cmd_era(a: argparse.Namespace) -> None:
         if path.exists():
             shutil.copy(path, repo.root / f"era-{time.strftime('%Y%m%d-%H%M%S')}.json")
         topic = a.topic or a.project.replace("-", " ")
-        print(f"researching the era of {topic!r} (web search; takes several minutes)")
-        path.write_text(json.dumps(ClaudeEra(prompt_file("era.md")).research(topic, a.wikipedia, narration), indent=1))
+        from nonsensical_studio.adapters.research.wikipedia_sources import fetch
+
+        sources = fetch(a.wikipedia or topic)
+        print(f"researching the era of {topic!r} from {len(sources)} Wikipedia/Wikidata pages (several minutes)")
+        path.write_text(json.dumps(Era(prompt_file("era.md")).research(topic, sources, narration), indent=1))
     dossier = json.loads(path.read_text())
     found = problems(dossier, len(narration)) + unhedged(dossier, narration)
     print("\n".join(f"era: {p}" for p in found) or f"era dossier ok: {path}")
@@ -853,7 +856,7 @@ def main() -> None:
     add("voice", cmd_voice, "narration + word timings")
     era = add("era", cmd_era, "research the story's era (people, looks, places, dress, events) -> era.json")
     era.add_argument("--topic", default="", help="the story in words (default: the project name)")
-    era.add_argument("--wikipedia", default="", help="exact Wikipedia article title to start from")
+    era.add_argument("--wikipedia", default="", help="exact Wikipedia article title (default: the topic)")
     era.add_argument("--check", action="store_true", help="only validate era.json and its line links")
     era.add_argument("--lines", action="store_true", help="re-tie a rewritten script's lines to the dossier's events")
     ro = add("reorder", cmd_reorder, "re-order or drop shots (stills, tries, prompts, animate.json); backs up first")

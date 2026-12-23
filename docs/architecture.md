@@ -46,8 +46,9 @@ flowchart LR
 | Music | ACE-Step 1.5 | MIT | `~/code/ace-step` |
 | Animation | Wan 2.2 TI2V-5B, 704x1280, 24 fps, 40 steps | Apache 2.0 | `~/code/video-gen/.venv` |
 | Quality gate | CLIP ViT-L/14, LAION aesthetic head, OpenCV, OWLv2, SAM 2.1 tiny | MIT / Apache 2.0 | `~/code/video-gen/.venv` |
-| Thinker and judges (stills, takes) | Qwen3-VL-8B through Ollama (its own chat API, 16k context), answers forced to a JSON Schema | Apache 2.0 (Ollama: MIT) | Ollama on the Mac |
-| Era and topic research | Claude via the `claude` CLI (`claude -p`), moving to the open model | Anthropic subscription | the `claude` CLI on the Mac |
+| Thinker, era dossier and judges | Qwen3-VL-8B through Ollama (its own chat API, 16k context), answers forced to a JSON Schema | Apache 2.0 (Ollama: MIT) | Ollama on the Mac |
+| Era sources | Wikipedia (MediaWiki API) and Wikidata, fetched by `adapters/research/wikipedia_sources.py` | CC BY-SA text, CC0 data; read, never republished | free, no key |
+| Topic research | Claude via the `claude` CLI (`claude -p`), moving to the open model | Anthropic subscription | the `claude` CLI on the Mac |
 | Render | ffmpeg (xfade, zoompan, loudnorm) | LGPL/GPL tool, called as a program | system |
 | Data lake | Delta (delta-rs), Lance, VersityGW (local S3) | Apache 2.0 | `.venv`, Homebrew |
 

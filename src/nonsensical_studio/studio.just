@@ -15,8 +15,8 @@ voice topic:
     {{studio}} voice {{topic}} 2>&1 | tee logs/{{topic}}-voice.log
 
 # pictures; e.g. `just shots emu-war --only 4 --tries 2`
-# research the story's era before the script and pictures: people and looks, quotes, places, dress, events
-# (web search, free) -> projects/<topic>/era.json; --check validates it and every narration line's sources
+# research the story's era before the script and pictures: people and looks, places, dress, events, from
+# Wikipedia + Wikidata (free) -> projects/<topic>/era.json; --check validates it and every narration line's sources
 era topic *args:
     @mkdir -p logs
     {{studio}} era "$@" 2>&1 | tee logs/{{topic}}-era.log

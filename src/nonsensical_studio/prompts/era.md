@@ -4,21 +4,18 @@ every line matches history: the time, the place, the people, how they looked, wh
 happening.
 
 Story: {topic}
-Wikipedia article to start from: {wikipedia}
 Current narration (may be empty; one numbered line per picture):
 {narration}
 
-Research with WebSearch and WebFetch. Prefer museums, archives, official military history pages, newspapers of the
-time and Wikipedia's own sources over listicles. Every entry needs at least one source URL you actually read.
-Say honestly when sources disagree: mark claims "documented" (a contemporary record), "reported" (told at the time
-or by the people involved, not independently confirmed) or "legend" (appears only in later retellings).
+Use ONLY the sources below (Wikipedia articles and Wikidata dates, each starting with SOURCE and its URL). Every
+entry lists the URLs of the sources that say it. Do not add anything the sources do not say. Say honestly when
+sources disagree: mark claims "documented" (a contemporary record), "reported" (told at the time or by the people
+involved, not independently confirmed) or "legend" (appears only in later retellings).
 
 Cover:
 - events: every dated event of the story (id e1, e2, ...), with date, place, the people present, the fact, certainty.
-- characters: every real person and animal. For each: role and rank (and when it changed), how they looked at
-  each stage (age, build, hair, face, clothes, badges; for animals breed, colour, markings, size, ears, tail),
-  real quotes they said or wrote (exact words, with source), period photos you found (URL and licence: only note
-  public-domain or CC images), and who they met, when.
+- characters: every real person and animal. For each: role and rank (and when it changed), and how they looked
+  (age, build, hair, face, clothes, badges; for animals breed, colour, markings, size, ears, tail).
 - places: for each place in the story, what it looked like at that date (buildings, landscape, signs, flags), the
   national cues that must show so a viewer knows the country, and what must never show (things that make it look
   like another country or era).
@@ -34,3 +31,6 @@ Cover:
 
 Answer with only one JSON object in this shape (no prose outside it):
 {shape}
+
+Sources:
+{sources}
