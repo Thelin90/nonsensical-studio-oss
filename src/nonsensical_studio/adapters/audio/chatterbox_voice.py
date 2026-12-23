@@ -4,9 +4,16 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from nonsensical_studio.config import CHATTERBOX_CFG, CHATTERBOX_DIR, CHATTERBOX_EXAGGERATION, VOICE_REFERENCE
+from nonsensical_studio.config import (
+    CHATTERBOX_CFG,
+    CHATTERBOX_DIR,
+    CHATTERBOX_EXAGGERATION,
+    DEEPFILTER_DIR,
+    VOICE_REFERENCE,
+)
 
 WORKER = Path(__file__).with_name("chatterbox_worker.py")
+CLEAN = Path(__file__).with_name("deepfilter_worker.py")
 
 
 class ChatterboxVoice:
@@ -36,3 +43,8 @@ class ChatterboxVoice:
         Path(f.name).unlink(missing_ok=True)
         if result.returncode != 0 or not out.exists():
             raise RuntimeError(f"chatterbox failed: {result.stderr[-800:]}")
+        clean = DEEPFILTER_DIR / ".venv" / "bin" / "python"
+        if clean.exists():  # the clone copies the reference room's echo: take it out, timings unchanged
+            raw = out.with_name(out.stem + "-echo.wav")
+            out.replace(raw)
+            subprocess.run([str(clean), str(CLEAN), str(raw), str(out)], capture_output=True, check=True)

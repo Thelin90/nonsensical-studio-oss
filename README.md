@@ -151,6 +151,11 @@ shipped one. The `just` recipes are in the package too: import `nonsensical_stud
 - [`just`](https://github.com/casey/just) and [`uv`](https://github.com/astral-sh/uv).
 - The heavy models run as worker scripts in their own virtual environments (`~/code/video-gen`, `~/code/chatterbox`,
   `~/code/ace-step`) and print one JSON line each; the studio itself never imports torch.
+- Optional: a cloned voice copies the echo and noise of the room its reference was recorded in. With
+  `~/code/deepfilter/.venv` present, `just voice` cleans every narration with DeepFilterNet3 (same length, so word
+  timings hold) and keeps the raw take as `*-echo.wav`:
+  `uv venv -p 3.11 ~/code/deepfilter/.venv && uv pip install --python ~/code/deepfilter/.venv/bin/python
+  torch==2.6.0 torchaudio==2.6.0 deepfilternet`
 - Topic ideas, era research, the thinker and the judges run on an open-weight model on your Mac, through
   [Ollama](https://ollama.com) (below). No paid API or account is needed.
 
@@ -182,6 +187,7 @@ Hugging Face at run time and are not part of this repo.
 | Still edits | Qwen-Image-Edit | Apache 2.0 |
 | Animation | Wan 2.2 TI2V-5B, A14B (+ Lightning LoRA), FastWan | Apache 2.0 |
 | Voice | Chatterbox | MIT |
+| Voice clean-up (optional) | DeepFilterNet3 | MIT / Apache 2.0 |
 | Word timings | faster-whisper | MIT |
 | Music | ACE-Step | Apache 2.0 |
 | Gate | OWLv2, SAM 2.1, CLIP, DINOv2 | Apache 2.0 / MIT |
