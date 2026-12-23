@@ -136,8 +136,10 @@ Keep your projects, lessons and research in a separate (private) repo and instal
 
 ```toml
 # pyproject.toml
-dependencies = ["nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.3.6"]
+dependencies = ["nonsensical-studio[explorer] @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.3.6"]
 ```
+
+The `explorer` extra adds FastAPI and uvicorn for `just lake-ui`; leave it out if you do not use the explorer.
 
 Run `python -m nonsensical_studio <command>` from that repo's folder (or set `STUDIO_HOME` to it). The engine reads
 `projects/`, `knowledge/lessons.yaml`, `research/` and `CLAUDE.md` there and writes `logs/` there. It ships its own
@@ -155,7 +157,7 @@ shipped one. The `just` recipes are in the package too: import `nonsensical_stud
   `~/code/deepfilter/.venv` present, `just voice` cleans every narration with DeepFilterNet3 (same length, so word
   timings hold) and keeps the raw take as `*-echo.wav`:
   `uv venv -p 3.11 ~/code/deepfilter/.venv && uv pip install --python ~/code/deepfilter/.venv/bin/python
-  torch==2.6.0 torchaudio==2.6.0 deepfilternet`
+  torch==2.6.0 torchaudio==2.6.0 deepfilternet==0.5.6`
 - Topic ideas, era research, the thinker and the judges run on an open-weight model on your Mac, through
   [Ollama](https://ollama.com) (below). No paid API or account is needed.
 

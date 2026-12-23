@@ -11,11 +11,15 @@ default:
 
 # ---- setup & checks -------------------------------------------------------
 
-# create the environment and install git hooks
+# create the environment from uv.lock (exact versions) and install git hooks
 setup:
-    uv venv --python 3.12 .venv
-    uv pip install --python {{py}} -e ".[dev]"
+    uv sync --frozen --extra dev --extra explorer
     .venv/bin/pre-commit install
+
+# move one package to a new version on purpose: `just upgrade numpy`, then `just check` and a PR
+upgrade package:
+    uv lock --upgrade-package {{package}}
+    uv sync --frozen --extra dev --extra explorer
 
 test:
     {{py}} -m pytest -q
