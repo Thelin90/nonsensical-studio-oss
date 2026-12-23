@@ -196,9 +196,13 @@ def cmd_judge_stills(a: argparse.Namespace) -> None:
     cache = repo.root / "still_verdicts.json"
     if a.tries:
         best = _judge_tries(repo, a.shots or sorted(stills), lines, era, judge, cache)
+        from nonsensical_studio.application.stills.judge_stills import sha as still_sha
+
+        good = {e["sha"] for e in _still_labels(repo.root) if e["category"] == "good"}
         for shot, path in sorted(best.items()) if a.pick else ():
-            if path != repo.shot_path(shot):
-                _pick(repo, shot, path)
+            if path == repo.shot_path(shot) or still_sha(repo.shot_path(shot)) in good:  # the owner's "good" stays
+                continue
+            _pick(repo, shot, path)
         return
     verdicts = judge_stills(stills, lines, era, judge, cache)
     blocked = []
@@ -619,6 +623,7 @@ def cmd_think(a: argparse.Namespace) -> None:
     """The thinker proposes prompt, judge checks and still edits per shot -> shot_plans.json (approve, then copy
     the prompts and checks into animate.json)."""
     from nonsensical_studio.adapters.llm.thinker import Thinker
+    from nonsensical_studio.domain.animation.prompt_rules import ADVICE_ONLY, lint
 
     repo = _project(a.project)
     _require_era(repo)
@@ -634,6 +639,10 @@ def cmd_think(a: argparse.Namespace) -> None:
     for index in a.shots or range(1, len(lines) + 1):
         complaint = " ".join(a.complaint) if a.complaint else ""
         plan = thinker.plan(repo.shot_path(index), lines[index - 1], prompts.get(index, ""), complaint)
+        risky = [w for c, w in lint(plan["prompt"], _headless(repo)) if c not in ADVICE_ONLY]
+        if risky:  # a lesson from an earlier run says this prompt will fail: plan again with that reason
+            print(f"shot {index:02d}: re-planning, the prompt lint says: {'; '.join(risky)}")
+            plan = thinker.plan(repo.shot_path(index), lines[index - 1], plan["prompt"], " ".join(risky))
         plans[str(index)] = plan
         out.write_text(json.dumps(plans, indent=1))
         print(f"shot {index:02d}: {json.dumps(plan, indent=1)}")
@@ -642,11 +651,12 @@ def cmd_think(a: argparse.Namespace) -> None:
 
 
 def _apply_plan(path: Path, shot: int, plan: dict[str, Any]) -> None:
-    """Write the thinker's prompt, checks and gate into animate.json, keeping the shot's other keys."""
+    """Write the thinker's prompt and checks into animate.json, keeping the shot's other keys. Not its gate: the
+    open thinker copies the prompt's example gate onto every shot, which loosens the frozen and regrowth checks."""
     shots = json.loads(path.read_text()) if path.exists() else {}
     old = shots.get(str(shot))
     entry: dict[str, Any] = old if isinstance(old, dict) else {}
-    entry.update({k: plan[k] for k in ("prompt", "checks", "gate") if plan.get(k)})
+    entry.update({k: plan[k] for k in ("prompt", "checks") if plan.get(k)})
     shots[str(shot)] = entry
     path.write_text(json.dumps(shots, indent=1) + "\n")
     if plan.get("still_edit"):
@@ -979,9 +989,7 @@ def main() -> None:
     stills.add_argument("--label", nargs="+", help='N wrong_subject|good "note": the owner\'s label on a still')
     think = add("think", cmd_think, "plan motion prompts, judge checks and still edits -> shot_plans.json")
     think.add_argument("shots", type=int, nargs="*", help="default: every shot")
-    think.add_argument(
-        "--apply", action="store_true", help="also write each plan's prompt, checks and gate to animate.json"
-    )
+    think.add_argument("--apply", action="store_true", help="also write each plan's prompt and checks to animate.json")
     think.add_argument("--complaint", nargs="*", help="what was wrong with the last take")
     music = add("music", cmd_music, "generate a background music bed (music/bed.wav)")
     music.add_argument("style", help='e.g. "1940s military march, snare and brass, light, warm"')
