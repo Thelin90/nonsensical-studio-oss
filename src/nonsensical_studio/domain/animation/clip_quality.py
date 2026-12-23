@@ -33,7 +33,8 @@ def problems(score: ClipScore, limits: dict[str, float] | None = None) -> list[s
     max_head, min_motion = lim.get("max_head", MAX_HEAD), lim.get("min_motion", MIN_MOTION)
     min_peak = lim.get("min_peak_motion", MIN_PEAK_MOTION)
     # max_grow: a subject running at the camera grows by design (Stubby shot 5: 6-8x); max_regrowth: the red-shape
-    # check is for Mike's head, a red-brown dog with a tongue trips it
+    # check is for Mike's head, a red-brown dog with a tongue trips it; min_shrink: a subject that goes partly
+    # behind someone (a dog tugging a man's trousers) loses outline without changing shape
     max_grow, max_regrowth = lim.get("max_grow", MAX_GROW), lim.get("max_regrowth", MAX_REGROWTH)
     found = []
     if score.restyle > lim.get("max_restyle", MAX_RESTYLE):
@@ -50,7 +51,7 @@ def problems(score: ClipScore, limits: dict[str, float] | None = None) -> list[s
         found.append(f"too chaotic (motion {score.motion:.2f})")
     if score.grow > max_grow:
         found.append(f"the subject changed shape (grew to {score.grow:.2f}x)")
-    if score.shrink < MIN_SHRINK:
+    if score.shrink < lim.get("min_shrink", MIN_SHRINK):
         found.append(f"the subject changed shape (shrank to {score.shrink:.2f}x)")
     if score.peak_motion < min_peak:
         found.append(f"nothing really moves (peak motion {score.peak_motion:.2f})")

@@ -20,3 +20,12 @@ def test_gate_fails_a_take_that_repaints_the_still() -> None:
     ok = dict(regrowth=0.0, head=0.1, motion=1.0, drift=0.9, aesthetic=6.0, sharpness=1.0, peak_motion=2.0)
     assert problems(ClipScore(**ok, restyle=5.8)) == []
     assert any("repainted" in p for p in problems(ClipScore(**ok, restyle=30.4)))
+
+
+def test_gate_limits_let_a_subject_go_partly_behind_someone() -> None:
+    # the dog tugs a man's trousers and its body goes behind his leg
+    tug = ClipScore(
+        regrowth=0.0, head=0.15, motion=0.45, drift=0.91, aesthetic=5.7, sharpness=0.5, peak_motion=2.0, shrink=0.59
+    )
+    assert problems(tug) == ["the subject changed shape (shrank to 0.59x)"]
+    assert problems(tug, {"min_shrink": 0.5}) == []
