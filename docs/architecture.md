@@ -242,8 +242,9 @@ flowchart TD
 - **Its own eval:** `just eval-agent` replays known situations from `knowledge/agent_cases.yaml` and counts how
   often the thinker picks one of the expected tools. Each score goes to `logs/agent_scores.jsonl`, and it must not
   fall before a release. A case looks like this:
-  `{id, project, shot, still_ok, planned, clip_ok, motion_seed, keep, history: ["1. animate() -> barely moves"], expect: [plan_motion]}`.
-  Add a case whenever the owner finds the agent took a wrong turn.
+  `{id, project, shot, still_ok, planned, clip_ok, motion_seed, keep, history: ["1. animate() -> barely moves"], expect: [plan_motion], forbid: [...]}`. `forbid` lists words the
+  instruction must not contain: in a pilot the agent copied a headless chicken's "white feathered figure" from a lesson
+  into a dog's still edit, so lessons are now marked as coming from other subjects. Add a case whenever the owner finds the agent took a wrong turn.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 

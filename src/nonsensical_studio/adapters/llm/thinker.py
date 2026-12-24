@@ -61,7 +61,8 @@ Narration over this shot: "{state.line}"
 Subject: {traits or "-"}
 Must not change (the owner liked these): {"; ".join(state.keep) or "-"}
 Project rules: {self.notes or "-"}
-Lessons from owner reviews:
+Lessons from owner reviews of earlier Shorts, often about other subjects. Follow them as rules, but never add their
+animals, objects or wording to this shot:
 {chr(10).join(f"- {r}" for r in self.rules) or "-"}
 What you did so far (newest last):
 {chr(10).join(state.history) or "- nothing yet"}
@@ -75,7 +76,8 @@ Pick the one tool that best fixes the most serious open problem:
 - The still passed and there is a plan but no passing take yet: animate.
 - The same action failed the same way twice: do something different, never the same again.
 For edit_still, the instruction is a short image-edit sentence that names only what to change and says to keep
-everything else. For plan_motion, it is what the new prompt must fix.
+everything else. To fix the subject, name the traits from "Subject" it must have. Never add a figure, animal or object
+that the narration does not name. For plan_motion, it is what the new prompt must fix.
 Answer with only JSON: {{"tool": str, "instruction": str, "why": str}}"""
         answer: dict[str, Any] = ask_json(prompt, [still], kind="agent", schema=step_schema(list(tools)))
         return answer
