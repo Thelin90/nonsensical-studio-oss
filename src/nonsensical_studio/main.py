@@ -161,6 +161,28 @@ def _judge_tries(repo: FsProject, shots: list[int], lines: list[str], era: dict[
     return best
 
 
+def _reference(repo: Any, value: str = "") -> Path:
+    """The subject's reference picture: a shot number, a file (relative to the project), or by default
+    refs/subject.png, falling back to shot 1 for projects without one."""
+    if value.isdigit():
+        return Path(repo.shot_path(int(value)))
+    if value:
+        path = Path(value)
+        return path if path.is_absolute() else repo.root / path
+    ref = repo.root / "refs" / "subject.png"
+    return ref if ref.exists() else Path(repo.shot_path(1))
+
+
+def _subject_rules(repo: Any) -> str:
+    """refs/subject.yaml (must / never traits) as judge rule lines; empty without the file."""
+    import yaml
+
+    from nonsensical_studio.domain.stills.subject import traits_text
+
+    path = repo.root / "refs" / "subject.yaml"
+    return traits_text(yaml.safe_load(path.read_text()) or {}) if path.exists() else ""
+
+
 def _still_judge(repo: Any) -> Any:
     """The still judge built from prompts/still_judge.md + still-judge lessons, with the owner-approved reference
     picture of the subject (projects/<p>/refs/subject.png) when there is one: identity is judged against the
@@ -176,7 +198,8 @@ def _still_judge(repo: Any) -> Any:
     reference = ref if ref.exists() else None
     from nonsensical_studio.adapters.llm.judges import StillJudge
 
-    return StillJudge(template, rules, judge_notes(repo.root), reference)
+    notes = "\n".join(n for n in (judge_notes(repo.root), _subject_rules(repo)) if n)
+    return StillJudge(template, rules, notes, reference)
 
 
 def cmd_judge_stills(a: argparse.Namespace) -> None:
@@ -280,7 +303,8 @@ def cmd_fix_stills(a: argparse.Namespace) -> None:
             if v.passed:
                 print(f"still {shot:02d}: passes the judge")
                 break
-            refs = (repo.shot_path(a.reference),) if needs_reference(v.reasons) and a.reference != shot else ()
+            ref = _reference(repo, a.reference)
+            refs = (ref,) if needs_reference(v.reasons) and ref != repo.shot_path(shot) else ()
             text = instruction(v.reasons, " (picture 2 shows how the dog must look)" if refs else "")
             print(f"still {shot:02d} round {round_}: {','.join(v.categories)} -> edit: {text[:300]}")
             before = repo.root / "edits" / f"{shot:02d}-before-fix.png"
@@ -316,7 +340,7 @@ def cmd_edit(a: argparse.Namespace) -> None:
     repo = _project(a.project)
     instruction = a.instruction or (repo.root / "edit_prompt.txt").read_text().strip()
     editor = timed(QwenImageEdit(steps=a.steps), "qwen-image-edit", f"{a.steps}step")
-    refs = tuple(repo.shot_path(r) for r in a.reference)
+    refs = tuple(_reference(repo, r) for r in a.reference)
     print("\n".join(edit_shots(repo, editor, a.shots, instruction, a.seed, a.from_current, refs)))
 
 
@@ -384,7 +408,8 @@ def _judge(repo: FsProject) -> ClipJudge:
 
     lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
     template = prompt_file("judge.md").read_text()
-    args = (repo.work_dir() / "judge", judge_notes(repo.root), template, judge_rules(lessons))
+    notes = "\n".join(n for n in (judge_notes(repo.root), _subject_rules(repo)) if n)
+    args = (repo.work_dir() / "judge", notes, template, judge_rules(lessons))
     return timed(ClipJudge(*args), "judge")
 
 
@@ -539,14 +564,14 @@ def _still_labels(root: Path) -> list[dict[str, Any]]:
     return list(latest.values())
 
 
-def _rank_tries(repo: FsProject, subject: str, reference: int) -> None:
+def _rank_tries(repo: FsProject, subject: str, reference: Path) -> None:
     """Best-of-N on identity: score every try made from the current prompt (it has a .prompt.txt) against the
     reference still and list them best first per shot. Pick by eye among the top ones, then
     `just pick <topic> <shot> <seed>`."""
     from nonsensical_studio.adapters.stills.still_identity import still_identity
 
     tries = sorted(p for p in repo.root.glob("tries/[0-9][0-9]-[0-9]*0.png") if p.with_suffix(".prompt.txt").exists())
-    scores = still_identity(subject, repo.shot_path(reference), tries)
+    scores = still_identity(subject, reference, tries)
     (repo.root / "tries" / "identity.json").write_text(json.dumps({p.name: v for p, v in scores.items()}, indent=1))
     by_shot: dict[str, list[tuple[float, str]]] = {}
     for path, v in scores.items():
@@ -562,6 +587,7 @@ def cmd_stills_check(a: argparse.Namespace) -> None:
 
     from nonsensical_studio.adapters.stills.still_identity import still_identity
     from nonsensical_studio.domain.stills.still_identity import flagged, learn_threshold
+    from nonsensical_studio.domain.stills.subject import reference_shot
 
     repo = _project(a.project)
     if a.label:
@@ -581,28 +607,30 @@ def cmd_stills_check(a: argparse.Namespace) -> None:
         return
     subject = (repo.root / "subject.txt").read_text().strip()
     if a.tries:
-        _rank_tries(repo, subject, a.reference)
+        _rank_tries(repo, subject, _reference(repo, a.reference))
         return
     stills = sorted(repo.root.glob("shots/[0-9][0-9].png"))
     # identity is learned only from same-subject labels; other still labels (period_wrong, ...) feed the still judge
     labels = [e for e in _still_labels(repo.root) if e["category"] in ("wrong_subject", "good")]
     labelled = [repo.root / "still_labels" / f"{e['sha']}.png" for e in labels]
-    scores = still_identity(subject, repo.shot_path(a.reference), stills + labelled)
+    reference = _reference(repo, a.reference)
+    scores = still_identity(subject, reference, stills + labelled)
     identity = {int(p.stem): scores[p] for p in stills}
     (repo.root / "still_identity.json").write_text(json.dumps(identity, indent=1) + "\n")
     by_sha = {e["sha"]: scores[repo.root / "still_labels" / f"{e['sha']}.png"] for e in labels}
     pairs = [(v, e["category"]) for e in labels if (v := by_sha[e["sha"]]) is not None]
     threshold = learn_threshold(pairs)
-    print(f"threshold {threshold} (learned from {len(pairs)} labelled stills, scored against shot {a.reference})")
+    print(f"threshold {threshold} (learned from {len(pairs)} labelled stills, against {reference.name})")
     for shot, v in sorted(identity.items()):
         print(f"  {shot:02d}  {v if v is not None else 'not found'}")
     for e in labels:
         v = by_sha[e["sha"]]
         ok = (v is None or v < threshold) == (e["category"] == "wrong_subject")
         print(f"  label still {e['shot']:02d} ({e['sha']}) {e['category']}: identity {v} -> {'ok' if ok else 'WRONG'}")
-    bad = flagged(identity, threshold, a.reference)
+    bad = flagged(identity, threshold, reference_shot(a.reference))
+    ref_arg = a.reference or "refs/subject.png"
     print(
-        f"different subject in stills {bad}: edit them with `just edit {a.project} N --reference {a.reference}`"
+        f"different subject in stills {bad}: edit them with `just edit {a.project} N --reference {ref_arg}`"
         if bad
         else "same subject in every still"
     )
@@ -954,7 +982,7 @@ def main() -> None:
     fx = add("fix-stills", cmd_fix_stills, "judge -> Qwen edit from the judge's findings -> judge again")
     fx.add_argument("shots", type=int, nargs="+")
     fx.add_argument("--rounds", type=int, default=2)
-    fx.add_argument("--reference", type=int, default=0, help="approved still showing the subject (for wrong_subject)")
+    fx.add_argument("--reference", default="", help="shot number or picture of the subject (default refs/subject.png)")
     fx.add_argument("--steps", type=int, default=8)
     fx.add_argument("--seed", type=int, default=1)
     shots = add("shots", cmd_shots, "generate pictures")
@@ -968,7 +996,7 @@ def main() -> None:
     edit.add_argument("--seed", type=int, default=1, help="try another seed if an edit removes too much")
     edit.add_argument("--from-current", action="store_true", help="edit the current still, not the original")
     edit.add_argument(
-        "--reference", type=int, nargs="*", default=[], help="shot numbers passed as extra pictures (same subject)"
+        "--reference", nargs="*", default=[], help="shot numbers or picture files passed as extra pictures"
     )
     pick = add("pick", cmd_pick, "use an alternative as the shot")
     pick.add_argument("shot", type=int)
@@ -994,7 +1022,7 @@ def main() -> None:
     review.add_argument("-c", "--category", required=True, choices=CATEGORIES)
     review.add_argument("--shot", type=int, help="label this shot instead of the one at the time")
     stills = add("stills-check", cmd_stills_check, "same subject in every still? (identity to a reference still)")
-    stills.add_argument("--reference", type=int, default=1)
+    stills.add_argument("--reference", default="", help="shot number or picture (default refs/subject.png)")
     stills.add_argument("--image", help="with --label: label this picture instead of the shot's current still")
     stills.add_argument("--tries", action="store_true", help="rank the current tries of every shot by identity")
     stills.add_argument("--label", nargs="+", help='N wrong_subject|good "note": the owner\'s label on a still')

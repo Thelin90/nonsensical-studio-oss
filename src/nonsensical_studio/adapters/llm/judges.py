@@ -67,7 +67,7 @@ class StillJudge:
 
     def __init__(self, template: str, rules: list[str], notes: str = "", reference: Path | None = None) -> None:
         self.template, self.rules, self.notes, self.reference = template, rules, notes, reference
-        self.version = "S-" + version(template, rules + [file_sha(reference), model()])
+        self.version = "S-" + version(template, rules + [notes, file_sha(reference), model()])
 
     def prompt(self, line: str, era: str) -> str:
         return self.template.format(
@@ -93,7 +93,7 @@ class ClipJudge:
         self.work = work  # where contact sheets are written (build/judge/)
         self.notes = notes  # project rules, e.g. "Mike is HEADLESS: any head or beak is a defect"
         self.template, self.rules = template, rules or []
-        self.version = "L-" + version(template, self.rules + [model()])
+        self.version = "L-" + version(template, self.rules + [notes, model()])
 
     def prompt(self, checks: list[str]) -> str:
         return self.template.format(

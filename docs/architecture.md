@@ -215,6 +215,10 @@ projects/<topic>/
   shot_plans.json the thinker's proposals (approve, then copy into animate.json; `think --apply` writes them)
   subject.txt     what the gate tracks, e.g. "a white chicken"
   judge.txt       project rules for the judge, e.g. "Mike is HEADLESS"
+  refs/subject.png  the one reference picture of the recurring subject: every identity check, edit and judge
+                    compares against it. Make it from the research (a photo of the real animal), never from a
+                    generated still: a reference with a long tail taught every check to accept a long tail.
+  refs/subject.yaml its traits, read by the still and take judges: {must: [a stub tail, ...], never: [a long tail]}
   fixes.json      caption spelling fixes
   shots/          stills and picks        (git-ignored media)
   takes/          NN/<key>-seedK.mp4 every take ever made (git-ignored), manifest.jsonl (committed)

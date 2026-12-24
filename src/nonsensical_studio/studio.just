@@ -65,7 +65,7 @@ animate topic *args:
 review topic *args:
     {{studio}} review "$@"
 
-# same animal in every still? `just stills-check sergeant-stubby`; owner label: `just stills-check sergeant-stubby --label 13 wrong_subject "another dog"`
+# same animal in every still, against refs/subject.png? `just stills-check sergeant-stubby`; owner label: `just stills-check sergeant-stubby --label 13 wrong_subject "another dog"`
 stills-check topic *args:
     {{studio}} stills-check "$@"
 
