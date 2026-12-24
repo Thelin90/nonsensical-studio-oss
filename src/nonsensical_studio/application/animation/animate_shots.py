@@ -35,6 +35,7 @@ def animate_shots(
     frames: dict[int, int] | None = None,
     judge: ClipJudge | None = None,
     profile: str = "",
+    first_seed: int = 1,
 ) -> list[str]:
     """Make several takes per shot (seeds 1..N), gate them with metrics, then a judge, keep the best as clips/NN.mp4.
 
@@ -42,6 +43,8 @@ def animate_shots(
     training data. Takes are keyed by prompt + still + length, so changing the prompt makes new takes.
     A shot where every take fails keeps its still.
     frames: clip length per shot (see domain.render.transitions.frames_for); shots not listed get 49.
+    first_seed: start from a known seed, e.g. the seed of a take whose motion the owner wants kept: the same seed and
+    prompt on an edited still tends to move the same way.
     """
     prompts, checks, gates = repo.animation_prompts(), repo.animation_checks(), repo.animation_gates()
     report = []
@@ -52,9 +55,10 @@ def animate_shots(
         still = source.read_bytes() if source.exists() else source.name.encode()
         key, shot_checks = take_key(prompts[index], still, length, profile), checks.get(index, [])
         records = latest(repo.take_events())
-        paths = [repo.take_path(index, key, seed) for seed in range(1, candidates + 1)]
+        seeds = list(range(first_seed, first_seed + candidates))
+        paths = [repo.take_path(index, key, seed) for seed in seeds]
         scores, found = [], []
-        for seed, out in enumerate(paths, 1):
+        for seed, out in zip(seeds, paths, strict=True):
             if not out.exists():  # resumable: finished takes are kept
                 animator.animate(source, prompts[index], seed, out, length)
             scores.append(known_score(records.get(str(out))) or scorer.score(out, source))
@@ -74,7 +78,7 @@ def animate_shots(
                 pick = i
                 break
         for i, out in enumerate(paths):
-            event: dict[str, Any] = {"event": "take", "clip": str(out), "shot": index, "seed": i + 1, "key": key}
+            event: dict[str, Any] = {"event": "take", "clip": str(out), "shot": index, "seed": seeds[i], "key": key}
             if profile:
                 event["profile"] = profile
             event |= {"prompt": prompts[index], "frames": length, "scores": asdict(scores[i]), "problems": found[i]}
@@ -87,10 +91,10 @@ def animate_shots(
             elif verdict and not verdict.passed:
                 text = f"judge: {', '.join(verdict.categories)}: {verdict.reasons}"
             elif verdict is None and judge and pick is not None and i != pick:
-                text = f"ok on metrics, not judged (seed {pick + 1} passed first), quality {quality(scores[i]):.2f}"
+                text = f"ok on metrics, not judged (seed {seeds[pick]} passed first), quality {quality(scores[i]):.2f}"
             else:
                 text = f"ok, quality {quality(scores[i]):.2f}"
-            report.append(f"shot {index:02d} seed {i + 1}: {text}")
+            report.append(f"shot {index:02d} seed {seeds[i]}: {text}")
         clip = repo.clip_path(index)
         if pick is None:
             # never drop a clip someone picked (owner 2026-12-11): a failed run changes nothing in the short
@@ -100,5 +104,5 @@ def animate_shots(
             clip.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(paths[pick], clip)
             repo.append_take_event({"event": "pick", "clip": str(paths[pick]), "shot": index})
-            report.append(f"shot {index:02d}: using seed {pick + 1} -> {clip}")
+            report.append(f"shot {index:02d}: using seed {seeds[pick]} -> {clip}")
     return report

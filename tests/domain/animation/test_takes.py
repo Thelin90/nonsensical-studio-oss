@@ -34,7 +34,9 @@ def test_manifest_folds_labels_picks_and_evals_and_makes_preference_pairs() -> N
         "shape_change": {"takes": 1, "rejected": 1},
         "good": {"takes": 1, "rejected": 0},
     }
-    assert preference_pairs(events) == [{"shot": 5, "chosen": "b", "rejected": "a", "why": "shape_change"}]
+    assert preference_pairs(events) == [
+        {"shot": 5, "chosen": "b", "rejected": "a", "why": "shape_change", "rejected_keeps": []}
+    ]
 
 
 def test_claude_labels_are_pending_not_ground_truth() -> None:
@@ -47,3 +49,16 @@ def test_claude_labels_are_pending_not_ground_truth() -> None:
         {"event": "label", "clip": "b", "shot": 1, "category": "limb_loss", "by": "claude-by-eye"},
     ]
     assert preference_pairs(events) == []
+
+
+def test_a_label_can_keep_the_good_part_of_a_bad_take():
+    from nonsensical_studio.domain.animation.takes import latest, preference_pairs
+
+    events = [
+        {"event": "take", "clip": "a.mp4", "shot": 4, "seed": 1},
+        {"event": "take", "clip": "b.mp4", "shot": 4, "seed": 2},
+        {"event": "label", "clip": "a.mp4", "shot": 4, "category": "wrong_subject", "keep": ["motion"]},
+        {"event": "label", "clip": "b.mp4", "shot": 4, "category": "good"},
+    ]
+    assert latest(events)["a.mp4"]["keep"] == ["motion"]
+    assert preference_pairs(events)[0]["rejected_keeps"] == ["motion"]
