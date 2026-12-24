@@ -41,3 +41,9 @@ def test_a_passing_still_is_edited_again_only_after_a_take_shows_a_problem():
     assert "edit_still" not in allowed(s)  # a motion failure needs a new plan, not a new picture
     record(s, "animate", "", "seed 1: the subject turned into another look (identity fell 0.36) | no usable take")
     assert "edit_still" in allowed(s)
+
+
+def test_a_fresh_plan_is_animated_before_planning_again():
+    s = ShotState(1, "line", still_ok=True, planned=True)
+    record(s, "plan_motion", "", "new prompt: the dog blinks")
+    assert allowed(s) == ["animate", "give_up"]
