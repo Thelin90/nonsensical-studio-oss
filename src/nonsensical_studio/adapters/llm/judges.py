@@ -121,3 +121,13 @@ class ClipJudge:
 def judge_notes(project: Path) -> str:
     path = project / "judge.txt"
     return path.read_text().strip() if path.exists() else ""
+
+
+def ask_traits(image: Path, questions: dict[str, str]) -> dict[str, bool]:
+    """Yes/no answers about the main animal in one picture (domain/stills/subject.trait_questions)."""
+    prompt = "Look only at the main animal in the picture. Answer each question with true or false.\n" + "\n".join(
+        f"{key}: {q}" for key, q in questions.items()
+    )
+    schema = {"type": "object", "properties": {k: {"type": "boolean"} for k in questions}, "required": list(questions)}
+    answer: dict[str, bool] = ask_json(prompt, [image], kind="traits", schema=schema)
+    return answer

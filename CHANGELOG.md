@@ -3,6 +3,10 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.4.1
+A `pick` event moves its take to the shot it names, so a take re-used after the shots were renumbered can be
+reviewed and labelled under its new shot.
+
 ## v0.4.0
 `just auto` runs each shot as an agent: the thinker picks the next tool, and code rules and budgets bound it.
 `just eval-agent` scores its choices. Takes gain an identity check against `refs/subject.png`, and labels can keep a

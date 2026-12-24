@@ -30,7 +30,9 @@ def eval_agent(cases: list[dict[str, Any]], decide: Decide) -> tuple[list[dict[s
         state = state_of(case)
         options = {t: TOOLS[t] for t in allowed(state)}
         choice = decide(state, options, case)
-        ok = choice.get("tool") in case["expect"]
+        said = str(choice.get("instruction", "")).lower()
+        # "forbid": words the instruction must not contain, e.g. another project's subject borrowed from a lesson
+        ok = choice.get("tool") in case["expect"] and not any(w.lower() in said for w in case.get("forbid", []))
         rows.append({"id": case["id"], "picked": choice.get("tool"), "expect": case["expect"], "ok": ok,
                      "instruction": choice.get("instruction", "")})  # fmt: skip
     return rows, (sum(r["ok"] for r in rows) / len(rows) if rows else 0.0)

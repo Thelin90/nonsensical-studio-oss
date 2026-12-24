@@ -15,7 +15,7 @@ from typing import Any
 
 from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
 from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
-from nonsensical_studio.adapters.llm.judges import judge_notes
+from nonsensical_studio.adapters.llm.judges import ask_traits, judge_notes
 from nonsensical_studio.adapters.llm.llm import model as llm_model
 from nonsensical_studio.adapters.project.fs_project import FsProject
 from nonsensical_studio.adapters.project.timed import timed
@@ -702,6 +702,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     from nonsensical_studio.domain.animation.clip_quality import problems
     from nonsensical_studio.domain.animation.takes import latest
     from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD
+    from nonsensical_studio.domain.stills.subject import trait_questions, trusted, wrong_traits
 
     os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
     repo = _project(a.project)
@@ -711,8 +712,12 @@ def cmd_agent(a: argparse.Namespace) -> None:
     reference, traits = _reference(repo), _subject_rules(repo)
     subject = (repo.root / "subject.txt").read_text().strip()
     yml = repo.root / "refs" / "subject.yaml"
-    threshold = float((yaml.safe_load(yml.read_text()) or {}).get("identity_threshold", DEFAULT_THRESHOLD)) \
-        if yml.exists() else DEFAULT_THRESHOLD  # fmt: skip
+    spec_traits = (yaml.safe_load(yml.read_text()) or {}) if yml.exists() else {}
+    threshold = float(spec_traits.get("identity_threshold", DEFAULT_THRESHOLD))
+    questions = trait_questions(spec_traits)
+    if questions and reference.exists():
+        questions = trusted(questions, ask_traits(reference, questions))
+        print(f"trait questions the reference answers right: {len(questions)}")
     editor = timed(QwenImageEdit(steps=8), "qwen-image-edit", "8step")
     profile = argparse.Namespace(profile=a.profile, steps=40, width=704, height=1280, guidance=5.0, cache=0.0)
     animator, frames = _animator(profile), _frames(repo)
@@ -729,10 +734,14 @@ def cmd_agent(a: argparse.Namespace) -> None:
         still = repo.shot_path(st.shot)
         _, v = judge_stills({st.shot: still}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
         score = still_identity(subject, reference, [still])[still] if still != reference else 1.0
-        same = score is not None and score >= threshold
+        wrong = wrong_traits(spec_traits, ask_traits(still, questions)) if questions else []
+        # with traits, they decide the subject: the likeness score mostly sees colour (it passed the wrong dog)
+        same = not wrong if questions else score is not None and score >= threshold
         st.still_ok = v.passed and same
-        return (f"judge {'passes' if v.passed else 'fails: ' + v.reasons}; likeness to the reference "
-                f"{score} ({'ok' if same else 'below ' + str(threshold) + ': another-looking subject'})")  # fmt: skip
+        subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
+        low = "" if questions or same else f" (below {threshold}: another-looking subject)"
+        judged = "passes" if v.passed else "fails: " + v.reasons
+        return f"judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}"
 
     def edit_still(st: ShotState, instruction: str) -> str:
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
