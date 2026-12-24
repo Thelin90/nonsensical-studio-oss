@@ -4,8 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
 ## v0.4.1
-A `pick` event moves its take to the shot it names, so a take re-used after the shots were renumbered can be
-reviewed and labelled under its new shot.
+`check_still` asks one yes/no question per trait in `refs/subject.yaml`, kept when the reference answers it right.
+Wrong traits get an edit built from the traits; a shot with a `keep` list keeps its scene. Lessons read as other
+subjects', and agent cases can forbid words. A `pick` moves its take to the named shot.
 
 ## v0.4.0
 `just auto` runs each shot as an agent: the thinker picks the next tool, and code rules and budgets bound it.
