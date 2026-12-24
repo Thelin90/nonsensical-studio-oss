@@ -1,0 +1,44 @@
+# Changelog
+
+One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
+`nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
+
+## v0.3.8
+The metric gate's `min_shrink` can be set per shot in `animate.json`, for a subject that goes partly behind someone
+(a dog tugging a man's trousers) without changing shape.
+
+## v0.3.7
+Every dependency is pinned with `==` and `uv.lock` pins the rest; setup and CI install the lock frozen. Updates
+arrive as weekly Dependabot PRs, one package each, tested and merged by hand. FastAPI and uvicorn move to the
+`explorer` extra.
+
+## v0.3.6
+Optional voice clean-up: the cloned narration runs through DeepFilterNet3 (MIT / Apache 2.0) in its own venv,
+removing the echo and noise floor of the voice sample. The raw take is kept.
+
+## v0.3.5
+The autopilot (`just auto`) decides takes with the metric gate only; the open take judge stays off until it passes
+`just eval-gate`.
+
+## v0.3.4
+The autopilot drops a motion-prompt clause the lint flags as risky, or plans again from the original prompt, and
+skips shots that have no plan.
+
+## v0.3.3
+The autopilot learns from earlier runs: it never replaces a still the owner labelled good, re-plans when the lint
+blocks a plan, and applies the thinker's prompt and checks but not its gate.
+
+## v0.3.2
+`just auto` makes a Short end to end on the Mac. Judge scores are tracked per version, and every disagreement with an
+owner label is kept as a fine-tuning opportunity. Fairer still judge on caption mismatches.
+
+## v0.3.1
+Simpler code: stateless adapters are plain functions, every port lives in one `ports.py`, and the README explains the
+architecture.
+
+## v0.3.0
+Open models only: the judges, thinker, era dossier and research run on Qwen3-VL-8B through Ollama, with Wikipedia and
+Wikidata as sources. No Claude or vidIQ calls. PR checks (lint, types, tests) and contribution rules.
+
+## v0.2.0
+The engine becomes an installable package, grouped by pipeline stage, so a private workspace can pin it by tag.
