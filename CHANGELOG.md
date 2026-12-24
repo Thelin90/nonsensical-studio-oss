@@ -3,6 +3,11 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.4.0
+`just auto` runs each shot as an agent: the thinker picks the next tool, and code rules and budgets bound it.
+`just eval-agent` scores its choices. Takes gain an identity check against `refs/subject.png`, and labels can keep a
+good aspect (`--keep motion`). The judge stops at the first passing take.
+
 ## v0.3.8
 The metric gate's `min_shrink` can be set per shot in `animate.json`, for a subject that goes partly behind someone
 (a dog tugging a man's trousers) without changing shape.
