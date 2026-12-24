@@ -42,14 +42,27 @@ def allowed(s: ShotState) -> list[str]:
     elif not s.still_ok:
         tools = ["edit_still"]
     elif not s.planned:
-        tools = ["plan_motion", "edit_still"]
-    elif s.clip_ok:
-        tools = ["finish", "plan_motion", "edit_still"]
+        tools = ["plan_motion"]
+    elif s.clip_ok:  # a clip that passes every check is done: re-planning it only risks a good take (eval-agent)
+        tools = ["finish"]
     else:
-        tools = ["animate", "plan_motion", "edit_still"]
+        # a still the checks passed is not edited again until a take shows a problem (eval-agent, 2026-12-24: the
+        # 8B kept re-editing passing stills instead of animating or re-planning)
+        tools = ["animate", "plan_motion"] + (["edit_still"] if look_failed(s) else [])
     if s.motion_seed:  # a new prompt would lose the motion the owner kept
         tools = [t for t in tools if t != "plan_motion"]
     return [t for t in tools if t in left or t not in BUDGET] + ["give_up"]
+
+
+# Gate reasons about how the subject looks (domain/animation/clip_quality.problems): a still edit can help. Motion
+# reasons (barely moves, too chaotic) come from the prompt, so only a new plan or another take can.
+LOOK_FAILURES = ("another look", "changed shape", "head appeared", "red shapes", "repainted", "drifted")
+
+
+def look_failed(s: ShotState) -> bool:
+    """Did the last take fail on the subject's look rather than on its motion?"""
+    last = next((h for h in reversed(s.history) if " animate(" in h), "")
+    return any(reason in last for reason in LOOK_FAILURES)
 
 
 def record(s: ShotState, tool: str, instruction: str, result: str) -> None:
