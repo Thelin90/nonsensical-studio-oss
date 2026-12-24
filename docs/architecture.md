@@ -230,6 +230,11 @@ flowchart TD
   `composition`, `action`, `look`). When the picked take's motion is kept, the agent may not re-plan that shot.
   It fixes the still and re-animates with the same prompt and seed, which tends to move the same way.
   Preference pairs carry `rejected_keeps`, so a later DPO round doesn't learn against the kept aspect.
+- **Its own eval:** `just eval-agent` replays known situations from `knowledge/agent_cases.yaml` and counts how
+  often the thinker picks one of the expected tools. Each score goes to `logs/agent_scores.jsonl`, and it must not
+  fall before a release. A case looks like this:
+  `{id, project, shot, still_ok, planned, clip_ok, motion_seed, keep, history: ["1. animate() -> barely moves"], expect: [plan_motion]}`.
+  Add a case whenever the owner finds the agent took a wrong turn.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 
