@@ -62,3 +62,11 @@ def test_a_label_can_keep_the_good_part_of_a_bad_take():
     ]
     assert latest(events)["a.mp4"]["keep"] == ["motion"]
     assert preference_pairs(events)[0]["rejected_keeps"] == ["motion"]
+
+
+def test_a_pick_moves_a_take_to_the_shot_it_now_plays_in():
+    events = [
+        {"event": "take", "clip": "a.mp4", "shot": 5},
+        {"event": "pick", "clip": "a.mp4", "shot": 4, "by": "eye"},
+    ]
+    assert latest(events)["a.mp4"]["shot"] == 4

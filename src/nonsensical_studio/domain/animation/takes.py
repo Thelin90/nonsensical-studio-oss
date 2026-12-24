@@ -52,6 +52,7 @@ def latest(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
                 if other.get("shot") == e.get("shot"):
                     other["picked"] = False
             record["picked"] = True
+            record["shot"] = e.get("shot", record["shot"])  # a take re-used after the shots were renumbered
             record["picked_by"] = e.get("by", "job")  # owner-by-eye, claude-by-eye, or the job's own best take
         elif e["event"] == "eval":
             record.update({k: v for k, v in e.items() if k in ("scores", "problems", "judge")})
