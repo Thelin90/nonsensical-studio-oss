@@ -213,8 +213,13 @@ flowchart TD
   - the still is checked first;
   - a failing still can only be edited;
   - no GPU time is spent before a plan;
-  - `finish` is offered only once the picked take passes the gate;
+  - a still the checks passed is edited again only after a take fails on the subject's look (another look,
+    changed shape, a head appeared); a motion failure (barely moves, too chaotic) only gets a new plan or another
+    take, since those come from the prompt;
+  - once the picked take passes the gate, the only choices are `finish` and `give_up`;
   - each tool has a budget (6 edits, 3 animate calls, 4 plans) and a shot has at most 16 steps.
+
+  Each of these rules came from a wrong turn `just eval-agent` found: 3 of 8 right before them, 7 of 8 after.
 
   A tool that isn't allowed is refused, and the refusal goes into the history.
 - **Tools report facts, not the model's claims.** Each tool sets the state the rules read (`still_ok`, `planned`,
