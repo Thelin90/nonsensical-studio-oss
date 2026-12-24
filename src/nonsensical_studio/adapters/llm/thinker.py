@@ -67,9 +67,15 @@ What you did so far (newest last):
 {chr(10).join(state.history) or "- nothing yet"}
 Tools you may call now:
 {listed}
-Pick the one tool that best fixes the most serious open problem. Read the last results: do not repeat an action
-that failed the same way; change the instruction. For edit_still, the instruction is a short image-edit sentence that
-names only what to change and says to keep everything else. For plan_motion, it is what the new prompt must fix.
+Pick the one tool that best fixes the most serious open problem:
+- The still itself is wrong (the subject looks different from the description, a wrong object, wrong era): edit_still.
+  An edit changes ONE picture: it cannot add motion, wind, a turn of the head or anything that happens over time.
+- A take failed on how it moves (barely moves, nothing really moves, too chaotic, changed shape, a head appeared,
+  turned into another look): plan_motion, with what the new prompt must fix. Motion problems come from the prompt.
+- The still passed and there is a plan but no passing take yet: animate.
+- The same action failed the same way twice: do something different, never the same again.
+For edit_still, the instruction is a short image-edit sentence that names only what to change and says to keep
+everything else. For plan_motion, it is what the new prompt must fix.
 Answer with only JSON: {{"tool": str, "instruction": str, "why": str}}"""
         answer: dict[str, Any] = ask_json(prompt, [still], kind="agent", schema=step_schema(list(tools)))
         return answer

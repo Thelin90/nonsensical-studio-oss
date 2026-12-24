@@ -10,11 +10,11 @@ def test_still_comes_first_and_a_failing_still_can_only_be_edited():
 
 def test_no_gpu_time_before_a_plan_and_finish_only_after_a_passing_clip():
     s = ShotState(1, "line", still_ok=True)
-    assert "animate" not in allowed(s) and "finish" not in allowed(s)
+    assert allowed(s) == ["plan_motion", "give_up"]
     s.planned = True
     assert "animate" in allowed(s) and "finish" not in allowed(s)
     s.clip_ok = True
-    assert allowed(s)[0] == "finish"
+    assert allowed(s) == ["finish", "give_up"]
 
 
 def test_a_spent_budget_removes_the_tool():
@@ -32,3 +32,12 @@ def test_the_schema_only_offers_allowed_tools():
 def test_a_kept_motion_is_never_re_planned():
     s = ShotState(4, "line", still_ok=True, planned=True, motion_seed=1)
     assert "plan_motion" not in allowed(s) and "animate" in allowed(s)
+
+
+def test_a_passing_still_is_edited_again_only_after_a_take_shows_a_problem():
+    s = ShotState(1, "line", still_ok=True, planned=True)
+    assert "edit_still" not in allowed(s)
+    record(s, "animate", "", "seed 1: barely moves (motion 0.02) | no usable take")
+    assert "edit_still" not in allowed(s)  # a motion failure needs a new plan, not a new picture
+    record(s, "animate", "", "seed 1: the subject turned into another look (identity fell 0.36) | no usable take")
+    assert "edit_still" in allowed(s)

@@ -17,6 +17,9 @@ def state_of(case: dict[str, Any]) -> ShotState:
         if name in case:
             setattr(s, name, case[name])
     s.history = list(case.get("history", []))
+    for line in s.history:  # "2. animate() -> ..." spent one animate call
+        tool = line.split(" ", 1)[-1].split("(", 1)[0]
+        s.spent[tool] = s.spent.get(tool, 0) + 1
     return s
 
 
