@@ -59,14 +59,25 @@ verdict and label.
 
 ```mermaid
 flowchart LR
-    U(["You: just ..."]) --> CLI["nonsensical-studio CLI<br/>main.py"]
-    CLI -->|subprocess, one JSON line back| W["Worker venvs<br/>FLUX, Wan 2.2, Chatterbox,<br/>OWLv2 + SAM 2 + CLIP"]
-    CLI -->|HTTP, JSON Schema answers| O["Ollama<br/>Qwen3-VL-8B"]
+    U(["You: just auto / just ..."]) --> CLI["nonsensical-studio CLI<br/>main.py"]
+    subgraph AG["Agent loop per shot (just auto)"]
+        TH["Thinker = agent<br/>picks the next tool"] --> PO[["Policy in code<br/>allowed tools, budgets"]]
+        PO --> TO["Tools: check / edit still,<br/>plan motion, animate + gate"]
+        TO -->|result| TH
+    end
+    CLI --> AG
+    TO -->|subprocess, one JSON line back| W["Worker venvs<br/>FLUX, Qwen-Image-Edit, Wan 2.2,<br/>Chatterbox, OWLv2 + SAM 2 + DINOv2 + CLIP"]
+    TH -->|HTTP, JSON Schema answers| O["LLM server<br/>Ollama on the Mac, vLLM when hosted<br/>Qwen3-VL"]
     CLI -->|HTTP| WEB["Wikipedia, Wikidata,<br/>Google Trends, yt-dlp"]
-    CLI <--> P[("projects/topic/<br/>script, stills, takes, renders")]
-    CLI <--> K[("knowledge/lessons.yaml")]
+    CLI <--> P[("projects/topic/<br/>script, stills, takes, renders,<br/>refs/subject.png")]
+    CLI <--> K[("knowledge/<br/>lessons, agent cases")]
+    P --> EV["Evals: eval-gate, eval-agent,<br/>judge-stills --labels"]
+    K --> EV
+    EV -->|scores per version| LG[("logs/, docs/gate-results.md")]
     CLI --> L[("Data lake<br/>Delta + Lance on S3 API")]
     L --> X["Explorer<br/>just lake-ui"]
+    CLI --> H{{"Human review<br/>before anything ships"}}
+    H -->|labels| P
 ```
 
 ### The code
@@ -106,6 +117,8 @@ flowchart TB
 | Timeline and transitions | [architecture §4](docs/architecture.md#4-timeline-and-transitions) |
 | A project's files | [architecture §5](docs/architecture.md#5-project-files) |
 | Time and memory on the Mac | [architecture §6](docs/architecture.md#6-runtime-on-the-mac) |
+| How we know it works: evals, release criteria, hosting | [docs/evaluation.md](docs/evaluation.md) |
+| The agent: tools, rules, memory | [architecture, The agent](docs/architecture.md#the-agent) |
 | Data lake: tables, versions, search, the explorer | [docs/data-lake.md](docs/data-lake.md) |
 | Code rules for contributors | [CLAUDE.md](CLAUDE.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
 

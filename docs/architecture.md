@@ -250,6 +250,8 @@ long context fails has one fix, implemented in `src/nonsensical_studio/domain/ll
 | Confusion | irrelevant lessons and tools | **curate**: lessons by role and shot tags, capped; the Read tool only |
 | Clash | two versions of a rule or verdict | **prune**: the feature store keeps only current versions (SCD1) |
 
+How each check is scored, the release criteria and what is watched when hosted: [evaluation.md](evaluation.md).
+
 ## 4. Timeline and transitions
 
 Each narration line is one shot. Whisper word timings give each line's cue time. Shots meet in 0.4 s crossfades **centred on the narration cue**, so the picture changes exactly when the sentence does, and there is no black frame between shots.
