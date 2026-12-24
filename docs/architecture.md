@@ -250,6 +250,9 @@ flowchart TD
   a dog subject the 8B model failed 3 of 5 `must` traits on the reference, and "boxer face" fired even on the real photo).
   "Ears standing straight up" flagged 8 of 9 wrong stills that the still judge and the DINOv2 likeness (which mostly
   sees colour) had passed. A still with a wrong trait fails; the likeness score is then only reported.
+- **The owner's keep outranks the judge:** on a shot with a `keep` list the owner has reviewed the scene, so the
+  still judge's verdict is reported and the traits decide. A wrong trait gets an edit built in code from
+  `refs/subject.yaml` (`subject_edit`); a free-form edit once moved a kept scene to another place.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 

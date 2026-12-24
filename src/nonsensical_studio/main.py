@@ -702,7 +702,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     from nonsensical_studio.domain.animation.clip_quality import problems
     from nonsensical_studio.domain.animation.takes import latest
     from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD
-    from nonsensical_studio.domain.stills.subject import trait_questions, trusted, wrong_traits
+    from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
 
     os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
     repo = _project(a.project)
@@ -715,6 +715,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     spec_traits = (yaml.safe_load(yml.read_text()) or {}) if yml.exists() else {}
     threshold = float(spec_traits.get("identity_threshold", DEFAULT_THRESHOLD))
     questions = trait_questions(spec_traits)
+    wrong_now: dict[int, list[str]] = {}
     if questions and reference.exists():
         questions = trusted(questions, ask_traits(reference, questions))
         print(f"trait questions the reference answers right: {len(questions)}")
@@ -735,21 +736,26 @@ def cmd_agent(a: argparse.Namespace) -> None:
         _, v = judge_stills({st.shot: still}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
         score = still_identity(subject, reference, [still])[still] if still != reference else 1.0
         wrong = wrong_traits(spec_traits, ask_traits(still, questions)) if questions else []
+        wrong_now[st.shot] = wrong
         # with traits, they decide the subject: the likeness score mostly sees colour (it passed the wrong dog)
         same = not wrong if questions else score is not None and score >= threshold
-        st.still_ok = v.passed and same
+        kept = bool(st.keep)  # the owner reviewed this shot and kept parts: their eye outranks the judge's on the scene
+        st.still_ok = (v.passed or kept) and same
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
-        judged = "passes" if v.passed else "fails: " + v.reasons
+        judged = "passes" if v.passed else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
         return f"judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}"
 
     def edit_still(st: ShotState, instruction: str) -> str:
+        if wrong_now.get(st.shot):  # a subject fix is built from the traits, not from free text
+            instruction = subject_edit(spec_traits, wrong_now[st.shot])
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
         text = instruction + keep + " Picture 2 shows exactly how the subject must look."
         seed = st.spent.get("edit_still", 0) + 1
         edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
-        return f"edited (seed {seed}); the original is kept in edits/"
+        built = " with the subject edit built from the traits" if wrong_now.get(st.shot) else ""
+        return f"edited (seed {seed}){built}; the original is kept in edits/"
 
     def plan_motion(st: ShotState, instruction: str) -> str:
         current = repo.animation_prompts().get(st.shot, "")
