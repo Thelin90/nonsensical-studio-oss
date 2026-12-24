@@ -22,3 +22,10 @@ def test_the_score_is_the_share_of_right_tools():
     assert [r["ok"] for r in rows] == [True, True] and score == 1.0
     rows, score = eval_agent(CASES, lambda s, tools, case: {"tool": "give_up", "instruction": ""})
     assert score == 0.0
+
+
+def test_a_right_tool_with_a_forbidden_word_is_a_miss():
+    case = {"id": "c", "shot": 2, "line": "l", "still_ok": False, "expect": ["edit_still"], "forbid": ["feathered"]}
+    answer = {"tool": "edit_still", "instruction": "add a white feathered figure"}
+    rows, score = eval_agent([case], lambda s, c, t: answer)
+    assert score == 0.0 and not rows[0]["ok"]
