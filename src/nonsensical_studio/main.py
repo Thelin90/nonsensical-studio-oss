@@ -349,12 +349,10 @@ def _headless(repo: FsProject) -> bool:
 
 
 def cmd_animate(a: argparse.Namespace) -> None:
-    from nonsensical_studio.adapters.animation.wan_animator import WanAnimator
     from nonsensical_studio.application.animation.animate_shots import animate_shots
 
     os.environ.setdefault("LLM_KEEP_ALIVE", "0")  # free the judge's memory before each Wan take
     from nonsensical_studio.domain.animation.prompt_rules import ADVICE_ONLY, lint
-    from nonsensical_studio.domain.render.transitions import frames_for, segment_seconds
 
     repo = _project(a.project)
     prompts = repo.animation_prompts()
@@ -373,8 +371,24 @@ def cmd_animate(a: argparse.Namespace) -> None:
     if not a.no_eval:
         # every labelled take from every project (a new project has none: checking only it would always be green)
         _eval(_labelled_projects(), judge=not a.no_judge)
+    scorer, judge = _scorer(repo), None if a.no_judge else _judge(repo)
+    animator, frames = _animator(a), _frames(repo)
+    takes = animate_shots(repo, animator, scorer, a.shots or None, a.candidates, frames, judge, a.profile or "")
+    print("\n".join(takes))
+
+
+def _frames(repo: FsProject) -> dict[int, int]:
+    """Clip length per shot, from the narration timeline."""
+    from nonsensical_studio.domain.render.transitions import frames_for, segment_seconds
+
     shots = plan_timeline(repo, duration).shots
-    frames = {k: frames_for(s) for k, s in enumerate(segment_seconds([s.duration for s in shots]), start=1)}
+    return {k: frames_for(s) for k, s in enumerate(segment_seconds([s.duration for s in shots]), start=1)}
+
+
+def _animator(a: argparse.Namespace) -> Any:
+    """Wan 2.2 with a named profile's settings (config.ANIMATE_PROFILES), or the explicit ones in `a`."""
+    from nonsensical_studio.adapters.animation.wan_animator import WanAnimator
+
     if a.profile:  # a named profile sets the model and its settings (config.ANIMATE_PROFILES)
         p = ANIMATE_PROFILES[a.profile]
         a.steps, a.guidance, a.cache = int(str(p["steps"])), float(str(p["guidance"])), float(str(p["cache"]))
@@ -386,10 +400,7 @@ def cmd_animate(a: argparse.Namespace) -> None:
     wan = WanAnimator(a.steps, a.width, a.height, a.guidance, a.cache, model, fps, anchor, anchor_mode)
     tag = f"{model}-{a.steps}step-{a.width}x{a.height}" + (f"-fbc{a.cache}" if a.cache else "")
     tag += f"-anchor{anchor:g}-{anchor_mode}" if anchor else ""
-    animator = timed(wan, "wan2.2-ti2v-5b" if model == "base" else f"wan2.2-ti2v-5b-{model}", tag)
-    scorer, judge = _scorer(repo), None if a.no_judge else _judge(repo)
-    takes = animate_shots(repo, animator, scorer, a.shots or None, a.candidates, frames, judge, a.profile or "")
-    print("\n".join(takes))
+    return timed(wan, "wan2.2-ti2v-5b" if model == "base" else f"wan2.2-ti2v-5b-{model}", tag)
 
 
 def _scorer(repo: FsProject) -> ClipScorer:
@@ -655,31 +666,15 @@ def cmd_review(a: argparse.Namespace) -> None:
 def cmd_think(a: argparse.Namespace) -> None:
     """The thinker proposes prompt, judge checks and still edits per shot -> shot_plans.json (approve, then copy
     the prompts and checks into animate.json)."""
-    from nonsensical_studio.adapters.llm.thinker import Thinker
-    from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_risky_clauses
-
     repo = _project(a.project)
     _require_era(repo)
     lines, prompts = split_sentences(repo.load_script().narration), repo.animation_prompts()
-    import yaml
-
-    from nonsensical_studio.domain.llm.context import role_rules
-
-    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
-    thinker = Thinker(ROOT / "CLAUDE.md", judge_notes(repo.root), role_rules(lessons, "thinker"))
+    thinker = _thinker(repo)
     out = repo.root / "shot_plans.json"
     plans = json.loads(out.read_text()) if out.exists() else {}
     for index in a.shots or range(1, len(lines) + 1):
         complaint = " ".join(a.complaint) if a.complaint else ""
-        plan = thinker.plan(repo.shot_path(index), lines[index - 1], prompts.get(index, ""), complaint)
-        if risky := blocking(plan["prompt"], _headless(repo)):  # a lesson from an earlier run says it will fail
-            print(f"shot {index:02d}: the prompt lint says: {'; '.join(risky)}")
-            if safe := drop_risky_clauses(plan["prompt"], _headless(repo)):
-                plan["prompt"] = safe  # keep the plan, drop only the risky clause
-            else:
-                avoid = f"Your last prompt was rejected, do not reuse it: {plan['prompt']} Reason: {' '.join(risky)}"
-                plan = thinker.plan(repo.shot_path(index), lines[index - 1], prompts.get(index, ""), avoid)
-            risky = blocking(plan["prompt"], _headless(repo))
+        plan, risky = _plan(repo, thinker, index, lines[index - 1], prompts.get(index, ""), complaint)
         plans[str(index)] = plan
         out.write_text(json.dumps(plans, indent=1))
         print(f"shot {index:02d}: {json.dumps(plan, indent=1)}")
@@ -687,6 +682,138 @@ def cmd_think(a: argparse.Namespace) -> None:
             print(f"shot {index:02d}: still risky after re-planning, not applied (it plays as a still)")
         elif a.apply:
             _apply_plan(repo.root / "animate.json", index, plan)
+
+
+def cmd_agent(a: argparse.Namespace) -> None:
+    """The thinker runs each shot as an agent (owner, 2026-12-24): it checks and edits the still, plans the motion,
+    animates and gates, choosing its next tool from the results, until the shot passes or the budget is spent.
+    domain/agent/policy.py decides which tools it may call. Then render and thumbnail; the owner reviews once."""
+    import yaml
+
+    from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
+    from nonsensical_studio.adapters.stills.still_identity import still_identity
+    from nonsensical_studio.application.agent.run_agent import Tool, run_shot
+    from nonsensical_studio.application.animation.animate_shots import animate_shots, known_score
+    from nonsensical_studio.application.stills.edit_shots import edit_shots
+    from nonsensical_studio.application.stills.judge_stills import judge_stills
+    from nonsensical_studio.domain.agent.policy import ShotState
+    from nonsensical_studio.domain.animation.clip_quality import problems
+    from nonsensical_studio.domain.animation.takes import latest
+    from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD
+
+    os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
+    repo = _project(a.project)
+    era = _require_era(repo)
+    lines = split_sentences(repo.load_script().narration)
+    thinker, still_judge, scorer = _thinker(repo), _still_judge(repo), _scorer(repo)
+    reference, traits = _reference(repo), _subject_rules(repo)
+    subject = (repo.root / "subject.txt").read_text().strip()
+    yml = repo.root / "refs" / "subject.yaml"
+    threshold = float((yaml.safe_load(yml.read_text()) or {}).get("identity_threshold", DEFAULT_THRESHOLD)) \
+        if yml.exists() else DEFAULT_THRESHOLD  # fmt: skip
+    editor = timed(QwenImageEdit(steps=8), "qwen-image-edit", "8step")
+    profile = argparse.Namespace(profile=a.profile, steps=40, width=704, height=1280, guidance=5.0, cache=0.0)
+    animator, frames = _animator(profile), _frames(repo)
+    spec = json.loads((repo.root / "animate.json").read_text()) if (repo.root / "animate.json").exists() else {}
+    log_path = ROOT / "logs" / f"{a.project}-agent.jsonl"
+    log_path.parent.mkdir(exist_ok=True)
+
+    def log(event: dict[str, Any]) -> None:
+        print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
+        with log_path.open("a") as f:
+            f.write(json.dumps(event | {"ts": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
+
+    def check_still(st: ShotState, _: str) -> str:
+        still = repo.shot_path(st.shot)
+        _, v = judge_stills({st.shot: still}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
+        score = still_identity(subject, reference, [still])[still] if still != reference else 1.0
+        same = score is not None and score >= threshold
+        st.still_ok = v.passed and same
+        return (f"judge {'passes' if v.passed else 'fails: ' + v.reasons}; likeness to the reference "
+                f"{score} ({'ok' if same else 'below ' + str(threshold) + ': another-looking subject'})")  # fmt: skip
+
+    def edit_still(st: ShotState, instruction: str) -> str:
+        keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
+        text = instruction + keep + " Picture 2 shows exactly how the subject must look."
+        seed = st.spent.get("edit_still", 0) + 1
+        edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
+        st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
+        return f"edited (seed {seed}); the original is kept in edits/"
+
+    def plan_motion(st: ShotState, instruction: str) -> str:
+        current = repo.animation_prompts().get(st.shot, "")
+        plan, risky = _plan(repo, thinker, st.shot, st.line, current, instruction)
+        if risky:
+            return f"plan still risky ({'; '.join(risky)}): not applied"
+        _apply_plan(repo.root / "animate.json", st.shot, plan)
+        st.planned, st.clip_ok = True, False
+        return f"new prompt: {plan['prompt']}"
+
+    def animate(st: ShotState, _: str) -> str:
+        report = animate_shots(repo, animator, scorer, [st.shot], a.candidates, frames, None, a.profile)
+        st.clip_ok = any("using seed" in r for r in report)
+        return " | ".join(r.split(": ", 1)[-1] for r in report)
+
+    def clip_ok(shot: int) -> bool:
+        """The shot's picked clip passes today's gate, against today's still, and no owner label asks to fix it."""
+        picked = [t for t in latest(repo.take_events()).values() if t.get("shot") == shot and t.get("picked")]
+        if not picked or not repo.clip_path(shot).exists():
+            return False
+        take = picked[-1]
+        if take.get("label") not in (None, "good"):
+            return False
+        score = known_score(take) or scorer.score(repo.clip_path(shot), repo.shot_path(shot))
+        return not problems(score, repo.animation_gates().get(shot))
+
+    def decide(st: ShotState, tools: dict[str, str]) -> dict[str, Any]:
+        choice: dict[str, Any] = thinker.step(repo.shot_path(st.shot), st, tools, traits)
+        return choice
+
+    tools: dict[str, Tool] = {
+        "check_still": check_still, "edit_still": edit_still, "plan_motion": plan_motion, "animate": animate
+    }  # fmt: skip
+    open_shots = []
+    for shot in a.shots or range(1, len(lines) + 1):
+        entry = spec.get(str(shot))
+        keep = entry.get("keep", []) if isinstance(entry, dict) else []
+        planned = shot in repo.animation_prompts()
+        state = ShotState(shot, lines[shot - 1], keep, planned=planned, clip_ok=planned and clip_ok(shot))
+        outcome = run_shot(state, decide, tools, log)
+        print(f"shot {shot:02d}: {outcome}")
+        if outcome != "finished":
+            open_shots.append(f"- shot {shot:02d}: {outcome}\n" + "\n".join(f"  {h}" for h in state.history))
+    report = ROOT / "logs" / f"{a.project}-open.md"
+    report.write_text("# Shots the agent left open\n\n" + ("\n".join(open_shots) or "None.") + "\n")
+    cmd_render(argparse.Namespace(project=a.project, animated=True, allow_stills=True))
+    cmd_thumbnail(argparse.Namespace(project=a.project, lines=None))
+    print(f"open shots: {len(open_shots)} (see {report}); every step: {log_path}")
+
+
+def _thinker(repo: FsProject) -> Any:
+    import yaml
+
+    from nonsensical_studio.adapters.llm.thinker import Thinker
+    from nonsensical_studio.domain.llm.context import role_rules
+
+    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    return Thinker(ROOT / "CLAUDE.md", judge_notes(repo.root), role_rules(lessons, "thinker"))
+
+
+def _plan(repo: FsProject, thinker: Any, index: int, line: str, current: str, complaint: str) -> tuple[dict, list]:
+    """The thinker's plan for one shot, past the prompt lint: drop the risky clause, or plan again with the reason.
+    Returns the plan and what is still risky in it (empty = safe to animate)."""
+    from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_risky_clauses
+
+    plan = thinker.plan(repo.shot_path(index), line, current, complaint)
+    if risky := blocking(plan["prompt"], _headless(repo)):  # a lesson from an earlier run says it will fail
+        print(f"shot {index:02d}: the prompt lint says: {'; '.join(risky)}")
+        if safe := drop_risky_clauses(plan["prompt"], _headless(repo)):
+            plan["prompt"] = safe  # keep the plan, drop only the risky clause
+        else:
+            avoid = f"Your last prompt was rejected, do not reuse it: {plan['prompt']} Reason: {' '.join(risky)}"
+            plan = thinker.plan(repo.shot_path(index), line, current, avoid)
+        risky = blocking(plan["prompt"], _headless(repo))
+    return plan, risky
 
 
 def _apply_plan(path: Path, shot: int, plan: dict[str, Any]) -> None:
@@ -1017,6 +1144,10 @@ def main() -> None:
     animate.add_argument("--force", action="store_true", help="animate despite prompt-lint warnings")
     animate.add_argument("--no-eval", action="store_true", help="skip the eval-gate check before animating")
     animate.add_argument("--no-judge", action="store_true", help="metrics only, no vision judge")
+    agent = add("agent", cmd_agent, "the thinker runs each shot as an agent until it passes, then render")
+    agent.add_argument("shots", type=int, nargs="*")
+    agent.add_argument("--profile", default="a14b", choices=sorted(ANIMATE_PROFILES))
+    agent.add_argument("--candidates", type=int, default=2, help="takes per animate call")
     review = add("review", cmd_review, "label the take on screen at a time: review <p> '0:31 nothing moves' -c frozen")
     review.add_argument("note", help="'m:ss what is wrong' (time of the animated short)")
     review.add_argument("-c", "--category", required=True, choices=CATEGORIES)

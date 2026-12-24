@@ -124,15 +124,11 @@ make topic *args:
     @mkdir -p logs
     {{studio}} make "$@" 2>&1 | tee logs/{{topic}}-make.log
 
-# autopilot, all on this Mac, stops before upload: the still judge picks each shot's picture, the thinker's plans go
-# to animate.json, Wan animates (gate + judge pick the takes), then render and thumbnail. `just auto T 1 2 3`
+# autopilot, all on this Mac, stops before upload: the thinker runs each shot as an agent (check and edit the still,
+# plan, animate, gate) until it passes or its budget is spent, then render and thumbnail. `just auto T 1 2 3`
 auto topic *shots:
     @mkdir -p logs
-    {{studio}} judge-stills {{topic}} {{shots}} --tries --pick 2>&1 | tee logs/{{topic}}-auto.log
-    {{studio}} think {{topic}} {{shots}} --apply 2>&1 | tee -a logs/{{topic}}-auto.log
-    {{studio}} animate {{topic}} {{shots}} --profile a14b --candidates 2 --no-judge --no-eval 2>&1 | tee -a logs/{{topic}}-auto.log
-    {{studio}} render {{topic}} --animated --allow-stills 2>&1 | tee -a logs/{{topic}}-auto.log
-    {{studio}} thumbnail {{topic}} 2>&1 | tee -a logs/{{topic}}-auto.log
+    {{studio}} agent {{topic}} {{shots}} 2>&1 | tee logs/{{topic}}-auto.log
 
 # time each model on fixed inputs: `just bench` or `just bench flux --tag flux-worker`
 bench *args:

@@ -188,6 +188,47 @@ first one it passes; that one is used. Takes behind it are logged as "not judged
 
 **Why both thinker and judge:** most failures come from the request, not the seed. The thinker prevents them; the judge catches what metrics cannot measure. In round 2, the shot 5 body rose while its area changed only 1.05x, and the shot 1 beak was a few pixels.
 
+### The agent
+
+`just auto` turns the thinker into an agent, so the owner is needed only to review the finished Short. Per shot it
+runs a ReAct-style loop: look at the still and the results so far, pick one tool, read what happened, repeat.
+
+```mermaid
+flowchart TD
+    S["Shot state<br/>still, line, keep-list, history"] --> D["Thinker (Qwen3-VL-8B)<br/>picks the next tool<br/>JSON Schema: allowed tools only"]
+    P[["policy.py<br/>allowed tools, budget, step cap"]] --> D
+    D --> C{tool}
+    C -->|check_still| T1["Still judge + likeness to refs/subject.png"]
+    C -->|edit_still| T2["Qwen-Image-Edit, reference attached,<br/>keep-list; original kept"]
+    C -->|plan_motion| T3["Motion prompt + checks,<br/>past the prompt lint"]
+    C -->|animate| T4["Wan 2.2 takes → metric gate<br/>(identity drop, motion, shape)"]
+    T1 & T2 & T3 & T4 --> R["Result in one line<br/>→ history, logs/&lt;topic&gt;-agent.jsonl"]
+    R --> S
+    C -->|finish| F["Shot done"]
+    C -->|give_up / budget spent| O["logs/&lt;topic&gt;-open.md<br/>for the owner"]
+    F & O --> RN["Render + thumbnail → owner review"]
+```
+
+- **The model chooses; the code rules.** `domain/agent/policy.py` decides which tools are allowed now:
+  - the still is checked first;
+  - a failing still can only be edited;
+  - no GPU time is spent before a plan;
+  - `finish` is offered only once the picked take passes the gate;
+  - each tool has a budget (6 edits, 3 animate calls, 4 plans) and a shot has at most 16 steps.
+
+  A tool that isn't allowed is refused, and the refusal goes into the history.
+- **Tools report facts, not the model's claims.** Each tool sets the state the rules read (`still_ok`, `planned`,
+  `clip_ok`).
+- **Structured output, not free tool calls.** The next action is forced by a JSON Schema whose `tool` enum lists only
+  the allowed tools. An 8B model keeps to an enum far better than to free-form tool calling, and the same request
+  works on Ollama and on vLLM.
+- **Memory is compact:** one line per step, plus the owner's keep-list (`"keep"` per shot in `animate.json`), the
+  subject traits (`refs/subject.yaml`) and the thinker lessons.
+- **One heavy model at a time:** the thinker unloads after every answer (`LLM_KEEP_ALIVE=0`) before Wan or Qwen-Edit
+  loads.
+- **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
+  label against it, only needs a still check and `finish`.
+
 ### Context engineering: what goes into the thinker's and judge's prompt
 
 After an hour of runs, a naive prompt fills with retries, old rules and unchecked labels. Each of the four ways a
