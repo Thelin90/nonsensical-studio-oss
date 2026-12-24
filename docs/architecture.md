@@ -183,6 +183,9 @@ flowchart TD
 
 An earlier "when unsure, fail it" judge failed every good take.
 
+**One vision call per shot:** the judge looks at the takes the metrics passed, best quality first, and stops at the
+first one it passes; that one is used. Takes behind it are logged as "not judged".
+
 **Why both thinker and judge:** most failures come from the request, not the seed. The thinker prevents them; the judge catches what metrics cannot measure. In round 2, the shot 5 body rose while its area changed only 1.05x, and the shot 1 beak was a few pixels.
 
 ### Context engineering: what goes into the thinker's and judge's prompt

@@ -4,7 +4,7 @@ import shutil
 from dataclasses import asdict, fields
 from typing import Any
 
-from nonsensical_studio.domain.animation.clip_quality import best, problems, quality
+from nonsensical_studio.domain.animation.clip_quality import problems, quality
 from nonsensical_studio.domain.animation.takes import latest, take_key
 from nonsensical_studio.models.animation.clip_score import ClipScore
 from nonsensical_studio.models.animation.verdict import Verdict
@@ -52,43 +52,51 @@ def animate_shots(
         still = source.read_bytes() if source.exists() else source.name.encode()
         key, shot_checks = take_key(prompts[index], still, length, profile), checks.get(index, [])
         records = latest(repo.take_events())
-        scores, paths, verdicts = [], [], []
-        for seed in range(1, candidates + 1):
-            out = repo.take_path(index, key, seed)
-            record = records.get(str(out))
+        paths = [repo.take_path(index, key, seed) for seed in range(1, candidates + 1)]
+        scores, found = [], []
+        for seed, out in enumerate(paths, 1):
             if not out.exists():  # resumable: finished takes are kept
                 animator.animate(source, prompts[index], seed, out, length)
-            score = known_score(record) or scorer.score(out, source)
-            found = problems(score, gates.get(index))
-            verdict = None
-            if judge and not found:  # the judge only looks at takes the cheap metrics let through
-                verdict = known_verdict(record, shot_checks, judge.version) or judge.judge(out, source, shot_checks)
-            event: dict[str, Any] = {"event": "take", "clip": str(out), "shot": index, "seed": seed, "key": key}
+            scores.append(known_score(records.get(str(out))) or scorer.score(out, source))
+            found.append(problems(scores[-1], gates.get(index)))
+        # the judge looks only at takes the cheap metrics let through, best first, and stops at the first it passes:
+        # one vision call per shot instead of one per take
+        verdicts: list[Verdict | None] = [None] * len(paths)
+        pick = None
+        for i in sorted((i for i, f in enumerate(found) if not f), key=lambda i: -quality(scores[i])):
+            if judge:
+                record = records.get(str(paths[i]))
+                verdicts[i] = known_verdict(record, shot_checks, judge.version) or judge.judge(
+                    paths[i], source, shot_checks
+                )
+            v = verdicts[i]
+            if v is None or v.passed:
+                pick = i
+                break
+        for i, out in enumerate(paths):
+            event: dict[str, Any] = {"event": "take", "clip": str(out), "shot": index, "seed": i + 1, "key": key}
             if profile:
                 event["profile"] = profile
-            event |= {"prompt": prompts[index], "frames": length, "scores": asdict(score), "problems": found}
+            event |= {"prompt": prompts[index], "frames": length, "scores": asdict(scores[i]), "problems": found[i]}
+            verdict = verdicts[i]
             if verdict and judge:
                 event["judge"] = {**asdict(verdict), "checks": shot_checks, "version": judge.version}
             repo.append_take_event(event)
-            scores.append(score)
-            paths.append(out)
-            verdicts.append(verdict)
-            if found:
-                text = "; ".join(found)
+            if found[i]:
+                text = "; ".join(found[i])
             elif verdict and not verdict.passed:
                 text = f"judge: {', '.join(verdict.categories)}: {verdict.reasons}"
+            elif verdict is None and judge and pick is not None and i != pick:
+                text = f"ok on metrics, not judged (seed {pick + 1} passed first), quality {quality(scores[i]):.2f}"
             else:
-                text = f"ok, quality {quality(score):.2f}"
-            report.append(f"shot {index:02d} seed {seed}: {text}")
-        allowed = [i for i, v in enumerate(verdicts) if v is None or v.passed]
-        pick_in_allowed = best([scores[i] for i in allowed], gates.get(index))
+                text = f"ok, quality {quality(scores[i]):.2f}"
+            report.append(f"shot {index:02d} seed {i + 1}: {text}")
         clip = repo.clip_path(index)
-        if pick_in_allowed is None:
+        if pick is None:
             # never drop a clip someone picked (owner 2026-12-11): a failed run changes nothing in the short
             kept = "keeps the current clip" if clip.exists() else "keeps the still"
             report.append(f"shot {index:02d}: no usable take, {kept}")
         else:
-            pick = allowed[pick_in_allowed]
             clip.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(paths[pick], clip)
             repo.append_take_event({"event": "pick", "clip": str(paths[pick]), "shot": index})
