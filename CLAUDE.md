@@ -26,6 +26,7 @@ just era <topic>               # sourced era dossier; `shots` and `think` refuse
 just voice <topic>             # narration and word timings
 just shots <topic>             # stills
 just judge-stills <topic>      # still judge; then `just pick <topic> <shot> <seed>`
+just stills-check <topic>      # same subject in every still, against refs/subject.png (made from research photos)
 just think <topic> [shots]     # writes shot_plans.json; --apply also writes them to animate.json
 just animate <topic> [shots]   # takes, metric gate, judge
 just render <topic> --animated
