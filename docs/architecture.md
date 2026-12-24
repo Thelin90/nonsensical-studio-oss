@@ -242,8 +242,9 @@ flowchart TD
 - **Its own eval:** `just eval-agent` replays known situations from `knowledge/agent_cases.yaml` and counts how
   often the thinker picks one of the expected tools. Each score goes to `logs/agent_scores.jsonl`, and it must not
   fall before a release. A case looks like this:
-  `{id, project, shot, still_ok, planned, clip_ok, motion_seed, keep, history: ["1. animate() -> barely moves"], expect: [plan_motion]}`.
-  Add a case whenever the owner finds the agent took a wrong turn.
+  `{id, project, shot, still_ok, planned, clip_ok, motion_seed, keep, history: ["1. animate() -> barely moves"], expect: [plan_motion], forbid: [...]}`. `forbid` lists words the
+  instruction must not contain: in a pilot the agent copied a headless chicken's "white feathered figure" from a lesson
+  into a dog's still edit, so lessons are now marked as coming from other subjects. Add a case whenever the owner finds the agent took a wrong turn.
 - **Trait questions decide the subject:** with `refs/subject.yaml`, `check_still` asks the vision model one yes/no
   question per `must` and `never` trait, and keeps only the questions the reference picture itself answers right (on
   a dog subject the 8B model failed 3 of 5 `must` traits on the reference, and "boxer face" fired even on the real photo).
