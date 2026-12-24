@@ -41,6 +41,16 @@ def wrong_traits(traits: dict[str, Any], answers: dict[str, Any]) -> list[str]:
     return missing + shown
 
 
+def subject_edit(traits: dict[str, Any], wrong: list[str]) -> str:
+    """The still edit for wrong traits, built in code from the traits: a free-form instruction from the agent once
+    moved a kept scene to another place while the subject stayed wrong (2026-12-24)."""
+    must = "; ".join(traits.get("must") or [])
+    return (
+        f"Make the main animal look like the animal in picture 2: {must}. Fix: {'; '.join(wrong)}. "
+        "Keep its pose, the scene, the people and the painted style exactly the same."
+    )
+
+
 def reference_shot(value: str) -> int:
     """The shot number a --reference value names, or 0 when it names a file (refs/subject.png, a photo)."""
     return int(value) if value.isdigit() else 0

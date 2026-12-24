@@ -1,4 +1,11 @@
-from nonsensical_studio.domain.stills.subject import reference_shot, trait_questions, traits_text, trusted, wrong_traits
+from nonsensical_studio.domain.stills.subject import (
+    reference_shot,
+    subject_edit,
+    trait_questions,
+    traits_text,
+    trusted,
+    wrong_traits,
+)
 
 
 def test_traits_become_judge_rules():
@@ -33,3 +40,8 @@ def test_only_questions_the_reference_answers_right_are_trusted():
     questions = {"must_0": "stub tail?", "must_1": "slim legs?", "never_0": "long tail?", "never_1": "bat ears?"}
     answers = {"must_0": True, "must_1": False, "never_0": False, "never_1": True}
     assert trusted(questions, answers) == {"must_0": "stub tail?", "never_0": "long tail?"}
+
+
+def test_a_subject_edit_names_the_traits_and_keeps_the_scene():
+    text = subject_edit({"must": ["a stub tail"]}, ["has a long tail"])
+    assert "a stub tail" in text and "has a long tail" in text and "the scene" in text
