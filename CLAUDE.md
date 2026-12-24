@@ -34,12 +34,14 @@ just review <topic> "0:23 a third leg" -c limb_loss   # label the take that was 
 just eval-gate                 # every labelled take must still be called right
 ```
 
-`just auto <topic> [shots]` runs the same steps without the human choices: `judge-stills --tries --pick`, `think
---apply`, `animate --profile a14b --candidates 2 --no-judge --no-eval`, `render --animated --allow-stills`, `thumbnail`. It
-stops before upload; the owner reviews the result and every label they add is read by the next run. Earlier runs
-steer it: a still the owner labelled good is never replaced, a plan the prompt lint blocks loses the risky clause (or is planned again with the
-lint's reason; a shot still risky is skipped and plays as a still), and the thinker's gate is not applied (the open model copies the example gate onto every shot). The take judge is
-off (`--no-judge`) until it passes `just eval-gate`; the metric gate and the owner's review decide.
+`just auto <topic> [shots]` runs `studio agent`: per shot the thinker picks the next tool (`check_still`,
+`edit_still`, `plan_motion`, `animate`, `finish`, `give_up`) from the results so far, and
+`src/nonsensical_studio/domain/agent/policy.py` decides which tools it may call (still before motion, no GPU time on
+a failing still, a budget per tool). A shot whose picked clip still passes the gate and has no owner label against it
+just finishes. Then render and thumbnail; shots left open go to `logs/<topic>-open.md`, every step to
+`logs/<topic>-agent.jsonl`. A plan the prompt lint blocks loses the risky clause or is planned again; the thinker's
+gate is never applied; the take judge stays off until it passes `just eval-gate`. Per-shot `"keep": [...]` in
+`animate.json` lists what the owner liked and must not change. It stops before upload.
 
 `research`, `era`, `think`, `judge-stills`, `animate` and `eval-gate` call the open model through Ollama (`ollama
 serve`, README "Open models"); nothing calls a paid API. `era` reads Wikipedia and Wikidata itself and cites only

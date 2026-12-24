@@ -24,7 +24,9 @@ prompts and shot plans are in [`projects/mike-headless-chicken/`](projects/mike-
 3. **Script and voice:** Chatterbox, cloned from your own voice, plus word timings from faster-whisper.
 4. **Stills:** FLUX paints several tries per shot; the still judge ranks them against the line and the era.
    Qwen-Image-Edit makes targeted fixes.
-5. **Think:** a planner writes each shot's motion prompt and the checks its judge must run.
+5. **Think:** a planner writes each shot's motion prompt and the checks its judge must run. With `just auto` the
+   thinker is an **agent**: per shot it checks and edits the still, plans, animates and gates, choosing each next
+   tool from the results until the shot passes or its budget is spent ([architecture](docs/architecture.md#the-agent)).
 6. **Animate:** Wan 2.2 image-to-video, best-of-N takes, then a metric gate (motion, subject shape with OWLv2 +
    SAM 2, drift, regrowth, restyle) and a vision judge that rates each problem 1 to 3.
 7. **Render:** timeline, crossfades, captions, music (ACE-Step) at -14 LUFS.
@@ -123,12 +125,12 @@ just animate <topic> [shots] --profile a14b
 just render <topic> --animated
 ```
 
-Or let it decide end to end, on this Mac, after `era` and `voice` (and `shots` for the tries): `just auto <topic>
-[shots]`. The still judge picks each shot's picture (never replacing one you labelled good), the thinker's plans go
-straight to `animate.json` (a clause a lesson's prompt lint flags is dropped, or the shot re-planned), Wan animates
-two takes a shot and the metric gate keeps the best (the open take judge stays off until it passes `just
-eval-gate`: it called a camera push-in a shape change), then it renders. It stops before upload, and the finished
-Short still needs your review (`just review` labels what it got wrong; the next run reads it).
+Or let it decide end to end, on this Mac, after `era`, `voice` and `shots`: `just auto <topic> [shots]` hands each
+shot to the thinker as an agent. It checks the still against the narration, the era and `refs/subject.png`, edits it
+until it passes, plans the motion, animates and gates, choosing each next step from the results, within a budget per
+shot. A shot whose clip still passes just finishes. Then it renders a draft with the thumbnail; shots it could not
+fix are listed in `logs/<topic>-open.md`. It stops before upload, and the finished Short still needs your review
+(`just review` labels what it got wrong; the next run reads it).
 
 ## Use it from your own repo
 

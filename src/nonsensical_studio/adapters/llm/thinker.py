@@ -48,3 +48,28 @@ Answer with only JSON: {{"prompt": str, "checks": [str], "risks": [str], "still_
 "gate": object | null}}"""
         plan: dict[str, Any] = ask_json(prompt, [still], kind="thinker", schema=plan_schema())
         return plan
+
+    def step(self, still: Path, state: Any, tools: dict[str, str], traits: str = "") -> dict[str, Any]:
+        """The agent's next action for one shot: one of the allowed tools, with an instruction (an edit to make, or
+        what the new motion prompt must fix) and a reason. The still is attached so it decides from the picture."""
+        from nonsensical_studio.domain.agent.policy import step_schema
+
+        listed = "\n".join(f"- {name}: {what}" for name, what in tools.items())
+        prompt = f"""You run one shot of an AI-animated YouTube Short until it is right, using tools. The shot's
+current still is attached (image 1).
+Narration over this shot: "{state.line}"
+Subject: {traits or "-"}
+Must not change (the owner liked these): {"; ".join(state.keep) or "-"}
+Project rules: {self.notes or "-"}
+Lessons from owner reviews:
+{chr(10).join(f"- {r}" for r in self.rules) or "-"}
+What you did so far (newest last):
+{chr(10).join(state.history) or "- nothing yet"}
+Tools you may call now:
+{listed}
+Pick the one tool that best fixes the most serious open problem. Read the last results: do not repeat an action
+that failed the same way; change the instruction. For edit_still, the instruction is a short image-edit sentence that
+names only what to change and says to keep everything else. For plan_motion, it is what the new prompt must fix.
+Answer with only JSON: {{"tool": str, "instruction": str, "why": str}}"""
+        answer: dict[str, Any] = ask_json(prompt, [still], kind="agent", schema=step_schema(list(tools)))
+        return answer
