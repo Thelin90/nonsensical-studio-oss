@@ -17,9 +17,10 @@ usage: python clip_score_worker.py CLIP.mp4 SOURCE.png [SUBJECT [REFERENCE.png]]
   scene stays low; a camera push-in moves both alike)
 - jitter: mean absolute second difference of the subject's mask area relative to frame 1, x100: smooth motion stays
   low, parts that change shape from frame to frame (ears flickering) score high
-- identity / identity_drop: DINOv2-small (Apache 2.0) cosine of the subject's crop (mask box) in the first, middle
-  and last frame to the REFERENCE picture's subject (default: the still); identity is the lowest, identity_drop the
-  fall from frame 1 to the lowest: the subject turning into another animal during the take
+- identity / identity_drop: only with REFERENCE (a project's refs/subject.png): DINOv2-small (Apache 2.0) cosine of
+  the subject's crop (mask box) in the first, middle and last frame to the reference's subject; identity is the
+  lowest, identity_drop the fall from frame 1 to the lowest: the subject turning into another animal during the take.
+  Without a reference it is not measured: a headless chicken's crop is not stable enough (good takes fell 0.3-0.5)
 """
 
 import json
@@ -149,7 +150,9 @@ def _crop(frame: np.ndarray, mask: np.ndarray) -> Image.Image | None:
     return Image.fromarray(cv2.cvtColor(frame[y0:y1, x0:x1], cv2.COLOR_BGR2RGB))
 
 
-def subject_scores(frames: list[np.ndarray], mags: list[np.ndarray], subject: str, reference: np.ndarray) -> dict:
+def subject_scores(
+    frames: list[np.ndarray], mags: list[np.ndarray], subject: str, reference: np.ndarray | None
+) -> dict:
     """grow, shrink, jitter, subject_motion, identity and identity_drop of the tracked subject (see the docstring
     at the top); {} when the subject is not found or too small to judge."""
     small = _small(frames)
@@ -169,6 +172,14 @@ def subject_scores(frames: list[np.ndarray], mags: list[np.ndarray], subject: st
             inside.append(float(mag[m].mean()))
             outside.append(float(mag[~m].mean()))
     subject_motion = float(np.mean(inside) / max(np.mean(outside), 1e-3)) if inside else 1.0
+    shape = {
+        "grow": round(float(rel.max()), 3),
+        "shrink": round(float(rel.min()), 3),
+        "jitter": round(jitter, 3),
+        "subject_motion": round(subject_motion, 3),
+    }
+    if reference is None:
+        return shape
     embedder = _embedder()
     ref_small = _small([reference])[0]
     ref_hits = find(ref_small, subject)
@@ -181,14 +192,7 @@ def subject_scores(frames: list[np.ndarray], mags: list[np.ndarray], subject: st
     for i in (0, len(frames) // 2, len(frames) - 1):
         crop = _crop(frames[i], masks[min(i, len(masks) - 1)])
         sims.append(float(_embed(embedder, crop) @ ref) if crop is not None else 0.0)
-    return {
-        "grow": round(float(rel.max()), 3),
-        "shrink": round(float(rel.min()), 3),
-        "jitter": round(jitter, 3),
-        "subject_motion": round(subject_motion, 3),
-        "identity": round(min(sims), 4),
-        "identity_drop": round(sims[0] - min(sims), 4),
-    }
+    return shape | {"identity": round(min(sims), 4), "identity_drop": round(sims[0] - min(sims), 4)}
 
 
 class Aesthetic(torch.nn.Module):
@@ -206,7 +210,7 @@ class Aesthetic(torch.nn.Module):
 def main() -> None:
     clip_path, source_path = sys.argv[1:3]
     subject = sys.argv[3] if len(sys.argv) > 3 else None
-    reference_path = sys.argv[4] if len(sys.argv) > 4 else source_path
+    reference_path = sys.argv[4] if len(sys.argv) > 4 else None
     frames = frames_of(clip_path)
     source = cv2.imread(source_path)
     if source is None:
@@ -252,8 +256,8 @@ def main() -> None:
         "sharpness": round(float(np.mean([sharpness(f) for f in sampled])) / max(sharpness(source), 1e-6), 3),
     }
     if subject:
-        reference = cv2.imread(reference_path)
-        if reference is None:
+        reference = cv2.imread(reference_path) if reference_path else None
+        if reference_path and reference is None:
             raise SystemExit(f"cannot read {reference_path}")
         scores |= subject_scores(frames, mags, subject, reference)
     print(json.dumps(scores))

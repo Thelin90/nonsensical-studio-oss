@@ -24,6 +24,7 @@ MAX_RESTYLE = 15.0
 # Identity drop = fall in DINOv2 similarity of the subject's crop to the reference from frame 1 (Stubby, 2026-12-24):
 # the take where the dog's ears changed shape and grew (owner: 0:06) dropped 0.36; the other 7 picked takes 0.00-0.15.
 # Mask-area jitter did not separate them (a good running dog 0.99, a calm good shot 1.3), so it is only reported.
+# Measured only for projects with refs/subject.png: on headless Mike, good takes fell 0.32-0.51 (eval-gate).
 MAX_IDENTITY_DROP = 0.25
 # Limb loss in crowds is NOT measured here: tracking people by mask area missed shot 18's missing arm
 # (people near the camera touch the frame edge, and an arm is a small share of a body). The judge checks it.
