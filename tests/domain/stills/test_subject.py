@@ -1,4 +1,4 @@
-from nonsensical_studio.domain.stills.subject import reference_shot, traits_text
+from nonsensical_studio.domain.stills.subject import reference_shot, trait_questions, traits_text, trusted, wrong_traits
 
 
 def test_traits_become_judge_rules():
@@ -14,3 +14,22 @@ def test_no_traits_no_rules():
 def test_reference_names_a_shot_or_a_file():
     assert reference_shot("2") == 2
     assert reference_shot("refs/subject.png") == 0
+
+
+def test_trait_questions_and_the_traits_a_still_gets_wrong():
+    traits = {"must": ["a stub tail"], "never": ["large upright bat ears"]}
+    assert trait_questions(traits) == {
+        "must_0": "Does the main animal have a stub tail?",
+        "never_0": "Does the main animal have or show large upright bat ears?",
+    }
+    assert wrong_traits(traits, {"must_0": False, "never_0": True}) == [
+        "missing a stub tail",
+        "has large upright bat ears",
+    ]
+    assert wrong_traits(traits, {"must_0": True, "never_0": False}) == []
+
+
+def test_only_questions_the_reference_answers_right_are_trusted():
+    questions = {"must_0": "stub tail?", "must_1": "slim legs?", "never_0": "long tail?", "never_1": "bat ears?"}
+    answers = {"must_0": True, "must_1": False, "never_0": False, "never_1": True}
+    assert trusted(questions, answers) == {"must_0": "stub tail?", "never_0": "long tail?"}

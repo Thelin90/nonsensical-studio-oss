@@ -18,6 +18,29 @@ def traits_text(traits: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def trait_questions(traits: dict[str, Any]) -> dict[str, str]:
+    """One yes/no question per trait, for the vision model. A question per trait is answered far more reliably than
+    one free-form judgement: on Stubby the still judge never flagged big upright ears or a long tail, and the DINOv2
+    likeness passed the wrong dog (it mostly sees colour), while per-trait questions caught both (2026-12-24)."""
+    must = {f"must_{i}": f"Does the main animal have {t}?" for i, t in enumerate(traits.get("must") or [])}
+    never = {f"never_{i}": f"Does the main animal have or show {t}?" for i, t in enumerate(traits.get("never") or [])}
+    return must | never
+
+
+def trusted(questions: dict[str, str], reference_answers: dict[str, Any]) -> dict[str, str]:
+    """Only the questions that the reference picture itself answers right: the 8B model failed 3 of 5 "must" traits
+    on Stubby's own reference, but answered every "never" trait right on it (2026-12-24)."""
+    expected = {k: k.startswith("must_") for k in questions}
+    return {k: q for k, q in questions.items() if reference_answers.get(k) is expected[k]}
+
+
+def wrong_traits(traits: dict[str, Any], answers: dict[str, Any]) -> list[str]:
+    """The traits a still gets wrong, from the answers to trait_questions."""
+    missing = [f"missing {t}" for i, t in enumerate(traits.get("must") or []) if answers.get(f"must_{i}") is False]
+    shown = [f"has {t}" for i, t in enumerate(traits.get("never") or []) if answers.get(f"never_{i}") is True]
+    return missing + shown
+
+
 def reference_shot(value: str) -> int:
     """The shot number a --reference value names, or 0 when it names a file (refs/subject.png, a photo)."""
     return int(value) if value.isdigit() else 0
