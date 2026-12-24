@@ -33,6 +33,7 @@ just render <topic> --animated
 just review <topic> "0:23 a third leg" -c limb_loss   # label the take that was on screen
 just review <topic> "0:15 wrong dog" -c wrong_subject --keep motion   # bad take, but keep its motion
 just eval-gate                 # every labelled take must still be called right
+just eval-agent                # the agent picks a right next tool in known situations (knowledge/agent_cases.yaml)
 ```
 
 `just auto <topic> [shots]` runs `studio agent`: per shot the thinker picks the next tool (`check_still`,

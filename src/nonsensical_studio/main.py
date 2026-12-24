@@ -795,6 +795,39 @@ def cmd_agent(a: argparse.Namespace) -> None:
     print(f"open shots: {len(open_shots)} (see {report}); every step: {log_path}")
 
 
+def cmd_eval_agent(a: argparse.Namespace) -> None:
+    """Does the thinker pick a right next tool in known situations (knowledge/agent_cases.yaml)? Logs the score per
+    thinker version to logs/agent_scores.jsonl; it must not fall before a release."""
+    import yaml
+
+    from nonsensical_studio.adapters.llm.llm import model
+    from nonsensical_studio.application.agent.eval_agent import eval_agent
+
+    path = ROOT / "knowledge" / "agent_cases.yaml"
+    if not path.exists():
+        raise SystemExit(f"no {path}: see docs/architecture.md, 'The agent', for the case format")
+    cases = yaml.safe_load(path.read_text()) or []
+    thinkers: dict[str, Any] = {}
+
+    def decide(state: Any, tools: dict[str, str], case: dict[str, Any]) -> dict[str, Any]:
+        repo = _project(case["project"])
+        thinker = thinkers.setdefault(case["project"], _thinker(repo))
+        still = repo.root / case["still"] if case.get("still") else repo.shot_path(state.shot)
+        choice: dict[str, Any] = thinker.step(still, state, tools, _subject_rules(repo))
+        return choice
+
+    rows, score = eval_agent(cases, decide)
+    for r in rows:
+        print(f"{'ok  ' if r['ok'] else 'MISS'} {r['id']}: picked {r['picked']} (expect {'/'.join(r['expect'])})"
+              f" {r['instruction'][:120]}")  # fmt: skip
+    print(f"agent: {sum(r['ok'] for r in rows)}/{len(rows)} right ({score:.0%})")
+    (ROOT / "logs").mkdir(exist_ok=True)
+    with (ROOT / "logs" / "agent_scores.jsonl").open("a") as f:
+        f.write(json.dumps({"model": model(), "score": score, "cases": len(rows),
+                            "misses": [r["id"] for r in rows if not r["ok"]],
+                            "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")  # fmt: skip
+
+
 def _thinker(repo: FsProject) -> Any:
     import yaml
 
@@ -1185,6 +1218,9 @@ def main() -> None:
     bench.add_argument("models", nargs="*", default=["flux", "voice", "whisper", "music"])
     bench.add_argument("--tag", default="baseline", help="label for this run, e.g. baseline or flux-worker")
     bench.set_defaults(fn=cmd_bench)
+    sub.add_parser("eval-agent", help="does the thinker pick a right tool in known situations?").set_defaults(
+        fn=cmd_eval_agent
+    )
     ev = sub.add_parser("eval-gate", help="re-check gate + judge on every labelled take -> docs/gate-results.md")
     ev.add_argument("projects", nargs="*")
     ev.add_argument("--no-judge", action="store_true")

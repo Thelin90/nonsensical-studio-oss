@@ -105,6 +105,11 @@ lake-ui *args:
     {{studio}} lake-ui "$@"
 
 # re-check metric gate + judge on every labelled take of every project -> docs/gate-results.md (red = stop)
+# does the thinker, as an agent, pick a right next tool in known situations (knowledge/agent_cases.yaml)?
+eval-agent:
+    @mkdir -p logs
+    {{studio}} eval-agent 2>&1 | tee logs/eval-agent.log
+
 eval-gate *args:
     @mkdir -p logs
     {{studio}} eval-gate "$@" 2>&1 | tee logs/eval-gate.log
