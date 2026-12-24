@@ -20,8 +20,8 @@ def traits_text(traits: dict[str, Any]) -> str:
 
 def trait_questions(traits: dict[str, Any]) -> dict[str, str]:
     """One yes/no question per trait, for the vision model. A question per trait is answered far more reliably than
-    one free-form judgement: on Stubby the still judge never flagged big upright ears or a long tail, and the DINOv2
-    likeness passed the wrong dog (it mostly sees colour), while per-trait questions caught both (2026-12-24)."""
+    one free-form judgement: on a dog subject the still judge never flagged big upright ears or a long tail, and DINOv2
+    likeness passed the wrong dog (it mostly sees colour), while a per-trait question caught the ears (2026-12-24)."""
     must = {f"must_{i}": f"Does the main animal have {t}?" for i, t in enumerate(traits.get("must") or [])}
     never = {f"never_{i}": f"Does the main animal have or show {t}?" for i, t in enumerate(traits.get("never") or [])}
     return must | never
@@ -29,7 +29,7 @@ def trait_questions(traits: dict[str, Any]) -> dict[str, str]:
 
 def trusted(questions: dict[str, str], reference_answers: dict[str, Any]) -> dict[str, str]:
     """Only the questions that the reference picture itself answers right: the 8B model failed 3 of 5 "must" traits
-    on Stubby's own reference, but answered every "never" trait right on it (2026-12-24)."""
+    on a dog's own reference, and one "never" trait fired even on the real photo (2026-12-24)."""
     expected = {k: k.startswith("must_") for k in questions}
     return {k: q for k, q in questions.items() if reference_answers.get(k) is expected[k]}
 

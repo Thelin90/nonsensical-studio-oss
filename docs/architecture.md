@@ -246,7 +246,7 @@ flowchart TD
   Add a case whenever the owner finds the agent took a wrong turn.
 - **Trait questions decide the subject:** with `refs/subject.yaml`, `check_still` asks the vision model one yes/no
   question per `must` and `never` trait, and keeps only the questions the reference picture itself answers right (on
-  Stubby the 8B model failed 3 of 5 `must` traits on the reference, and "boxer face" fired even on the real photo).
+  a dog subject the 8B model failed 3 of 5 `must` traits on the reference, and "boxer face" fired even on the real photo).
   "Ears standing straight up" flagged 8 of 9 wrong stills that the still judge and the DINOv2 likeness (which mostly
   sees colour) had passed. A still with a wrong trait fails; the likeness score is then only reported.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
