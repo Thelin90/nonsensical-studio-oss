@@ -15,3 +15,7 @@ class ClipScore:
     shrink: float = 1.0  # smallest subject area over the clip / area in frame 1
     peak_motion: float = 1.0  # mean over frames of the 99th percentile of flow: frozen shots stay below ~0.3
     restyle: float = 0.0  # |saturation change| frame 0 -> 6 (0-255): a model repainting the still (FastWan +30)
+    jitter: float = 0.0  # mean |second difference| of the subject's mask area x100 (reported, not gated yet)
+    subject_motion: float = 1.0  # flow inside the subject's mask / flow outside it
+    identity: float = 1.0  # lowest DINOv2 similarity of the subject's crop to the reference picture
+    identity_drop: float = 0.0  # fall in that similarity from frame 1: the subject turning into another animal

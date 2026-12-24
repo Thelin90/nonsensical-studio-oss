@@ -175,6 +175,10 @@ flowchart TD
 | aesthetic | LAION aesthetic predictor on CLIP ViT-L/14 | ranking |
 | sharpness | Laplacian variance relative to the still | ranking |
 | grow / shrink | subject found with OWLv2 (`subject.txt`), tracked with SAM 2.1 tiny; mask area vs frame 1 | morph (1.81x), sinking (0.14x); a real wing flap stays at 1.5x |
+| identity_drop | DINOv2 crop of the tracked subject in the first, middle and last frame vs `refs/subject.png`; fall from frame 1 | the subject turning into another look (ears changing shape: 0.36; good takes 0.00-0.15) |
+| subject_motion, jitter | flow inside vs outside the subject's mask; second difference of its mask area | reported for the agent and the owner; not gated until labels separate them |
+
+The flow is computed once per take and reused; SAM 2 tracks on the Mac's GPU (65 s per take before, 26-53 s now).
 
 **Judge verdicts:** each issue gets a category (`domain/animation/takes.CATEGORIES`) and a severity:
 - 3 means a casual viewer would notice it on a phone, and fails the take;

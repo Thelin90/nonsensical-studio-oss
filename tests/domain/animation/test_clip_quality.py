@@ -29,3 +29,10 @@ def test_gate_limits_let_a_subject_go_partly_behind_someone() -> None:
     )
     assert problems(tug) == ["the subject changed shape (shrank to 0.59x)"]
     assert problems(tug, {"min_shrink": 0.5}) == []
+
+
+def test_gate_catches_the_subject_turning_into_another_look():
+    ok = dict(regrowth=0.0, head=0.0, motion=0.2, drift=0.9, aesthetic=6.0, sharpness=0.5, peak_motion=1.5)
+    assert problems(ClipScore(**ok, identity_drop=0.15)) == []
+    assert any("another look" in p for p in problems(ClipScore(**ok, identity_drop=0.36)))
+    assert problems(ClipScore(**ok, identity_drop=0.36), {"max_identity_drop": 0.4}) == []

@@ -408,7 +408,8 @@ def _scorer(repo: FsProject) -> ClipScorer:
 
     subject_file = repo.root / "subject.txt"  # what to track for shape changes, e.g. "a white chicken"
     subject = subject_file.read_text().strip() if subject_file.exists() else None
-    return timed(WorkerClipScorer(subject), "clip-scorer")
+    ref = repo.root / "refs" / "subject.png"
+    return timed(WorkerClipScorer(subject, ref if ref.exists() else None), "clip-scorer")
 
 
 def _judge(repo: FsProject) -> ClipJudge:
