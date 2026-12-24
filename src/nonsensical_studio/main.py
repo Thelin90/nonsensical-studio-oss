@@ -759,7 +759,8 @@ def cmd_agent(a: argparse.Namespace) -> None:
 
     def plan_motion(st: ShotState, instruction: str) -> str:
         current = repo.animation_prompts().get(st.shot, "")
-        plan, risky = _plan(repo, thinker, st.shot, st.line, current, instruction)
+        keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""  # what the owner liked stays in the motion
+        plan, risky = _plan(repo, thinker, st.shot, st.line, current, instruction + keep)
         if risky:
             return f"plan still risky ({'; '.join(risky)}): not applied"
         _apply_plan(repo.root / "animate.json", st.shot, plan)
