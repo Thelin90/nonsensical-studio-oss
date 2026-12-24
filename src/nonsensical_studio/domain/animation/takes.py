@@ -34,6 +34,11 @@ def take_key(prompt: str, still: bytes, frames: int, profile: str = "") -> str:
     return hashlib.sha1(prompt.encode() + b"\0" + still + b"\0" + str(frames).encode() + extra).hexdigest()[:8]
 
 
+# What a take can be good at on its own (owner, 2026-12-24: "the running dog in terms of motion is perfect, so even
+# if the dog is wrong, from a motion perspective it is a good anchor"). A label may keep some aspects of a bad take.
+ASPECTS = ("motion", "identity", "composition", "action", "look")
+
+
 def latest(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """clip -> its take record, with the newest pick flag and label folded in."""
     takes: dict[str, dict[str, Any]] = {}
@@ -51,6 +56,7 @@ def latest(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             record.update({k: v for k, v in e.items() if k in ("scores", "problems", "judge")})
         elif e["event"] == "label":
             record["label"], record["note"] = e["category"], e.get("note", "")
+            record["keep"] = e.get("keep", [])  # aspects the owner wants kept, e.g. ["motion"]
             record["by"] = e.get("by", "human")
     return takes
 
@@ -69,7 +75,13 @@ def preference_pairs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         side = "good" if t["label"] == "good" else "bad"
         by_shot.setdefault(t["shot"], {"good": [], "bad": []})[side].append(t)
     return [
-        {"shot": shot, "chosen": g["clip"], "rejected": b["clip"], "why": b["label"]}
+        {
+            "shot": shot,
+            "chosen": g["clip"],
+            "rejected": b["clip"],
+            "why": b["label"],
+            "rejected_keeps": b.get("keep", []),
+        }  # rejected_keeps: the bad take's kept aspects, not negative examples
         for shot, sides in by_shot.items()
         for g in sides["good"]
         for b in sides["bad"]

@@ -46,7 +46,7 @@ from nonsensical_studio.config import (
     prompt_files,
     query_files,
 )
-from nonsensical_studio.domain.animation.takes import CATEGORIES
+from nonsensical_studio.domain.animation.takes import ASPECTS, CATEGORIES
 from nonsensical_studio.domain.render.mismatches import caption_mismatches
 from nonsensical_studio.domain.script.sentences import split_sentences
 from nonsensical_studio.models.research.topic import ScoredTopic
@@ -659,6 +659,7 @@ def cmd_review(a: argparse.Namespace) -> None:
     if not picked:
         raise SystemExit(f"shot {shot:02d} has no picked take in takes/manifest.jsonl")
     event = {"event": "label", "clip": picked[-1]["clip"], "shot": shot, "category": a.category}
+    event |= {"keep": a.keep} if a.keep else {}
     repo.append_take_event(event | {"note": a.note, "by": "human"})
     print(f"shot {shot:02d} ({Path(picked[-1]['clip']).name}) labelled {a.category}: {note}")
 
@@ -750,7 +751,8 @@ def cmd_agent(a: argparse.Namespace) -> None:
         return f"new prompt: {plan['prompt']}"
 
     def animate(st: ShotState, _: str) -> str:
-        report = animate_shots(repo, animator, scorer, [st.shot], a.candidates, frames, None, a.profile)
+        first = st.motion_seed or 1
+        report = animate_shots(repo, animator, scorer, [st.shot], a.candidates, frames, None, a.profile, first)
         st.clip_ok = any("using seed" in r for r in report)
         return " | ".join(r.split(": ", 1)[-1] for r in report)
 
@@ -778,6 +780,10 @@ def cmd_agent(a: argparse.Namespace) -> None:
         keep = entry.get("keep", []) if isinstance(entry, dict) else []
         planned = shot in repo.animation_prompts()
         state = ShotState(shot, lines[shot - 1], keep, planned=planned, clip_ok=planned and clip_ok(shot))
+        picked = [t for t in latest(repo.take_events()).values() if t.get("shot") == shot and t.get("picked")]
+        if picked and "motion" in picked[-1].get("keep", []):  # owner: keep this take's motion, fix the rest
+            state.motion_seed = int(picked[-1].get("seed", 1))
+            state.keep.append(f"the motion of the current clip (same prompt, seed {state.motion_seed})")
         outcome = run_shot(state, decide, tools, log)
         print(f"shot {shot:02d}: {outcome}")
         if outcome != "finished":
@@ -1152,6 +1158,7 @@ def main() -> None:
     review.add_argument("note", help="'m:ss what is wrong' (time of the animated short)")
     review.add_argument("-c", "--category", required=True, choices=CATEGORIES)
     review.add_argument("--shot", type=int, help="label this shot instead of the one at the time")
+    review.add_argument("--keep", nargs="+", choices=ASPECTS, help="what is good in this take and must stay")
     stills = add("stills-check", cmd_stills_check, "same subject in every still? (identity to a reference still)")
     stills.add_argument("--reference", default="", help="shot number or picture (default refs/subject.png)")
     stills.add_argument("--image", help="with --label: label this picture instead of the shot's current still")

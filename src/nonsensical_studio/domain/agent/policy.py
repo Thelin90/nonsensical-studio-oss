@@ -31,6 +31,7 @@ class ShotState:
     spent: dict[str, int] = field(default_factory=dict)
     history: list[str] = field(default_factory=list)  # one line per step: tool, instruction, result
     done: str = ""  # "finished" or "gave up: ..."
+    motion_seed: int = 0  # the owner kept this take's motion: reuse its prompt and seed, never re-plan
 
 
 def allowed(s: ShotState) -> list[str]:
@@ -46,6 +47,8 @@ def allowed(s: ShotState) -> list[str]:
         tools = ["finish", "plan_motion", "edit_still"]
     else:
         tools = ["animate", "plan_motion", "edit_still"]
+    if s.motion_seed:  # a new prompt would lose the motion the owner kept
+        tools = [t for t in tools if t != "plan_motion"]
     return [t for t in tools if t in left or t not in BUDGET] + ["give_up"]
 
 

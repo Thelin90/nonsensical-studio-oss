@@ -226,6 +226,10 @@ flowchart TD
   subject traits (`refs/subject.yaml`) and the thinker lessons.
 - **One heavy model at a time:** the thinker unloads after every answer (`LLM_KEEP_ALIVE=0`) before Wan or Qwen-Edit
   loads.
+- **Keep the good part of a bad take.** A label can keep aspects of a take (`--keep motion`; also `identity`,
+  `composition`, `action`, `look`). When the picked take's motion is kept, the agent may not re-plan that shot.
+  It fixes the still and re-animates with the same prompt and seed, which tends to move the same way.
+  Preference pairs carry `rejected_keeps`, so a later DPO round doesn't learn against the kept aspect.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 

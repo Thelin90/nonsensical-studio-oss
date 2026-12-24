@@ -27,3 +27,8 @@ def test_a_spent_budget_removes_the_tool():
 
 def test_the_schema_only_offers_allowed_tools():
     assert step_schema(["edit_still", "give_up"])["properties"]["tool"]["enum"] == ["edit_still", "give_up"]
+
+
+def test_a_kept_motion_is_never_re_planned():
+    s = ShotState(4, "line", still_ok=True, planned=True, motion_seed=1)
+    assert "plan_motion" not in allowed(s) and "animate" in allowed(s)

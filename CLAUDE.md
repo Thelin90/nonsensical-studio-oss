@@ -31,6 +31,7 @@ just think <topic> [shots]     # writes shot_plans.json; --apply also writes the
 just animate <topic> [shots]   # takes, metric gate, judge
 just render <topic> --animated
 just review <topic> "0:23 a third leg" -c limb_loss   # label the take that was on screen
+just review <topic> "0:15 wrong dog" -c wrong_subject --keep motion   # bad take, but keep its motion
 just eval-gate                 # every labelled take must still be called right
 ```
 
