@@ -245,6 +245,11 @@ flowchart TD
   `{id, project, shot, still_ok, planned, clip_ok, motion_seed, keep, history: ["1. animate() -> barely moves"], expect: [plan_motion], forbid: [...]}`. `forbid` lists words the
   instruction must not contain: in a pilot the agent copied a headless chicken's "white feathered figure" from a lesson
   into a dog's still edit, so lessons are now marked as coming from other subjects. Add a case whenever the owner finds the agent took a wrong turn.
+- **Trait questions decide the subject:** with `refs/subject.yaml`, `check_still` asks the vision model one yes/no
+  question per `must` and `never` trait, and keeps only the questions the reference picture itself answers right (on
+  a dog subject the 8B model failed 3 of 5 `must` traits on the reference, and "boxer face" fired even on the real photo).
+  "Ears standing straight up" flagged 8 of 9 wrong stills that the still judge and the DINOv2 likeness (which mostly
+  sees colour) had passed. A still with a wrong trait fails; the likeness score is then only reported.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 
