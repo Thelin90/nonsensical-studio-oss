@@ -21,6 +21,11 @@ MIN_PEAK_MOTION = 0.3
 # text-to-video) repaints the watercolour still into a glossy picture with another dog by frame 5 (+30.4, +31.6);
 # 16 base-Wan takes on Stubby and Mike stay within 0.3-5.8. CLIP drift missed it (same scene, same meaning).
 MAX_RESTYLE = 15.0
+# Identity drop = fall in DINOv2 similarity of the subject's crop to the reference from frame 1 (Stubby, 2026-12-24):
+# the take where the dog's ears changed shape and grew (owner: 0:06) dropped 0.36; the other 7 picked takes 0.00-0.15.
+# Mask-area jitter did not separate them (a good running dog 0.99, a calm good shot 1.3), so it is only reported.
+# Measured only for projects with refs/subject.png: on headless Mike, good takes fell 0.32-0.51 (eval-gate).
+MAX_IDENTITY_DROP = 0.25
 # Limb loss in crowds is NOT measured here: tracking people by mask area missed shot 18's missing arm
 # (people near the camera touch the frame edge, and an arm is a small share of a body). The judge checks it.
 
@@ -55,6 +60,8 @@ def problems(score: ClipScore, limits: dict[str, float] | None = None) -> list[s
         found.append(f"the subject changed shape (shrank to {score.shrink:.2f}x)")
     if score.peak_motion < min_peak:
         found.append(f"nothing really moves (peak motion {score.peak_motion:.2f})")
+    if score.identity_drop > lim.get("max_identity_drop", MAX_IDENTITY_DROP):
+        found.append(f"the subject turned into another look (identity fell {score.identity_drop:.2f})")
     return found
 
 

@@ -23,6 +23,7 @@ CATEGORIES = (
     "blur",
     "chaos",
     "caption",
+    "wrong_subject",  # the recurring subject does not look like its reference (Stubby, owner 2026-12-24)
     "unnatural_hands",  # hands or arms move in ways a person cannot (Stubby gas run, base take, owner 2026-12-13)
 )
 
