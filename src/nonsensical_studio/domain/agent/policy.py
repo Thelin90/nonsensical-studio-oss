@@ -49,6 +49,8 @@ def allowed(s: ShotState) -> list[str]:
         # a still the checks passed is not edited again until a take shows a problem (eval-agent, 2026-12-24: the
         # 8B kept re-editing passing stills instead of animating or re-planning)
         tools = ["animate", "plan_motion"] + (["edit_still"] if look_failed(s) else [])
+        if s.history and " plan_motion(" in s.history[-1]:  # a fresh plan is tried before planning again (2026-12-24:
+            tools = ["animate"]  # the 8B re-planned three times to fix a still detail no motion prompt can fix)
     if s.motion_seed:  # a new prompt would lose the motion the owner kept
         tools = [t for t in tools if t != "plan_motion"]
     return [t for t in tools if t in left or t not in BUDGET] + ["give_up"]
