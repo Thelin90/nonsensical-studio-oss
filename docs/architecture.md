@@ -252,10 +252,15 @@ flowchart TD
   sees colour) had passed. A still with a wrong trait fails; the likeness score is then only reported.
 - **Edits start from the run's still:** each `edit_still` on a shot edits the still the run began with (kept as
   `edits/NN-agent-start.png`), with a new seed. Stacked edits drifted the colours and kept the wrong ears.
-- **Edits change only the subject:** the edit is blended into the run's still, taking the subject in both
+- **Edits change only the subject:** the edit is blended into the shot's original (`edits/NN-agent-origin.png`, the
+  still before the agent's first edit), taking the subject in both
   pictures and the changes inside its original box (SAM 2.1 masks, `adapters/stills/edit_blend.py`). The scene keeps
   its original quality; a whole-picture edit drifted soft or grainy shot to shot. The full edit is kept as
   `edits/NN-agent-editN-full.png`; `blend_edits: false` in `refs/subject.yaml` turns blending off.
+- **Scene quality is checked:** `check_still` compares the still's sharpness with its original's. Outside 1.5x either
+  way, it blends the still into the original (kept whole as `edits/NN-whole-*.png`) and re-animates. A blend taking
+  over half the picture marks a new still, which becomes the original.
+- **The agent animates at 576x1024** (`a14b-576`): the 480p profile morphed free hands between frames.
 - **Words the traits rule out of motion are dropped:** `refs/subject.yaml` can list `avoid_in_motion` (such as
   `tail`); a plan's clause naming one is dropped. A lesson alone did not stop the 8B writing "stub tail wags once",
   which grew a long tail.

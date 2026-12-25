@@ -1,6 +1,6 @@
 import numpy as np
 
-from nonsensical_studio.domain.stills.edit_blend import blend, edit_region
+from nonsensical_studio.domain.stills.edit_blend import blend, edit_region, quality_drifted, sharpness
 
 
 def _mask(h: int, w: int, y0: int, y1: int, x0: int, x1: int) -> np.ndarray:
@@ -28,3 +28,15 @@ def test_blend_keeps_the_original_outside_the_mask() -> None:
     out = blend(original, edited, alpha)
     assert out[0, 0, 0] == 200 and out[1, 1, 0] == 105 and out[3, 3, 0] == 10
     assert out.dtype == np.uint8
+
+
+def test_sharpness_is_higher_for_detail() -> None:
+    flat = np.full((8, 8), 100, np.uint8)
+    checker = (np.indices((8, 8)).sum(0) % 2 * 255).astype(np.uint8)
+    assert sharpness(flat) == 0.0 < sharpness(checker)
+
+
+def test_quality_drifted_outside_the_band() -> None:
+    assert not quality_drifted(1000, 1180)  # a mild change stays
+    assert quality_drifted(808, 282)  # softer after a whole-picture edit
+    assert quality_drifted(312, 3455)  # grainier after a whole-picture edit
