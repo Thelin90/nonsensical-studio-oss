@@ -25,7 +25,10 @@ def run_shot(state: ShotState, decide: Decide, tools: dict[str, Tool], log: Call
         elif tool == "give_up":
             state.done = result = f"gave up: {instruction}"
         else:
-            result = tools[tool](state, instruction)
+            try:
+                result = tools[tool](state, instruction)
+            except Exception as e:  # a failed tool is one failed step, so the other shots still run
+                result = f"error: {type(e).__name__}: {str(e)[-200:]}"
         record(state, tool, instruction, result)
         log({"shot": state.shot, "tool": tool, "instruction": instruction, "why": choice.get("why", ""),
              "result": result})  # fmt: skip
