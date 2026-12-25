@@ -5,6 +5,9 @@ from pathlib import Path
 
 from nonsensical_studio.config import VIDEO_GEN_DIR, tool_env
 
+# A take runs up to an hour; a worker swapped out under memory pressure once sat 14 hours without output.
+TAKE_TIMEOUT_S = 3 * 3600
+
 WORKER = Path(__file__).with_name("wan_worker.py")
 WORKER_14B = Path(__file__).with_name("wan14b_worker.py")
 STYLE = "watercolour and ink illustration that comes alive, gentle natural motion, slow camera push-in, same style"
@@ -48,7 +51,7 @@ class WanAnimator:
             str(frames), str(self.steps), str(self.width), str(self.height), str(self.guidance),
             str(self.cache), self.model, str(self.fps), *([str(self.anchor), self.anchor_mode] if self.anchor else []),
         ]  # fmt: skip
-        result = subprocess.run(cmd, env=tool_env(), capture_output=True, text=True)
+        result = subprocess.run(cmd, env=tool_env(), capture_output=True, text=True, timeout=TAKE_TIMEOUT_S)
         if result.returncode != 0 or not out.exists():
             raise RuntimeError(f"animation failed for {image.name}: {result.stderr[-800:]}")
 
@@ -60,7 +63,7 @@ class WanAnimator:
             str(python), str(WORKER_14B), str(image), f"{prompt}. {STYLE}", str(raw), str(seed),
             str(frames_at(frames, self.fps)), str(self.steps), str(self.width), str(self.height), str(self.fps),
         ]  # fmt: skip
-        result = subprocess.run(cmd, env=tool_env(), capture_output=True, text=True)
+        result = subprocess.run(cmd, env=tool_env(), capture_output=True, text=True, timeout=TAKE_TIMEOUT_S)
         if result.returncode != 0 or not raw.exists():
             raise RuntimeError(f"animation failed for {image.name}: {result.stderr[-800:]}")
         post = "scale=704:1280:flags=lanczos,minterpolate=fps=24:mi_mode=mci:mc_mode=aobmc:vsbmc=1"
