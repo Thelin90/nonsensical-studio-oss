@@ -3,6 +3,10 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.4.3
+Motion plans drop clauses naming a word in `refs/subject.yaml` `avoid_in_motion`, such as `tail`. A clip older than
+its still no longer counts as passing, so a re-edited still is animated again.
+
 ## v0.4.2
 Still edits start from the run's still and name the exact fix for every wrong trait seen. The planner reads the
 keep list, and a new plan is animated before the next one. A tool error is one failed step; a Wan take stops after
