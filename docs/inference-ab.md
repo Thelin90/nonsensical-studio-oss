@@ -27,6 +27,9 @@ Profiles live in `config.ANIMATE_PROFILES`; run one with `just animate <topic> 5
   take at 480p, 5.3x faster than base. It keeps the watercolour and colours (restyle 0.02) and the dog's face for
   most of the clip, but stretches him into a leggier, longer-muzzled dog by the end, and the upscale is soft
   (sharpness 0.32 vs the still). Closer than FastWan, not yet a replacement for base on the subject shots.
+- **A14B at 576x1024 (2026-12-25, `a14b-576`):** a walking figure's free hand changed shape frame to frame at 480p.
+  Same still, prompt and seed: 576x1024 scored sharpness 167 vs 124 and body jitter (p99 second difference) 157 vs
+  166, with a calmer hand; 8 steps at 480p was worse (188). 15 min of sampling a take. One seed: confirm on more.
 - **fastwan-anchor (one-frame latent repeated, t=757):** still repainted (restyle 22, glossy, another dog), so the
   start latent alone does not hold the style at 2 steps. Next: `fastwan-anchor-video`, the still VAE-encoded as a
   frozen clip (the latent the video VAE gives a static scene), queued. Its time was swap-bound (33 min vs 6.2 for
