@@ -42,3 +42,16 @@ def test_a_tool_that_is_not_allowed_is_refused_and_remembered():
     wants_gpu = iter([{"tool": "animate", "instruction": "", "why": ""}, {"tool": "give_up", "instruction": "x"}])
     assert run_shot(state, lambda s, t: next(wants_gpu), _tools([]), events.append) == "gave up: x"
     assert events[0]["result"].startswith("refused")
+
+
+def test_a_tool_error_is_one_failed_step():
+    calls, events = [], []
+    tools = _tools(calls)
+
+    def broken(s, _):
+        raise RuntimeError("animation failed for 04.png")
+
+    tools["check_still"] = broken
+    state = ShotState(4, "line")
+    assert run_shot(state, _first_allowed, tools, events.append).startswith("gave up")
+    assert events[0]["result"].startswith("error: RuntimeError: animation failed")
