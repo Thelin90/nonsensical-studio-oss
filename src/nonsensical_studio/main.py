@@ -700,6 +700,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     from nonsensical_studio.application.stills.judge_stills import judge_stills
     from nonsensical_studio.domain.agent.policy import ShotState
     from nonsensical_studio.domain.animation.clip_quality import problems
+    from nonsensical_studio.domain.animation.prompt_rules import drop_avoided
     from nonsensical_studio.domain.animation.takes import latest
     from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD
     from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
@@ -767,6 +768,8 @@ def cmd_agent(a: argparse.Namespace) -> None:
         current = repo.animation_prompts().get(st.shot, "")
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""  # what the owner liked stays in the motion
         plan, risky = _plan(repo, thinker, st.shot, st.line, current, instruction + keep)
+        if avoid := spec_traits.get("avoid_in_motion"):
+            plan["prompt"] = drop_avoided(plan["prompt"], avoid)
         if risky:
             return f"plan still risky ({'; '.join(risky)}): not applied"
         _apply_plan(repo.root / "animate.json", st.shot, plan)

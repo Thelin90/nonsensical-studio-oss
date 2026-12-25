@@ -1,4 +1,4 @@
-from nonsensical_studio.domain.animation.prompt_rules import drop_risky_clauses, lint
+from nonsensical_studio.domain.animation.prompt_rules import drop_avoided, drop_risky_clauses, lint
 
 
 def test_prompt_lint_flags_the_prompts_that_failed_on_mike() -> None:
@@ -21,3 +21,11 @@ def test_drop_risky_clauses_keeps_the_action_and_drops_the_wind() -> None:
     prompt = "Pershing lowers the medal to the dog while his gaze stays fixed, and a flag ripples in the breeze."
     assert drop_risky_clauses(prompt) == "Pershing lowers the medal to the dog while his gaze stays fixed."
     assert drop_risky_clauses("A strong wind blows across the field.") == ""
+
+
+def test_clauses_naming_an_avoided_word_are_dropped():
+    prompt = "The dog's head turns slightly right, ears stay folded, stub tail wags once; one soldier shifts weight."
+    assert (
+        drop_avoided(prompt, ["tail"])
+        == "The dog's head turns slightly right, ears stay folded, one soldier shifts weight."
+    )
