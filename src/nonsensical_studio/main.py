@@ -787,6 +787,8 @@ def cmd_agent(a: argparse.Namespace) -> None:
         picked = [t for t in latest(repo.take_events()).values() if t.get("shot") == shot and t.get("picked")]
         if not picked or not repo.clip_path(shot).exists():
             return False
+        if repo.clip_path(shot).stat().st_mtime < repo.shot_path(shot).stat().st_mtime:
+            return False  # the still changed after the clip was made: a cached score was against the old still
         take = picked[-1]
         if take.get("label") not in (None, "good"):
             return False
