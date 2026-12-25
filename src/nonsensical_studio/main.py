@@ -752,6 +752,11 @@ def cmd_agent(a: argparse.Namespace) -> None:
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
         text = instruction + keep + " Picture 2 shows exactly how the subject must look."
         seed = st.spent.get("edit_still", 0) + 1
+        start = repo.edit_path(st.shot, "agent-start")  # every edit starts from the run's still: stacked edits drift
+        if seed == 1 or not start.exists():
+            shutil.copy(repo.shot_path(st.shot), start)
+        else:
+            shutil.copy(start, repo.shot_path(st.shot))
         edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
         built = " with the subject edit built from the traits" if wrong_now.get(st.shot) else ""
