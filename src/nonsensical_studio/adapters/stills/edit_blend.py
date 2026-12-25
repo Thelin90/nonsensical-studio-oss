@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 from nonsensical_studio.config import VIDEO_GEN_DIR, tool_env
-from nonsensical_studio.domain.stills.edit_blend import blend, edit_region
+from nonsensical_studio.domain.stills.edit_blend import blend, edit_region, sharpness
 
 WORKER = Path(__file__).with_name("edit_mask_worker.py")
 GROW, FEATHER = 15, 8  # px: cover the subject's outline, then fade into the original
@@ -34,3 +34,8 @@ def blend_edit(subject: str, original: Path, edited: Path) -> float:
         after = after.resize(before.size, Image.Resampling.LANCZOS)
     Image.fromarray(blend(np.asarray(before), np.asarray(after), alpha)).save(edited)
     return round(float(alpha.mean()), 3)
+
+
+def still_sharpness(path: Path) -> float:
+    """Sharpness of a still on its grey values."""
+    return sharpness(np.asarray(Image.open(path).convert("L")))

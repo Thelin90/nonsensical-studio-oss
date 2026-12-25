@@ -22,3 +22,18 @@ def blend(original: np.ndarray, edited: np.ndarray, alpha: np.ndarray) -> np.nda
     """Edited where alpha is 1, original where it is 0. alpha is [height, width] in 0..1."""
     a = alpha[..., None] if original.ndim == 3 else alpha
     return (edited.astype(np.float32) * a + original.astype(np.float32) * (1 - a)).round().astype(original.dtype)
+
+
+QUALITY_BAND = 1.5  # a still this many times sharper or softer than its original was redrawn as a whole picture
+
+
+def sharpness(gray: np.ndarray) -> float:
+    """Variance of the Laplacian: high for crisp detail and grain, low for a soft picture."""
+    g = gray.astype(np.float32)
+    lap = 4 * g[1:-1, 1:-1] - g[:-2, 1:-1] - g[2:, 1:-1] - g[1:-1, :-2] - g[1:-1, 2:]
+    return float(lap.var())
+
+
+def quality_drifted(original: float, still: float, band: float = QUALITY_BAND) -> bool:
+    """The still's sharpness left the band around its original's: the scene needs restoring."""
+    return not original / band <= still <= original * band

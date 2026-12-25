@@ -692,7 +692,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     domain/agent/policy.py decides which tools it may call. Then render and thumbnail; the owner reviews once."""
     import yaml
 
-    from nonsensical_studio.adapters.stills.edit_blend import blend_edit
+    from nonsensical_studio.adapters.stills.edit_blend import blend_edit, still_sharpness
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
     from nonsensical_studio.adapters.stills.still_identity import still_identity
     from nonsensical_studio.application.agent.run_agent import Tool, run_shot
@@ -703,6 +703,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     from nonsensical_studio.domain.animation.clip_quality import problems
     from nonsensical_studio.domain.animation.prompt_rules import drop_avoided
     from nonsensical_studio.domain.animation.takes import latest
+    from nonsensical_studio.domain.stills.edit_blend import quality_drifted
     from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD
     from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
 
@@ -733,7 +734,33 @@ def cmd_agent(a: argparse.Namespace) -> None:
         with log_path.open("a") as f:
             f.write(json.dumps(event | {"ts": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")
 
+    blending = spec_traits.get("blend_edits", True)
+
+    def origin(shot: int) -> Path:
+        """The shot's still before the agent's first edit: every edit blends into this scene."""
+        path, start = repo.edit_path(shot, "agent-origin"), repo.edit_path(shot, "agent-start")
+        if not path.exists():
+            shutil.copy(start if start.exists() else repo.shot_path(shot), path)
+        return path
+
+    def restore_scene(shot: int) -> str:
+        """A still redrawn as a whole picture (an older edit, or by hand) gets its original scene back."""
+        still, first = repo.shot_path(shot), origin(shot)
+        if not blending or not quality_drifted(still_sharpness(first), still_sharpness(still)):
+            return ""
+        whole = repo.edit_path(shot, f"whole-{time.strftime('%Y%m%d-%H%M%S')}")
+        shutil.copy(still, whole)
+        share = blend_edit(subject, first, still)
+        if share > 0.5:  # most of the picture changed: a new still, which becomes the original
+            shutil.copy(whole, still)
+            shutil.copy(still, first)
+            return "a new picture, kept as the original; "
+        return f"scene restored from the original still ({share:.0%} kept from the edit); "
+
     def check_still(st: ShotState, _: str) -> str:
+        restored = restore_scene(st.shot)
+        if restored:
+            st.clip_ok = False  # the clip was made from the old still
         still = repo.shot_path(st.shot)
         _, v = judge_stills({st.shot: still}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
         score = still_identity(subject, reference, [still])[still] if still != reference else 1.0
@@ -747,7 +774,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
         judged = "passes" if v.passed else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
-        return f"judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}"
+        return f"{restored}judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}"
 
     def edit_still(st: ShotState, instruction: str) -> str:
         if wrong_now.get(st.shot):  # a subject fix is built from the traits, not from free text
@@ -764,9 +791,9 @@ def cmd_agent(a: argparse.Namespace) -> None:
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
         built = " with the subject edit built from the traits" if wrong_now.get(st.shot) else ""
         blended = ""
-        if spec_traits.get("blend_edits", True):  # the scene stays at its original still's quality
+        if blending:  # the scene stays at its original still's quality
             shutil.copy(repo.shot_path(st.shot), repo.edit_path(st.shot, f"agent-edit{seed}-full"))
-            share = blend_edit(subject, repo.edit_path(st.shot, "agent-start"), repo.shot_path(st.shot))
+            share = blend_edit(subject, origin(st.shot), repo.shot_path(st.shot))
             blended = f", blended into the original ({share:.0%} from the edit)"
         return f"edited (seed {seed}){built}{blended}; the original is kept in edits/"
 
@@ -1219,7 +1246,7 @@ def main() -> None:
     animate.add_argument("--no-judge", action="store_true", help="metrics only, no vision judge")
     agent = add("agent", cmd_agent, "the thinker runs each shot as an agent until it passes, then render")
     agent.add_argument("shots", type=int, nargs="*")
-    agent.add_argument("--profile", default="a14b", choices=sorted(ANIMATE_PROFILES))
+    agent.add_argument("--profile", default="a14b-576", choices=sorted(ANIMATE_PROFILES))
     agent.add_argument("--candidates", type=int, default=2, help="takes per animate call")
     review = add("review", cmd_review, "label the take on screen at a time: review <p> '0:31 nothing moves' -c frozen")
     review.add_argument("note", help="'m:ss what is wrong' (time of the animated short)")
