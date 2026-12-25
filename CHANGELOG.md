@@ -3,6 +3,11 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.4.2
+Still edits start from the run's still and name the exact fix for every wrong trait seen. The planner reads the
+keep list, and a new plan is animated before the next one. A tool error is one failed step; a Wan take stops after
+three hours.
+
 ## v0.4.1
 `check_still` asks one yes/no question per trait in `refs/subject.yaml`, kept when the reference answers it right.
 Wrong traits get an edit built from the traits; a shot with a `keep` list keeps its scene. Agent cases can forbid
