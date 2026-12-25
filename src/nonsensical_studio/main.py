@@ -692,6 +692,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     domain/agent/policy.py decides which tools it may call. Then render and thumbnail; the owner reviews once."""
     import yaml
 
+    from nonsensical_studio.adapters.stills.edit_blend import blend_edit
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
     from nonsensical_studio.adapters.stills.still_identity import still_identity
     from nonsensical_studio.application.agent.run_agent import Tool, run_shot
@@ -762,7 +763,12 @@ def cmd_agent(a: argparse.Namespace) -> None:
         edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
         built = " with the subject edit built from the traits" if wrong_now.get(st.shot) else ""
-        return f"edited (seed {seed}){built}; the original is kept in edits/"
+        blended = ""
+        if spec_traits.get("blend_edits", True):  # the scene stays at its original still's quality
+            shutil.copy(repo.shot_path(st.shot), repo.edit_path(st.shot, f"agent-edit{seed}-full"))
+            share = blend_edit(subject, repo.edit_path(st.shot, "agent-start"), repo.shot_path(st.shot))
+            blended = f", blended into the original ({share:.0%} from the edit)"
+        return f"edited (seed {seed}){built}{blended}; the original is kept in edits/"
 
     def plan_motion(st: ShotState, instruction: str) -> str:
         current = repo.animation_prompts().get(st.shot, "")
