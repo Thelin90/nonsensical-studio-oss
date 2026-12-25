@@ -44,4 +44,9 @@ def test_only_questions_the_reference_answers_right_are_trusted():
 
 def test_a_subject_edit_names_the_traits_and_keeps_the_scene():
     text = subject_edit({"must": ["a stub tail"]}, ["has a long tail"])
-    assert "a stub tail" in text and "has a long tail" in text and "the scene" in text
+    assert "a stub tail" in text and "replace a long tail with a stub tail" in text and "the scene" in text
+
+
+def test_a_wrong_trait_leads_with_the_matching_must_trait():
+    text = subject_edit({"must": ["a stub tail", "small ears folded back"]}, ["has large ears standing straight up"])
+    assert text.startswith("Change only this: replace large ears standing straight up with small ears folded back")

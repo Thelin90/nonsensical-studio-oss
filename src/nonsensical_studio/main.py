@@ -736,7 +736,8 @@ def cmd_agent(a: argparse.Namespace) -> None:
         _, v = judge_stills({st.shot: still}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
         score = still_identity(subject, reference, [still])[still] if still != reference else 1.0
         wrong = wrong_traits(spec_traits, ask_traits(still, questions)) if questions else []
-        wrong_now[st.shot] = wrong
+        seen = wrong_now.get(st.shot, [])  # edits restart from the run's still, so each one fixes every trait seen
+        wrong_now[st.shot] = seen + [w for w in wrong if w not in seen]
         # with traits, they decide the subject: the likeness score mostly sees colour (it passed the wrong dog)
         same = not wrong if questions else score is not None and score >= threshold
         kept = bool(st.keep)  # the owner reviewed this shot and kept parts: their eye outranks the judge's on the scene
@@ -752,6 +753,11 @@ def cmd_agent(a: argparse.Namespace) -> None:
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
         text = instruction + keep + " Picture 2 shows exactly how the subject must look."
         seed = st.spent.get("edit_still", 0) + 1
+        start = repo.edit_path(st.shot, "agent-start")  # every edit starts from the run's still: stacked edits drift
+        if seed == 1 or not start.exists():
+            shutil.copy(repo.shot_path(st.shot), start)
+        else:
+            shutil.copy(start, repo.shot_path(st.shot))
         edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
         built = " with the subject edit built from the traits" if wrong_now.get(st.shot) else ""
@@ -759,7 +765,8 @@ def cmd_agent(a: argparse.Namespace) -> None:
 
     def plan_motion(st: ShotState, instruction: str) -> str:
         current = repo.animation_prompts().get(st.shot, "")
-        plan, risky = _plan(repo, thinker, st.shot, st.line, current, instruction)
+        keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""  # what the owner liked stays in the motion
+        plan, risky = _plan(repo, thinker, st.shot, st.line, current, instruction + keep)
         if risky:
             return f"plan still risky ({'; '.join(risky)}): not applied"
         _apply_plan(repo.root / "animate.json", st.shot, plan)
