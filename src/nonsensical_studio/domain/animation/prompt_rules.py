@@ -82,3 +82,11 @@ def drop_risky_clauses(prompt: str, headless: bool = False) -> str:
     clauses = re.split(r",\s*(?:and\s+|while\s+)?|;\s*", prompt.rstrip(". "))
     kept = [c for c in clauses if c.strip() and not blocking(c, headless)]
     return ", ".join(kept) + "." if kept and len(kept[0].split()) > 3 else ""
+
+
+def drop_avoided(prompt: str, avoid: list[str]) -> str:
+    """The prompt without clauses naming a word the subject's traits rule out of motion (refs/subject.yaml
+    `avoid_in_motion`): "stub tail wags once" grew a long tail although a lesson said to leave the tail out."""
+    clauses = re.split(r",\s*(?:and\s+|while\s+)?|;\s*", prompt.rstrip(". "))
+    kept = [c for c in clauses if c.strip() and not any(w.lower() in c.lower() for w in avoid)]
+    return ", ".join(kept) + "." if kept else prompt

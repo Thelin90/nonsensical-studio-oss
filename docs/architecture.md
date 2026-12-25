@@ -252,6 +252,9 @@ flowchart TD
   sees colour) had passed. A still with a wrong trait fails; the likeness score is then only reported.
 - **Edits start from the run's still:** each `edit_still` on a shot edits the still the run began with (kept as
   `edits/NN-agent-start.png`), with a new seed. Stacked edits drifted the colours and kept the wrong ears.
+- **Words the traits rule out of motion are dropped:** `refs/subject.yaml` can list `avoid_in_motion` (such as
+  `tail`); a plan's clause naming one is dropped. A lesson alone did not stop the 8B writing "stub tail wags once",
+  which grew a long tail.
 - **A new plan is animated before the next plan:** the 8B re-planned three times in a row to fix a still detail that
   no motion prompt can fix.
 - **The owner's keep outranks the judge:** on a shot with a `keep` list the owner has reviewed the scene, so the
