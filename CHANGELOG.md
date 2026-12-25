@@ -3,6 +3,11 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.4.4
+Still edits blend into the shot's original still, so only the subject changes. `check_still` restores the scene of
+a still whose sharpness drifted 1.5x from its original. The agent animates with `a14b-576`, a sharper profile with
+steadier hands.
+
 ## v0.4.3
 Motion plans drop clauses naming a word in `refs/subject.yaml` `avoid_in_motion`, such as `tail`. A clip older than
 its still no longer counts as passing, so a re-edited still is animated again.
