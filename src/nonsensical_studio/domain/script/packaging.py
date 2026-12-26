@@ -61,7 +61,7 @@ NUMBERS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "ei
 
 def counts(description: str, facts: list[str]) -> list[str]:
     """Every "<number> <noun>" in the description must match the era dossier's facts ("two presidents" vs three):
-    the phrase itself, or that many facts naming the noun ("three presidents" = Wilson, Harding, Coolidge events).
+    the phrase itself, or that many facts naming the noun ("three presidents" = three events naming a president).
     Pass the events' facts, not the myths: a myth's correction quotes the wrong count."""
     text = " ".join(facts).lower()
     found = []

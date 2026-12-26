@@ -14,7 +14,7 @@ voice topic:
     @mkdir -p logs
     {{studio}} voice {{topic}} 2>&1 | tee logs/{{topic}}-voice.log
 
-# pictures; e.g. `just shots emu-war --only 4 --tries 2`
+# pictures; e.g. `just shots <topic> --only 4 --tries 2`
 # research the story's era before the script and pictures: people and looks, places, dress, events, from
 # Wikipedia + Wikidata (free) -> projects/<topic>/era.json; --check validates it and every narration line's sources
 era topic *args:
@@ -39,12 +39,12 @@ shots topic *args:
     @mkdir -p logs
     {{studio}} shots {{topic}} {{args}} 2>&1 | tee logs/{{topic}}-shots.log
 
-# edit shots in place, e.g. remove Mike's head: `just edit mike-headless-chicken 1 4 7 --steps 8`
+# edit shots in place, e.g. remove a prop: `just edit <topic> 1 4 7 --steps 8`
 edit topic *args:
     @mkdir -p logs
     {{studio}} edit "$@" 2>&1 | tee logs/{{topic}}-edit.log
 
-# use an alternative picture: `just pick emu-war 4 2000`
+# use an alternative picture: `just pick <topic> 4 2000`
 pick topic shot seed:
     {{studio}} pick {{topic}} {{shot}} {{seed}}
 
@@ -61,20 +61,20 @@ animate topic *args:
     @mkdir -p logs
     {{studio}} animate "$@" 2>&1 | tee logs/{{topic}}-animate.log
 
-# owner review note -> label on the take on screen: `just review mike-headless-chicken "0:31 nothing moves" -c frozen`
+# owner review note -> label on the take on screen: `just review <topic> "0:31 nothing moves" -c frozen`
 review topic *args:
     {{studio}} review "$@"
 
-# same animal in every still, against refs/subject.png? `just stills-check sergeant-stubby`; owner label: `just stills-check sergeant-stubby --label 13 wrong_subject "another dog"`
+# same animal in every still, against refs/subject.png? `just stills-check <topic>`; owner label: `just stills-check <topic> --label 13 wrong_subject "another animal"`
 stills-check topic *args:
     {{studio}} stills-check "$@"
 
-# thinker: plan prompts, judge checks and still edits -> shot_plans.json: `just think mike-headless-chicken 5 9`
+# thinker: plan prompts, judge checks and still edits -> shot_plans.json: `just think <topic> 5 9`
 think topic *args:
     {{studio}} think "$@"
 
 # data lake: raw -> bronze (SCD2) -> processed -> feature store (SCD1), see docs/data-lake.md
-# `just lake`, `just lake mike-headless-chicken`, `just lake --retire <media_id> --reason "budget: old render"`
+# `just lake`, `just lake <topic>`, `just lake --retire <media_id> --reason "budget: old render"`
 lake *args:
     @mkdir -p logs
     {{studio}} lake "$@" 2>&1 | tee logs/lake.log

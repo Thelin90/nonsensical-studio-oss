@@ -51,7 +51,7 @@ def most_mentioned(text: str, titles: list[str], n: int) -> list[str]:
 
 
 def wikidata_dates(claims: dict[str, Any]) -> list[str]:
-    """'born 1916', 'died 1926-03-16': the date claims of one Wikidata item, cut to their stated precision."""
+    """'born 1900', 'died 1928-03-16': the date claims of one Wikidata item, cut to their stated precision."""
     out = []
     for prop, word in DATES.items():
         for claim in claims.get(prop) or []:

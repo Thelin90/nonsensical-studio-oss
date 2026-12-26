@@ -13,8 +13,8 @@ from typing import Any
 
 CATEGORIES = ("good", "head_regrowth", "shape_change", "frozen", "missing_action", "limb_loss", "intruder", "steam",
               "blur", "chaos", "caption",
-              "wrong_subject",  # the subject does not look like its reference (Stubby, owner 2026-12-24)
-              "unnatural_hands")  # hands or arms move as a person's cannot (Stubby, 2026-12-13)  # fmt: skip
+              "wrong_subject",  # the subject does not look like its reference (owner review)
+              "unnatural_hands")  # hands or arms move as a person's cannot (owner review)  # fmt: skip
 
 
 def take_key(prompt: str, still: bytes, frames: int, profile: str = "") -> str:
@@ -24,8 +24,8 @@ def take_key(prompt: str, still: bytes, frames: int, profile: str = "") -> str:
     return hashlib.sha1(prompt.encode() + b"\0" + still + b"\0" + str(frames).encode() + extra).hexdigest()[:8]
 
 
-# What a take can be good at on its own (owner, 2026-12-24: "the running dog in terms of motion is perfect, so even
-# if the dog is wrong, from a motion perspective it is a good anchor"). A label may keep some aspects of a bad take.
+# What a take can be good at on its own (owner: "the running animal in terms of motion is perfect, so even if the
+# animal is wrong, from a motion perspective it is a good anchor"). A label may keep some aspects of a bad take.
 ASPECTS = ("motion", "identity", "composition", "action", "look")
 
 

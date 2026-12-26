@@ -6,38 +6,36 @@ def test_era_dossier_needs_sources_and_every_line_tied_to_an_event() -> None:
         "events": [
             {
                 "id": "e1",
-                "date": "1918-04-20",
-                "place": "Seicheprey",
-                "people": ["Stubby"],
-                "fact": "wounded by grenade shrapnel",
+                "date": "1900-04-20",
+                "place": "Riverside",
+                "people": ["Rex"],
+                "fact": "crossed the river by ferry",
                 "certainty": "documented",
                 "sources": ["u"],
             }
         ],
-        "characters": [{"name": "Stubby", "look": "brindle bull terrier, white chest", "sources": ["u"]}],
-        "places": [
-            {"name": "Seicheprey", "show": ["muddy shell-torn trench"], "never": ["clean walls"], "sources": ["u"]}
-        ],
+        "characters": [{"name": "Rex", "look": "short-haired terrier, white chest", "sources": ["u"]}],
+        "places": [{"name": "Riverside", "show": ["muddy river bank"], "never": ["clean walls"], "sources": ["u"]}],
         "dress": [
             {
-                "who": "US soldiers 1918",
-                "show": ["olive drab wool, Brodie helmet"],
-                "never": ["red armbands"],
+                "who": "ferry crew 1900",
+                "show": ["navy wool coat, peaked cap"],
+                "never": ["hi-vis vests"],
                 "sources": ["u"],
             }
         ],
-        "mood": [{"where": "Seicheprey", "show": ["smoke and debris"], "sources": ["u"]}],
-        "myths": [{"claim": "made sergeant", "verdict": "legend", "say": "the story goes", "sources": ["u"]}],
-        "never": ["swastikas"],
+        "mood": [{"where": "Riverside", "show": ["smoke and debris"], "sources": ["u"]}],
+        "myths": [{"claim": "made captain", "verdict": "legend", "say": "the story goes", "sources": ["u"]}],
+        "never": ["plastic signs"],
         "lines": {"1": ["e1"]},
     }
     assert problems(era, 1) == []
     assert problems(era, 2) == ["line 2 is tied to no event (every line needs a sourced fact)"]
     assert "events: 'e1' has no source" in problems({**era, "events": [{**era["events"][0], "sources": []}]}, 1)
     brief = line_brief(era, 1)
-    assert "Stubby: brindle bull terrier, white chest" in brief["show"]
-    assert "muddy shell-torn trench" in brief["show"] and "smoke and debris" in brief["show"]
-    assert {"red armbands", "clean walls", "swastikas"} <= set(brief["never"])
+    assert "Rex: short-haired terrier, white chest" in brief["show"]
+    assert "muddy river bank" in brief["show"] and "smoke and debris" in brief["show"]
+    assert {"hi-vis vests", "clean walls", "plastic signs"} <= set(brief["never"])
 
 
 ERA = {
@@ -47,7 +45,7 @@ ERA = {
 
 
 def test_a_legend_needs_a_hedge() -> None:
-    lines = ["How does a dog outrank his owner?", "Caught by an officer, Stubby saluted.", "He was gassed.",
-             "Caught by an officer, Stubby, the story goes, saluted."]  # fmt: skip
+    lines = ["How does a cat outrank its owner?", "Caught by an officer, Rex saluted.", "He was soaked.",
+             "Caught by an officer, Rex, the story goes, saluted."]  # fmt: skip
     found = unhedged(ERA, lines)
     assert len(found) == 1 and found[0].startswith("line 2")

@@ -5,17 +5,17 @@ from nonsensical_studio.models.script.word import Word
 
 
 def test_split_sentences(narration: str) -> None:
-    assert split_sentences(narration) == ["So the army sent guns.", "The emus scattered fast.", "The emus won."]
+    assert split_sentences(narration) == ["So the town sent boats.", "The geese scattered fast.", "The geese won."]
 
 
 def test_one_line_per_picture_lets_sentences_share_a_shot() -> None:
-    narration = "So the army sent guns.\nThe emus scattered fast. The emus won."
-    assert split_sentences(narration) == ["So the army sent guns.", "The emus scattered fast. The emus won."]
-    assert spoken_text(narration) == "So the army sent guns. The emus scattered fast. The emus won."
+    narration = "So the town sent boats.\nThe geese scattered fast. The geese won."
+    assert split_sentences(narration) == ["So the town sent boats.", "The geese scattered fast. The geese won."]
+    assert spoken_text(narration) == "So the town sent boats. The geese scattered fast. The geese won."
 
 
 def test_sentence_start_needs_two_words_not_the_first_the(narration: str, words: list[Word]) -> None:
-    # regression: "the" inside "So the army" must not be taken as the start of "The emus scattered"
+    # regression: "the" inside "So the town" must not be taken as the start of "The geese scattered"
     starts = sentence_starts(split_sentences(narration), words)
     assert [words[i].text for i in starts] == ["So", "The", "The"]
     assert starts == [0, 5, 9]

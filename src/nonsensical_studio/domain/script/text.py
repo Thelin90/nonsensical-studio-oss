@@ -16,7 +16,7 @@ def _norm(text: str) -> list[str]:
 
 def misheard(script: str, heard: str) -> list[str]:
     """Script words the transcript does not contain in order: words the voice slurred or the listener would miss.
-    Stubby v3 (2026-12-13): the owner clone's 'shrapnel' came back as 'trapknell', 'outranking' as 'up ranking'."""
+    The owner clone's 'shrapnel' came back as 'trapknell', 'outranking' as 'up ranking'."""
     from difflib import SequenceMatcher
 
     want, got = _norm(script), _norm(heard)

@@ -45,5 +45,5 @@ def test_a_passing_still_is_edited_again_only_after_a_take_shows_a_problem():
 
 def test_a_fresh_plan_is_animated_before_planning_again():
     s = ShotState(1, "line", still_ok=True, planned=True)
-    record(s, "plan_motion", "", "new prompt: the dog blinks")
+    record(s, "plan_motion", "", "new prompt: the animal blinks")
     assert allowed(s) == ["animate", "give_up"]

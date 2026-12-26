@@ -11,7 +11,7 @@ def test_topic_schema_covers_the_topic_fields_and_the_count() -> None:
 
 
 def test_ytdlp_metadata_becomes_a_benchmark_video() -> None:
-    info = {"title": "A dog outranks his owner", "view_count": 1060614, "duration": 37, "upload_date": "20261222"}
+    info = {"title": "A cat outranks its owner", "view_count": 1060614, "duration": 37, "upload_date": "20261222"}
     v = to_video(info)
     assert (v.views, v.seconds, v.published) == (1060614, 37, "2026-12-22")
     assert to_video({}).published == ""

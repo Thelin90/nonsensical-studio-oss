@@ -2,13 +2,13 @@ from nonsensical_studio.domain.research.scoring import normalise, rank, rejectio
 from nonsensical_studio.models.research.topic import Topic, TopicSignals
 
 
-def topic(name: str = "Emu War", **kw: object) -> Topic:
+def topic(name: str = "Odd Law", **kw: object) -> Topic:
     signals = kw.pop("signals", TopicSignals())
     base: dict[str, object] = {
         "name": name,
         "wikipedia_title": name.replace(" ", "_"),
         "angle": "",
-        "hook_line": "Australia lost a war to birds.",
+        "hook_line": "A town banned whistling.",
         "title": name,
     }
     base.update(kw)
@@ -43,7 +43,7 @@ def test_off_brand_topic_rejected() -> None:
 
 
 def test_long_hook_rejected() -> None:
-    assert rejection(topic(hook_line="In the year 1932 the government of Western Australia decided")) is not None
+    assert rejection(topic(hook_line="In the year 1900 the council of a small coastal town decided")) is not None
 
 
 def test_rank_puts_used_and_rejected_last() -> None:

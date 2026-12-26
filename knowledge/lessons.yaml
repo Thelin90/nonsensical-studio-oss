@@ -1,7 +1,7 @@
 # Starter lessons: what reviews taught the pipeline, fed into the prompts of the thinker and the judges.
 # Add your own: every review note becomes a lesson (rule, roles, tags, and severity_rule for judges).
 - id: no-animal-words
-  rule: Words like bird, rooster or chicken bring Mike's head back. Say "the white feathered figure".
+  rule: Naming the animal brings a missing body part back. Describe it by its look instead ("the white figure").
   roles: [thinker]
   tags: [fragile_subject]
 - id: no-drawing-words
@@ -28,79 +28,79 @@
   roles: [judge]
   tags: []
 - id: judge-fused-figures
-  rule: Owner review of Stubby stills (2026-12-12).
-  severity_rule: A person whose body merges into a wall, sandbags, the ground or another figure, or who seems to grow out of the scenery, in ANY frame is severity 3.
+  rule: Owner review of stills.
+  severity_rule: A person whose body merges into a wall, a fence, the ground or another figure, or who seems to grow out of the scenery, in ANY frame is severity 3.
   roles: [judge]
   tags: []
 - id: judge-blowing-ground
-  rule: Wind made the ground flow sideways in every take of Mike shot 1; the judge rated it 2 (owner review 2026-12-10).
+  rule: Wind made the ground flow sideways in every take of a shot; the judge rated it 2 (owner review).
   severity_rule: Ground, dust, sand or other surfaces that stream, sweep or flow across the frame as if blown is severity 3 (category chaos), unless the checks ask for it.
   roles: [judge]
   tags: []
 - id: judge-tool-gripped
-  rule: The eyedropper floated beside the farmer's fingers in every take of Mike shot 9 (owner review 2026-12-10).
-  severity_rule: A tool that should be in someone's hand (an eyedropper, a pen, a cup) floating beside the fingers instead of gripped by them, or held in front of a closed fist with no finger wrapped around it, in any frame, is severity 3 (category missing_action).
+  rule: A held tool floated beside a person's fingers in every take of a shot (owner review).
+  severity_rule: A tool that should be in someone's hand (a spoon, a pen, a cup) floating beside the fingers instead of gripped by them, or held in front of a closed fist with no finger wrapped around it, in any frame, is severity 3 (category missing_action).
   roles: [judge]
   tags: []
 - id: judge-backwards-action
-  rule: Wan pulled a falling drop back up into the dropper (Mike shot 9, owner review 2026-12-11).
+  rule: Wan pulled a falling drop back up into the dropper (owner review).
   severity_rule: The frames are in time order. Liquid, drops, smoke or anything falling that moves upward against gravity, or an action that runs backwards (a drop shrinking back into a dropper, a pour flowing back into a cup), is severity 3 (category chaos). Liquid already falling in the FIRST frame that then shrinks, thins or pulls back into the tip is this backwards action, severity 3.
   roles: [judge]
   tags: []
 - id: judge-same-animal
-  rule: Stubby shot 1 seed 2 passed gate and judge, but the dog's ears and face changed over the take until he looked like another dog; the owner asked for the same dog breed through the whole Short (2026-12-12).
+  rule: A take passed gate and judge, but the animal's ears and face changed over the take until it looked like another animal; the owner asked for the same breed through the whole Short.
   severity_rule: The recurring animal must stay the same individual in every frame. Its breed, head shape, ear shape and set, muzzle, coat colour and markings changing between the FIRST and LAST frame is severity 3 (category shape_change).
   roles: [judge]
   tags: []
 - id: still-period-insignia
-  rule: Stubby (2026-12-13) shot 6 painted US WWI officers with red insignia; US WWI officers wore bronze or gilt "US" and branch cut-outs on the collar and rank on the shoulder loops. Put the era dossier's dress cues in every prompt.
-  severity_rule: Uniforms, insignia, armbands or flags in the wrong colour, place or style for the era dossier's date and country (for example red insignia or red armbands on US WWI soldiers; anything on the never-show list) is severity 3 (category period_wrong).
+  rule: A still painted officers with insignia in the wrong colour and place for their army and period. Put the era dossier's dress cues in every prompt.
+  severity_rule: Uniforms, insignia, armbands or flags in the wrong colour, place or style for the era dossier's date and country (for example insignia or armbands of the wrong colour for that army; anything on the never-show list) is severity 3 (category period_wrong).
   roles: [still-judge, thinker]
   tags: []
 - id: still-wrong-place
-  rule: Stubby shot 2 (Yale, 1917) read as an English college; the owner asked "is it not America?". Show the national cues from the era dossier (US flag, the Yale Bowl, doughboys drilling).
-  severity_rule: A place that does not read as the dossier's country and setting at first glance (an American scene that looks English, a French town that looks German) is severity 3 (category wrong_place).
+  rule: A still read as the wrong country; the owner asked where it was. Show the national cues from the era dossier (flags, landmarks, local dress).
+  severity_rule: A place that does not read as the dossier's country and setting at first glance (a scene from one country that looks like another) is severity 3 (category wrong_place).
   roles: [still-judge, thinker]
   tags: []
 - id: still-wrong-person
-  rule: Stubby's president picture did not match who was president when Stubby visited (Harding in 1921, Coolidge in 1924). Name the real person and their look from the era dossier.
-  severity_rule: A named real person shown who was not there at that date (the wrong president or general), or with the wrong age, look or rank, is severity 3 (category wrong_person).
+  rule: A still showed a leader who was not in office at the date of the line. Name the real person and their look from the era dossier.
+  severity_rule: A named real person shown who was not there at that date (the wrong leader or commander), or with the wrong age, look or rank, is severity 3 (category wrong_person).
   roles: [still-judge, thinker]
   tags: []
 - id: still-reference-identity
-  rule: "Stubby v2 (2026-12-13): the still judge flagged every dog as the wrong breed against the written description, including the four stills the owner approved (16/16 faults caught, 4/4 good stills blocked). The owner judges identity against the dog he approved (shot 10), so the judge now reads projects/<p>/refs/subject.png and the reference picture wins over the text."
+  rule: "The still judge flagged every animal as the wrong breed against the written description, including the four stills the owner approved (16/16 faults caught, 4/4 good stills blocked). The owner judges identity against the approved still, so the judge now reads projects/<p>/refs/subject.png and the reference picture wins over the text."
   severity_rule: The recurring animal or character looking like a different individual than the owner-approved reference picture (breed, build, size, coat colour, markings, ears or tail) is severity 3 (wrong_subject); differing only from the written description while matching the reference is not an issue.
   roles: [still-judge]
   tags: []
 - id: still-caption-action
-  rule: Stubby shots 5, 10 and 11 showed characters standing around instead of the line's action (catching a spy by the trousers, grenade shrapnel). Each still must show the line's action at its peak, without gore.
+  rule: Three stills showed characters standing around instead of the line's action. Each still must show the line's action at its peak, without gore.
   severity_rule: A picture that does not show the action its narration line describes (only the characters standing or posing) is severity 3 (category caption_mismatch).
   roles: [still-judge, thinker]
   tags: []
 - id: still-too-clean
-  rule: Stubby gas scenes (shots 7 and 8) looked clean and stable; the owner said it is a war and should look real. Use the dossier's mood cues (gas cloud, masks being pulled on, mud, debris, smoke).
-  severity_rule: A war, battle, gas attack or disaster scene that looks clean, calm and staged (spotless uniforms, neat walls, nobody reacting) is severity 3 (category too_clean).
+  rule: Battle scenes looked clean and stable; the owner asked for them to look real. Use the dossier's mood cues (mud, debris, smoke, people reacting).
+  severity_rule: A war, battle or disaster scene that looks clean, calm and staged (spotless uniforms, neat walls, nobody reacting) is severity 3 (category too_clean).
   roles: [still-judge, thinker]
   tags: []
 - id: judge-duplicate-object
-  rule: Stubby hook seed 2 passed the gate and judge, but the soldier lifted a helmet off while a helmet stayed on his head, and everyone else was frozen (owner, 2026-12-13).
-  severity_rule: An object taken off or picked up that is still also in its old place (a helmet lifted off while one stays on the head, a second hat, a duplicated tool) is severity 3 (category intruder). A busy scene where only one small thing moves and every other person and the animal stay frozen is severity 2 (category frozen).
+  rule: A hook take passed the gate and judge, but a person lifted a hat off while a hat stayed on their head, and everyone else was frozen (owner review).
+  severity_rule: An object taken off or picked up that is still also in its old place (a hat lifted off while one stays on the head, a duplicated tool) is severity 3 (category intruder). A busy scene where only one small thing moves and every other person and the animal stay frozen is severity 2 (category frozen).
   roles: [judge]
   tags: []
 - id: hook-two-motions
-  rule: "Stubby v1 hook (2026-12-13) moved one soldier's arm while the dog and every other soldier froze, and the owner called the whole Short \"still\". Every shot plan names the subject's own small motion plus at least one secondary motion (smoke, gas haze, soldiers shifting, flags), and the hook names at least two moving people or things. In shot 1 the subject's limbs still never move (Mike lesson): breathing, ears, head turn only."
+  rule: "A hook moved one person's arm while the animal and everyone else froze, and the owner called the whole Short \"still\". Every shot plan names the subject's own small motion plus at least one secondary motion (smoke, haze, people shifting, flags), and the hook names at least two moving people or things. The subject's limbs still never move: breathing, ears, head turn only."
   roles: [thinker]
   tags: []
 - id: opening-question-contradiction
-  rule: "Line 1 asks a question in 0-3 s and is contradicted by 6 s ('How does a stray dog outrank his owner?' then 'In 1917, legend says, one did.'; 'Australia lost a war. To birds.'). A statement of facts as line 1 is a warning in just plan."
+  rule: "Line 1 asks a question in 0-3 s and is contradicted by 6 s ('How does an animal outrank its owner?' then 'Long ago, legend says, one did.'). A statement of facts as line 1 is a warning in just plan."
   roles: [script]
   tags: []
 - id: hedge-legends
-  rule: "A line tied only to legend events (era.json certainty 'legend') must carry a hedge: 'the story goes', 'they say', 'legend says'. Stubby v3 draft said 'Caught by an officer, Stubby saluted.' though the dossier calls the salute legend; `just era --check` now fails such a line (domain/script/era.unhedged). Reported facts may be said plainly, but say 'they say' when a myth entry lists them."
+  rule: "A line tied only to legend events (era.json certainty 'legend') must carry a hedge: 'the story goes', 'they say', 'legend says'. A draft said 'Caught by an officer, the subject saluted.' though the dossier calls the salute legend; `just era --check` now fails such a line (domain/script/era.unhedged). Reported facts may be said plainly, but say 'they say' when a myth entry lists them."
   roles: [script]
   tags: []
 - id: count-the-subjects
-  rule: "Count the animals and heads (Stubby, 2026-12-14): a Qwen edit of shot 2 added a second black-and-white dog beside the crate, and fix-stills kept it because the judge listed fewer problems. A second dog, a second head, or any animal the line does not mention is fused_figures severity 3, even if the rest of the picture improved."
-  severity_rule: "Count the dogs and heads: a second dog, a second head, or any animal the line does not mention is fused_figures severity 3, even if the rest of the picture is good."
+  rule: "Count the animals and heads: a Qwen edit added a second animal beside the subject, and fix-stills kept it because the judge listed fewer problems. A second animal, a second head, or any animal the line does not mention is fused_figures severity 3, even if the rest of the picture improved."
+  severity_rule: "Count the animals and heads: a second animal, a second head, or any animal the line does not mention is fused_figures severity 3, even if the rest of the picture is good."
   roles: [still-judge, judge]
   tags: [subject]
