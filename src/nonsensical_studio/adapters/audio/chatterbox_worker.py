@@ -11,6 +11,9 @@ import torch
 import torchaudio
 from chatterbox.tts import ChatterboxTTS
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the package, for the shared hardware choice
+from nonsensical_studio.adapters.project.torch_runtime import DEVICE  # noqa: E402
+
 MAX_CHARS = 220  # long passages drift; voice a few sentences at a time
 PAUSE_SECONDS = 0.25
 
@@ -28,9 +31,8 @@ def chunks(text: str) -> list[str]:
 
 def main() -> None:
     text_file, reference, out, exaggeration, cfg = sys.argv[1:6]
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
     torch.manual_seed(int(sys.argv[6]) if len(sys.argv) > 6 else 7)  # same take for the same seed
-    model = ChatterboxTTS.from_pretrained(device=device)
+    model = ChatterboxTTS.from_pretrained(device=DEVICE)
     pause = torch.zeros(1, int(model.sr * PAUSE_SECONDS))
     parts = []
     for chunk in chunks(Path(text_file).read_text()):

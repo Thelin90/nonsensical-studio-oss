@@ -52,6 +52,7 @@ Tables never hold the bytes of a picture or a video. They hold a `uri` that poin
 - `feat_search` (Lance): one row per searchable item, with a BM25 index on `text` and a 768-dim CLIP ViT-L/14
   embedding. It covers lessons, prompts, review notes and narration lines (text tower), and stills, still edits and
   contact sheets (image tower), in one space, so text finds images.
+  The worker batches 32 items per kind through a `DataLoader` on the Mac GPU in fp16: 140 stills in 5 s (was 29 s).
 - `feat_embedding_map`: one row per embedded item, with its 2D t-SNE position, its k-means cluster on that layout
   and the cluster's name (the nearest prompt or narration line). Pure numpy, seeded, versioned like a feature
   group.

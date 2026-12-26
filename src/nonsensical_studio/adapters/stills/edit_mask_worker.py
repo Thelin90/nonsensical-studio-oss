@@ -23,7 +23,7 @@ CHANGED = 25  # mean RGB difference after a 6 px blur: a redrawn part, above the
 def subject(picture: Image.Image, query: str, owl: tuple, sam: tuple) -> tuple[np.ndarray, list[float]]:
     """(bool mask, box) of the best OWLv2 hit, segmented by SAM 2.1."""
     owl_p, owl_m = owl
-    with torch.no_grad():
+    with torch.inference_mode():
         found = owl_m(**owl_p(text=[[query]], images=picture, return_tensors="pt"))
     side = max(picture.size)  # OWLv2 pads to a square
     hits = owl_p.post_process_grounded_object_detection(found, threshold=0.1, target_sizes=[(side, side)])[0]
@@ -32,7 +32,7 @@ def subject(picture: Image.Image, query: str, owl: tuple, sam: tuple) -> tuple[n
     box = [float(v) for v in hits["boxes"][int(hits["scores"].argmax())]]
     sam_p, sam_m = sam
     inputs = sam_p(images=picture, input_boxes=[[box]], return_tensors="pt")
-    with torch.no_grad():
+    with torch.inference_mode():
         out = sam_m(**inputs, multimask_output=False)
     mask = sam_p.post_process_masks(out.pred_masks, inputs["original_sizes"])[0][0, 0].numpy().astype(bool)
     return mask, box
