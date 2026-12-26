@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.6.6
+A redraw takes the subject from the reference picture and names the traits seen wrong on the shot.
+
 ## v0.6.5
 Two subject edits that leave a trait wrong escalate to a scene redraw, the best of three seeds.
 
