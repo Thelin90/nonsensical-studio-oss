@@ -70,7 +70,7 @@ starting them. Verify code with `just check`.
   Updates come as weekly Dependabot PRs, one package each: read the notes, let CI run, try a real Short where it
   matters (`just dev-engine`), merge by hand. Move one package with `just upgrade <package>`. Apple-only packages are
   marked `sys_platform == 'darwin'`; optional tools go in an extra (`explorer`).
-- **Inference** (in workers):
+- **Inference** (in workers; reasons in `docs/inference.md`):
   - Any hardware: take `DEVICE`, `HALF`, `loader()` and `free()` from `adapters/project/torch_runtime.py` (NVIDIA
     GPU, then Apple GPU, then CPU; `STUDIO_DEVICE`, `STUDIO_BATCH`, `STUDIO_LOADER_WORKERS`, `STUDIO_THREADS`
     override). Name no device in a worker.
