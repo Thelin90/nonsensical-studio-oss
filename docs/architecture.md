@@ -185,6 +185,8 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   still judge's verdict is reported and the traits decide. A wrong trait gets an edit built in code from
   `refs/subject.yaml` (`subject_edit`); a free-form edit once moved a kept scene to another place. After a look redraw the
   scene is new, so the judge decides again.
+- **A question line passes on a caption mismatch alone:** the hook asks; no picture shows a question, so the judge's
+  caption mismatch on a line ending in `?` is reported only.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 
