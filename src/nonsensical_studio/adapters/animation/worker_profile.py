@@ -1,8 +1,8 @@
-"""Phase timings, memory samples and a lazy loader for the Wan workers; imports torch only when it is there.
+"""Phase timings, memory samples and a lazy loader for the Wan workers (imported as a sibling file); torch is
+imported only when it is there."""
 
-The workers import it as a sibling file (`import worker_profile`); tests import it from the package.
-"""
-
+import gc
+import json
 import re
 import subprocess
 import threading
@@ -126,6 +126,14 @@ class Profiler:
             self.steps.append(round(now - self._mark - self._nested, 2))
         self._mark, self._nested = now, 0.0
 
+    def on_step(self, _pipe: object, i: int, t: object, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """diffusers' callback_on_step_end: waits for the GPU, then ends the step."""
+        import torch
+
+        torch.mps.synchronize()
+        self.step()
+        return kwargs
+
     def end_steps(self, name: str = "decode") -> None:
         """After the pipeline returns: the time since the last step is the VAE decode and post-processing."""
         if self._mark is not None:
@@ -137,6 +145,26 @@ class Profiler:
         if error:
             out["error"] = error[-300:]
         return out
+
+
+def free_mps() -> None:
+    import torch
+
+    gc.collect()
+    torch.mps.empty_cache()
+
+
+def report(run: Callable[[Profiler], None]) -> None:
+    """Runs the worker and prints its one {"profile": ...} line, also when it fails (where it ran out of memory)."""
+    prof, memory = Profiler(), Memory().begin()
+    error = ""
+    try:
+        run(prof)
+    except BaseException as e:
+        error = repr(e)
+        raise
+    finally:
+        print(json.dumps({"profile": prof.result(memory.finish(), error)}), flush=True)
 
 
 class Lazy:

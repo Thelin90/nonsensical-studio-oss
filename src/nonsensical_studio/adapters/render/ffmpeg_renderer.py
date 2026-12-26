@@ -57,7 +57,7 @@ CAPTION_MARGIN = 60  # pixels kept clear on each side (stroke + phone UI)
 
 
 def fit_font(text: str, draw: ImageDraw.ImageDraw) -> ImageFont.FreeTypeFont:
-    """The caption size, shrunk just enough that long captions ("headless chickens everywhere") fit the width."""
+    """The caption size, shrunk just enough that a long caption fits the width."""
     size = CAPTION_SIZE
     font = ImageFont.truetype(str(CAPTION_FONT), size)
     while size > 40 and draw.textlength(text, font=font) > W - 2 * CAPTION_MARGIN:
@@ -67,8 +67,7 @@ def fit_font(text: str, draw: ImageDraw.ImageDraw) -> ImageFont.FreeTypeFont:
 
 
 def caption_enable(start: float, end: float) -> str:
-    """Shown from start up to, not including, end. ffmpeg's between() includes both ends, so a frame exactly on a
-    boundary (6.0 s = frame 144 at 24 fps) drew two captions on top of each other (review 2026-12-09)."""
+    """Shown from start up to, not including, end (between() includes both: a frame on a boundary drew two)."""
     return f"gte(t,{start:.2f})*lt(t,{end:.2f})"
 
 

@@ -1,10 +1,5 @@
-"""DuckDB over the lake (docs/data-lake.md, "Explore and query").
-
-Delta tables are read with the delta extension (`delta_scan`), Lance with the lance extension (scans, `lance_fts` for
-BM25, `lance_vector_search` for ANN, `lance_hybrid_search`), straight from the S3 server: no copies. Every table is a
-view in one of four schemas (raw, bronze, feature_store, search), found by listing the bucket like Starburst's schema
-discovery. Queries are read-only and capped. `embed('text')` turns text into a CLIP vector for ANN.
-"""
+"""DuckDB over the lake (docs/data-lake.md, "Explore and query"): a read-only, capped view per Delta table and Lance
+dataset, found by listing the bucket, with BM25, ANN and hybrid search; `embed('text')` gives a CLIP vector."""
 
 import os
 import threading
@@ -34,31 +29,25 @@ class DuckDbLake:
         if lake.remote:
             self._secret()
         self.embed = embed
-        if embed is not None:  # CLIP text tower in its own process: embed('a chicken with a head') -> FLOAT[]
+        if embed is not None:  # CLIP text tower in its own process: embed('text') -> FLOAT[]
             self.db.create_function("embed", embed, ["VARCHAR"], "FLOAT[]", side_effects=False)
         self.refresh()
         self._macros()
 
     def _macros(self) -> None:
-        """Short forms for the editor: bm25('wing drop'), ann('a chicken with a head'), hybrid('...'), each k := 20."""
-        p = self.lance_path()
-        self.db.execute(
-            f"CREATE OR REPLACE MACRO bm25(q, k := 20) AS TABLE SELECT * FROM lance_fts('{p}', 'text', q, k := k)"
-        )
-        if self.embed is not None:
-            self.db.execute(
-                f"CREATE OR REPLACE MACRO ann(q, k := 20) AS TABLE "
-                f"SELECT * FROM lance_vector_search('{p}', 'embedding', embed(q), k := k)"
-            )
-            self.db.execute(  # text finds images: rank image rows only (CLIP puts text nearer text)
-                f"CREATE OR REPLACE MACRO ann_images(q, k := 20) AS TABLE "
-                f"SELECT * FROM lance_vector_search('{p}', 'embedding', embed(q), k := k * 20) "
-                f"WHERE uri IS NOT NULL ORDER BY _distance LIMIT k"
-            )
-            self.db.execute(
-                f"CREATE OR REPLACE MACRO hybrid(q, k := 20, alpha := 0.5) AS TABLE "
-                f"SELECT * FROM lance_hybrid_search('{p}', 'embedding', embed(q), 'text', q, k := k, alpha := alpha)"
-            )
+        """Short forms for the editor: bm25('...'), ann('...'), hybrid('...'), each k := 20."""
+        p, vec = self.lance_path(), "'embedding', embed(q)"
+        macros = {"bm25(q, k := 20)": f"lance_fts('{p}', 'text', q, k := k)"}
+        if self.embed is not None:  # ann_images: text finds images, ranking image rows only (CLIP puts text near text)
+            macros |= {
+                "ann(q, k := 20)": f"lance_vector_search('{p}', {vec}, k := k)",
+                "ann_images(q, k := 20)": f"lance_vector_search('{p}', {vec}, k := k * 20) "
+                "WHERE uri IS NOT NULL ORDER BY _distance LIMIT k",
+                "hybrid(q, k := 20, alpha := 0.5)": f"lance_hybrid_search('{p}', {vec}, "
+                "'text', q, k := k, alpha := alpha)",
+            }
+        for head, body in macros.items():
+            self.db.execute(f"CREATE OR REPLACE MACRO {head} AS TABLE SELECT * FROM {body}")
 
     def _secret(self) -> None:
         o = self.lake.options
@@ -71,16 +60,9 @@ class DuckDbLake:
             [o["AWS_ACCESS_KEY_ID"], o["AWS_SECRET_ACCESS_KEY"], host, o["AWS_REGION"]],
         )
         # Lance's own object store reads these (it ignores DuckDB secrets' URL style); set for this process only
-        os.environ.update(
-            {
-                "AWS_ENDPOINT_URL": endpoint,
-                "AWS_ALLOW_HTTP": "true" if ssl == "false" else "false",
-                "AWS_VIRTUAL_HOSTED_STYLE_REQUEST": "false",
-                "AWS_ACCESS_KEY_ID": o["AWS_ACCESS_KEY_ID"],
-                "AWS_SECRET_ACCESS_KEY": o["AWS_SECRET_ACCESS_KEY"],
-                "AWS_REGION": o["AWS_REGION"],
-            }
-        )
+        keys = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION")
+        os.environ.update({"AWS_ENDPOINT_URL": endpoint, "AWS_ALLOW_HTTP": "true" if ssl == "false" else "false",
+                           "AWS_VIRTUAL_HOSTED_STYLE_REQUEST": "false"} | {k: o[k] for k in keys})  # fmt: skip
 
     def _list(self, prefix: str) -> list[str]:
         import pyarrow.fs as pafs
@@ -137,15 +119,8 @@ class DuckDbLake:
             ).fetchall()
         tables: dict[tuple[str, str], dict[str, Any]] = {}
         for schema, table, column, dtype in rows:
-            t = tables.setdefault(
-                (schema, table),
-                {
-                    "schema": schema,
-                    "table": table,
-                    "format": "lance" if schema == "search" else "view" if schema == "obt" else "delta",
-                    "columns": [],
-                },
-            )
+            kind = "lance" if schema == "search" else "view" if schema == "obt" else "delta"
+            t = tables.setdefault((schema, table), {"schema": schema, "table": table, "format": kind, "columns": []})
             t["columns"].append({"name": column, "type": dtype})
         return list(tables.values())
 

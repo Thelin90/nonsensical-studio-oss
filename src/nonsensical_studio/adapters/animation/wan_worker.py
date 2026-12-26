@@ -3,26 +3,14 @@
 usage: python wan_worker.py IMAGE PROMPT OUT SEED FRAMES STEPS WIDTH HEIGHT
        [GUIDANCE] [CACHE] [MODEL] [FPS] [ANCHOR] [ANCHOR_MODE]
 
-MODEL: "base" (Wan2.2-TI2V-5B, ~40 steps with CFG) or "fastwan" (FastVideo's DMD-distilled TI2V-5B transformer,
-Apache 2.0: 3 steps, no CFG, so ~25x fewer transformer passes). Text encoder and VAE are the base model's.
-FPS: frame rate written to the mp4 (16 for a frame-interpolated profile, else 24).
-ANCHOR (fastwan only, 0 = off): start the DMD schedule at this timestep from the still's own latent noised to it
-(SDEdit-style) instead of pure noise, so colours, style and the subject are already there and the distilled
-model only adds motion. Plain FastWan repainted Stubby into another dog within 5 frames (2026-12-13).
-ANCHOR_MODE: "frame" repeats the still's one-frame latent over every latent frame (still repainted: restyle 22);
-"video" VAE-encodes the still repeated as a static video, the latent the model expects for a frozen clip.
-
-CACHE: FirstBlockCache threshold (0 = off). When the first transformer block's output barely changes between
-denoising steps, the rest of the network's output from the previous step is reused. Typical 0.05-0.1.
-
-Memory on a 24 GB Mac: the umt5-xxl text encoder (~11 GB) is only needed for the prompt, so we encode
-first, free it, and only then denoise; the VAE decodes in tiles. That lets the native 704x1280 run without swap.
-
-Prints one JSON line {"profile": ...}: seconds per phase and per step, swap and GPU memory (worker_profile.py).
+MODEL: "base" (Wan2.2-TI2V-5B, ~40 steps with CFG) or "fastwan" (FastVideo's DMD-distilled transformer, Apache 2.0:
+3 steps, no CFG). CACHE: FirstBlockCache threshold, 0 = off (typical 0.05-0.1). FPS: written to the mp4.
+ANCHOR (fastwan, 0 = off): start the DMD schedule at this timestep from the still's latent noised to it, so the
+model only adds motion; ANCHOR_MODE "frame" repeats the still's latent, "video" VAE-encodes it as a frozen clip.
+Memory: the ~11 GB text encoder is freed before denoising and the VAE decodes in tiles, so 704x1280 fits in 24 GB.
+Prints one JSON line {"profile": ...} (worker_profile.py).
 """
 
-import gc
-import json
 import sys
 from typing import Any
 
@@ -30,15 +18,13 @@ import torch
 from diffusers import WanImageToVideoPipeline, WanTransformer3DModel
 from diffusers.hooks import FirstBlockCacheConfig
 from diffusers.utils import export_to_video, load_image
-from worker_profile import Memory, Profiler
+from worker_profile import Profiler, free_mps, report
 
 NEGATIVE = (
     "head, beak, comb, eyes, face, blood, gore, wound, extra limbs, three legs, extra legs, turning around, "
-    "deformed, morphing, flicker, "
-    "text, watermark, signature, blurry, static, frozen"
+    "deformed, morphing, flicker, text, watermark, signature, blurry, static, frozen"
 )
-
-
+BASE = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 FASTWAN = "FastVideo/FastWan2.2-TI2V-5B-FullAttn-Diffusers"
 DMD_TIMESTEPS = (1000.0, 757.0, 522.0)  # FastWan model card: --dmd-denoising-steps "1000,757,522"
 
@@ -97,49 +83,29 @@ def anchor_to_still(pipe: WanImageToVideoPipeline, sigma: float, mode: str = "fr
     pipe.prepare_latents = prepare
 
 
-def main() -> None:
-    prof, memory = Profiler(), Memory().begin()
-    error = ""
-    try:
-        run(prof)
-    except BaseException as e:
-        error = repr(e)
-        raise
-    finally:
-        print(json.dumps({"profile": prof.result(memory.finish(), error)}), flush=True)
-
-
 def run(prof: Profiler) -> None:
     image, prompt, out, seed, frames, steps, width, height = sys.argv[1:9]
-    guidance = float(sys.argv[9]) if len(sys.argv) > 9 else 5.0
-    cache = float(sys.argv[10]) if len(sys.argv) > 10 else 0.0
-    model = sys.argv[11] if len(sys.argv) > 11 else "base"
-    fps = int(sys.argv[12]) if len(sys.argv) > 12 else 24
-    anchor = float(sys.argv[13]) if len(sys.argv) > 13 else 0.0
-    anchor_mode = sys.argv[14] if len(sys.argv) > 14 else "frame"
+    extra = sys.argv[9:] + ["5.0", "0.0", "base", "24", "0.0", "frame"][len(sys.argv[9:]) :]
+    guidance_s, cache_s, model, fps_s, anchor_s, anchor_mode = extra[:6]
+    guidance, cache, fps, anchor = float(guidance_s), float(cache_s), int(fps_s), float(anchor_s)
     with prof.phase("load"):
         if model == "fastwan":
             transformer = WanTransformer3DModel.from_pretrained(
                 FASTWAN, subfolder="transformer", torch_dtype=torch.bfloat16
             )
-            pipe = WanImageToVideoPipeline.from_pretrained(
-                "Wan-AI/Wan2.2-TI2V-5B-Diffusers", transformer=transformer, torch_dtype=torch.bfloat16
-            )
+            pipe = WanImageToVideoPipeline.from_pretrained(BASE, transformer=transformer, torch_dtype=torch.bfloat16)
             pipe.scheduler = DmdScheduler(int(seed), anchor or 1000.0)
             guidance, cache = 1.0, 0.0  # distilled without CFG; caching 3 steps would skip real work
             if anchor:
                 anchor_to_still(pipe, anchor / 1000.0, anchor_mode)
         else:
-            pipe = WanImageToVideoPipeline.from_pretrained(
-                "Wan-AI/Wan2.2-TI2V-5B-Diffusers", torch_dtype=torch.bfloat16
-            )
+            pipe = WanImageToVideoPipeline.from_pretrained(BASE, torch_dtype=torch.bfloat16)
     with prof.phase("text_encode"):
         pipe.text_encoder.to("mps")
         with torch.no_grad():
             embeds, negative = pipe.encode_prompt(prompt, NEGATIVE, do_classifier_free_guidance=True, device="mps")
         pipe.text_encoder = None
-        gc.collect()
-        torch.mps.empty_cache()
+        free_mps()
     with prof.phase("to_device"):
         pipe.to("mps")
         pipe.vae.enable_tiling()
@@ -147,28 +113,15 @@ def run(prof: Profiler) -> None:
         pipe.transformer.enable_cache(FirstBlockCacheConfig(threshold=cache))
     still = load_image(image).resize((int(width), int(height)))
 
-    def on_step(_pipe: object, i: int, t: object, kwargs: dict) -> dict:
-        torch.mps.synchronize()
-        prof.step()
-        return kwargs
-
     prof.start_steps()
-    video = pipe(
-        image=still,
-        prompt_embeds=embeds,
-        negative_prompt_embeds=negative,
-        height=int(height),
-        width=int(width),
-        num_frames=int(frames),
-        num_inference_steps=int(steps),
-        guidance_scale=guidance,
-        generator=torch.Generator("cpu").manual_seed(int(seed)),
-        callback_on_step_end=on_step,
-    ).frames[0]
+    generator = torch.Generator("cpu").manual_seed(int(seed))
+    video = pipe(image=still, prompt_embeds=embeds, negative_prompt_embeds=negative, height=int(height),
+                 width=int(width), num_frames=int(frames), num_inference_steps=int(steps), guidance_scale=guidance,
+                 generator=generator, callback_on_step_end=prof.on_step).frames[0]  # fmt: skip
     prof.end_steps("decode")
     with prof.phase("export"):
         export_to_video(video, out, fps=fps)
 
 
 if __name__ == "__main__":
-    main()
+    report(run)

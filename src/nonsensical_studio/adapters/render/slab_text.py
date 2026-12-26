@@ -26,11 +26,7 @@ def draw_slab_title(img: Image.Image, lines: list[str], center_y: float, glow: b
     draw = ImageDraw.Draw(img)
     for i, line in enumerate(lines):
         tw = draw.textlength(line, font=font)
+        stroke = max(8, size // 14)
         draw.text(
-            ((w - tw) / 2, y0 + i * line_h),
-            line,
-            font=font,
-            fill=YELLOW,
-            stroke_width=max(8, size // 14),
-            stroke_fill="black",
+            ((w - tw) / 2, y0 + i * line_h), line, font=font, fill=YELLOW, stroke_width=stroke, stroke_fill="black"
         )

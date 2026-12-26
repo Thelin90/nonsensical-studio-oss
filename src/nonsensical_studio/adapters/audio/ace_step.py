@@ -19,10 +19,7 @@ def _toml(value: object) -> str:
 
 
 class AceStepMusic:
-    """Instrumental music with ACE-Step 1.5 (MIT licence; generated music may be used commercially).
-
-    Runs ACE-Step's own CLI in its own environment (~/code/ace-step/.venv) with a generated config.
-    """
+    """Instrumental music with ACE-Step 1.5 (MIT), through its own CLI in its own venv with a generated config."""
 
     def __init__(self, root: Path = ACE_STEP_DIR) -> None:
         self.root = root
@@ -33,20 +30,10 @@ class AceStepMusic:
     def generate(self, style: str, seconds: float, seed: int, out: Path) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             save_dir = Path(tmp) / "out"
-            config = {
-                "task_type": "text2music",
-                "caption": f"{style}, instrumental, no vocals",
-                "lyrics": "[Instrumental]",
-                "instrumental": True,
-                "duration": round(seconds, 1),
-                "seed": seed,
-                "use_random_seed": False,
-                "batch_size": 1,
-                "audio_format": "wav",
-                "save_dir": str(save_dir),
-                "thinking": False,
-                "lm_negative_prompt": NEGATIVE,
-            }
+            config = {"task_type": "text2music", "caption": f"{style}, instrumental, no vocals",
+                      "lyrics": "[Instrumental]", "instrumental": True, "duration": round(seconds, 1), "seed": seed,
+                      "use_random_seed": False, "batch_size": 1, "audio_format": "wav", "save_dir": str(save_dir),
+                      "thinking": False, "lm_negative_prompt": NEGATIVE}  # fmt: skip
             cfg = Path(tmp) / "music.toml"
             cfg.write_text("".join(f"{k} = {_toml(v)}\n" for k, v in config.items()))
             subprocess.run([str(self.python), "cli.py", "--config", str(cfg)], cwd=self.root, check=True)

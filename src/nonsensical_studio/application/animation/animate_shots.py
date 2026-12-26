@@ -69,19 +69,15 @@ def animate_shots(
         pick = None
         for i in sorted((i for i, f in enumerate(found) if not f), key=lambda i: -quality(scores[i])):
             if judge:
-                record = records.get(str(paths[i]))
-                verdicts[i] = known_verdict(record, shot_checks, judge.version) or judge.judge(
-                    paths[i], source, shot_checks
-                )
-            v = verdicts[i]
-            if v is None or v.passed:
+                known = known_verdict(records.get(str(paths[i])), shot_checks, judge.version)
+                verdicts[i] = known or judge.judge(paths[i], source, shot_checks)
+            if (v := verdicts[i]) is None or v.passed:
                 pick = i
                 break
         for i, out in enumerate(paths):
-            event: dict[str, Any] = {"event": "take", "clip": str(out), "shot": index, "seed": seeds[i], "key": key}
-            if profile:
-                event["profile"] = profile
-            event |= {"prompt": prompts[index], "frames": length, "scores": asdict(scores[i]), "problems": found[i]}
+            event: dict[str, Any] = {"event": "take", "clip": str(out), "shot": index, "seed": seeds[i], "key": key,
+                                     **({"profile": profile} if profile else {}), "prompt": prompts[index],
+                                     "frames": length, "scores": asdict(scores[i]), "problems": found[i]}  # fmt: skip
             verdict = verdicts[i]
             if verdict and judge:
                 event["judge"] = {**asdict(verdict), "checks": shot_checks, "version": judge.version}
@@ -96,8 +92,7 @@ def animate_shots(
                 text = f"ok, quality {quality(scores[i]):.2f}"
             report.append(f"shot {index:02d} seed {seeds[i]}: {text}")
         clip = repo.clip_path(index)
-        if pick is None:
-            # never drop a clip someone picked (owner 2026-12-11): a failed run changes nothing in the short
+        if pick is None:  # never drop a picked clip: a failed run changes nothing in the short
             kept = "keeps the current clip" if clip.exists() else "keeps the still"
             report.append(f"shot {index:02d}: no usable take, {kept}")
         else:

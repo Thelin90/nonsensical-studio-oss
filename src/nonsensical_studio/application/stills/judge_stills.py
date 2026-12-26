@@ -23,12 +23,15 @@ def sha(path: Path) -> str:
     return hashlib.sha1(path.read_bytes()).hexdigest()[:12]
 
 
+def _load(cache: Path) -> dict[str, Any]:
+    return json.loads(cache.read_text()) if cache.exists() else {}
+
+
 def judge_stills(
     stills: dict[int, Path], lines: list[str], era: dict[str, Any], judge: StillJudge, cache: Path
 ) -> dict[int, tuple[str, Verdict]]:
     """shot -> (sha, verdict). cache: still_verdicts.json {sha|version: verdict}."""
-    seen: dict[str, Any] = json.loads(cache.read_text()) if cache.exists() else {}
-    out = {}
+    seen, out = _load(cache), {}
     for shot, still in sorted(stills.items()):
         key = f"{sha(still)}|{judge.version}"
         if key not in seen:
@@ -36,10 +39,8 @@ def judge_stills(
             v = judge.judge(still, line, brief_text(line_brief(era, shot)))
             seen[key] = {"passed": v.passed, "categories": v.categories, "reasons": v.reasons, "shot": shot}
             with _LOCK:
-                latest = json.loads(cache.read_text()) if cache.exists() else {}
-                cache.write_text(json.dumps(latest | {key: seen[key]}, indent=1))
-        d = seen[key]
-        out[shot] = (sha(still), Verdict(d["passed"], d["categories"], d["reasons"]))
+                cache.write_text(json.dumps(_load(cache) | {key: seen[key]}, indent=1))
+        out[shot] = (sha(still), Verdict(seen[key]["passed"], seen[key]["categories"], seen[key]["reasons"]))
     return out
 
 
@@ -47,8 +48,7 @@ def judge_labelled(
     labels: list[dict[str, Any]], folder: Path, era: dict[str, Any], judge: StillJudge, cache: Path
 ) -> dict[str, Verdict]:
     """Judge each owner-labelled still (kept by sha in still_labels/) with the line it was made for."""
-    seen: dict[str, Any] = json.loads(cache.read_text()) if cache.exists() else {}
-    out = {}
+    seen, out = _load(cache), {}
     for e in labels:
         key = f"{e['sha']}|{judge.version}|label"
         if key not in seen:
@@ -59,6 +59,5 @@ def judge_labelled(
                 continue
             seen[key] = {"passed": v.passed, "categories": v.categories, "reasons": v.reasons, "shot": e["shot"]}
             cache.write_text(json.dumps(seen, indent=1))
-        d = seen[key]
-        out[e["sha"]] = Verdict(d["passed"], d["categories"], d["reasons"])
+        out[e["sha"]] = Verdict(seen[key]["passed"], seen[key]["categories"], seen[key]["reasons"])
     return out

@@ -1,14 +1,5 @@
-"""The lake on disk or on Cloudflare R2 (docs/data-lake.md, "Storage").
-
-- tables: Delta (delta-rs, no Spark) under <lake>/delta/<table>
-- search: Lance under <lake>/lance/feat_search.lance, with a BM25 (inverted) index on `text`
-- files: <lake>/raw/... and <lake>/processed/...; on R2 every file also sits once in a local cache by checksum,
-  so training, judging and evals read local disk and never stream from the bucket.
-
-LAKE_URI picks the place: a folder path (default <repo>/lake) or s3://<bucket> on any S3-compatible server, given
-LAKE_ENDPOINT, LAKE_ACCESS_KEY_ID and LAKE_SECRET_ACCESS_KEY: a local server now (VersityGW), Cloudflare R2
-or AWS S3 later, with the same code. Keys come from ~/.config/nonsensical-studio/lake.env and are never printed.
-"""
+"""The lake in a folder or on any S3-compatible server (docs/data-lake.md, "Storage"): Delta tables under delta/,
+Lance search with a BM25 index under lance/, files under raw/ and processed/, cached locally by checksum."""
 
 import atexit
 import contextlib
@@ -27,23 +18,10 @@ from deltalake import DeltaTable, write_deltalake
 from nonsensical_studio.domain.lake.budget import check
 
 Row = dict[str, Any]
-JSON_COLUMNS = {
-    "tags",
-    "roles",
-    "checks",
-    "problems",
-    "categories",
-    "params",
-    "outputs",
-    "evidence",
-    "lesson_ids",
-    "exemplar_ids",
-    "versions",
-    "result",
-    "model_ids",
-}
+JSON_COLUMNS = {"tags", "roles", "checks", "problems", "categories", "params", "outputs", "evidence", "lesson_ids",
+                "exemplar_ids", "versions", "result", "model_ids"}  # fmt: skip
 CACHE = Path.home() / ".cache" / "nonsensical-lake" / "objects"
-LEDGER = Path.home() / ".cache" / "nonsensical-lake" / "r2-ops.json"  # {"2026-12": {"class_a": n, "class_b": n}}
+LEDGER = Path.home() / ".cache" / "nonsensical-lake" / "r2-ops.json"  # {"YYYY-MM": {"class_a": n, "class_b": n}}
 
 
 class Ledger:
@@ -54,12 +32,8 @@ class Ledger:
         self.month = time.strftime("%Y-%m")
         self.stored_bytes = 0  # set by the build from bronze (sum of stored object sizes)
 
-    def _load(self) -> dict[str, dict[str, int]]:
-        data: dict[str, dict[str, int]] = json.loads(self.path.read_text()) if self.path.exists() else {}
-        return data
-
     def spend(self, op: str, count: int = 1, add_bytes: int = 0) -> None:
-        data = self._load()
+        data: dict[str, dict[str, int]] = json.loads(self.path.read_text()) if self.path.exists() else {}
         used = data.setdefault(self.month, {"class_a": 0, "class_b": 0})
         for warning in check({**used, "stored_bytes": self.stored_bytes}, op, count, add_bytes):
             print(f"R2 budget: {warning}")
@@ -90,10 +64,8 @@ class DeltaLanceLake:
         self.local_server = False
         self.ledger = Ledger()
         if self.remote:
-            endpoint = os.environ[
-                "LAKE_ENDPOINT"
-            ]  # http://127.0.0.1:9000 (local VersityGW) or https://<id>.r2.cloudflarestorage.com
-            self.local_server = endpoint.startswith("http://127.0.0.1") or endpoint.startswith("http://localhost")
+            endpoint = os.environ["LAKE_ENDPOINT"]  # http://127.0.0.1:9000 (VersityGW) or https://<id>.r2...
+            self.local_server = endpoint.startswith(("http://127.0.0.1", "http://localhost"))
             self.options = {
                 "AWS_ENDPOINT_URL": endpoint,
                 "AWS_REGION": "auto" if "r2.cloudflarestorage" in endpoint else "us-east-1",
@@ -106,13 +78,10 @@ class DeltaLanceLake:
                     raise ValueError("plain http is only allowed for a lake server on this machine")
                 self.options["AWS_ALLOW_HTTP"] = "true"
             atexit.register(pafs.finalize_s3)  # pyarrow's S3 client must be closed before exit
-            self.fs: pafs.FileSystem = pafs.S3FileSystem(
-                endpoint_override=endpoint.split("://", 1)[1],
-                scheme=endpoint.split("://", 1)[0],
-                region=self.options["AWS_REGION"],
-                access_key=self.options["AWS_ACCESS_KEY_ID"],
-                secret_key=self.options["AWS_SECRET_ACCESS_KEY"],
-            )
+            scheme, host = endpoint.split("://", 1)
+            o = self.options
+            self.fs: pafs.FileSystem = pafs.S3FileSystem(endpoint_override=host, scheme=scheme, region=o["AWS_REGION"],
+                access_key=o["AWS_ACCESS_KEY_ID"], secret_key=o["AWS_SECRET_ACCESS_KEY"])  # fmt: skip
             self.root = self.uri.removeprefix("s3://")
         else:
             Path(self.uri).mkdir(parents=True, exist_ok=True)
@@ -138,28 +107,16 @@ class DeltaLanceLake:
             return []
         return _from_arrow(dt.to_pyarrow_table())
 
-    def write(self, table: str, rows: list[Row]) -> None:
-        if not rows:
-            return
-        self._spend("class_a", 20)
-        write_deltalake(
-            self._table_uri(table),
-            _to_arrow(rows),
-            mode="overwrite",
-            schema_mode="overwrite",
-            storage_options=self.options or None,
-        )
-
-    def append(self, table: str, rows: list[Row]) -> None:
+    def _write(self, table: str, rows: list[Row], **mode: Any) -> None:
         if rows:
             self._spend("class_a", 20)
-            write_deltalake(
-                self._table_uri(table),
-                _to_arrow(rows),
-                mode="append",
-                schema_mode="merge",
-                storage_options=self.options or None,
-            )
+            write_deltalake(self._table_uri(table), _to_arrow(rows), storage_options=self.options or None, **mode)
+
+    def write(self, table: str, rows: list[Row]) -> None:
+        self._write(table, rows, mode="overwrite", schema_mode="overwrite")
+
+    def append(self, table: str, rows: list[Row]) -> None:
+        self._write(table, rows, mode="append", schema_mode="merge")
 
     # ---- files (raw / processed) ----
     def put_file(self, local: Path, key: str) -> None:
@@ -200,16 +157,8 @@ class DeltaLanceLake:
         if not rows:
             return
         self._spend("class_a", 50)
-        schema = pa.schema(
-            [
-                ("ref_id", pa.string()),
-                ("ref_kind", pa.string()),
-                ("text", pa.string()),
-                ("uri", pa.string()),
-                ("content_hash", pa.string()),
-                ("embedding", pa.list_(pa.float32(), 768)),  # CLIP ViT-L/14, L2-normalised; null until embedded
-            ]
-        )
+        texts = [(name, pa.string()) for name in ("ref_id", "ref_kind", "text", "uri", "content_hash")]
+        schema = pa.schema([*texts, ("embedding", pa.list_(pa.float32(), 768))])  # CLIP ViT-L/14; null until embedded
         table = pa.Table.from_pylist([{f: r.get(f) for f in schema.names} for r in rows], schema=schema)
         ds = lance.write_dataset(table, self._search_uri(), mode="overwrite", storage_options=self.options or None)
         ds.create_scalar_index("text", index_type="INVERTED")  # BM25; vectors are searched exactly (small table)
@@ -217,8 +166,7 @@ class DeltaLanceLake:
     def search(self, query: str, limit: int = 5) -> list[Row]:
         self._spend("class_b", 20)
         ds = lance.dataset(self._search_uri(), storage_options=self.options or None)
-        rows: list[Row] = ds.to_table(full_text_query=query, limit=limit).to_pylist()
-        return rows
+        return list(ds.to_table(full_text_query=query, limit=limit).to_pylist())
 
     def search_rows(self) -> list[Row]:
         self._spend("class_b", 20)
