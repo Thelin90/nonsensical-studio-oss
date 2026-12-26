@@ -669,7 +669,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
         wrong_now[st.shot] = seen + [w for w in wrong if w not in seen]
         # with traits, they decide the subject: the likeness score mostly sees colour (it passed a wrong subject)
         same = not wrong if questions else score is not None and score >= threshold
-        kept = bool(st.keep)  # the owner reviewed this shot and kept parts: their eye outranks the judge's on the scene
+        # the owner reviewed this scene and kept parts: their eye outranks the judge's, until a redraw makes a new scene
+        kept = bool(st.keep) and not any(repo.root.glob(f"edits/{st.shot:02d}-redraw-*.png"))
         off = off_look(palette(still), looks) if looks and still not in look_shots else ""
         rungs[st.shot] = strategy(look_tries.get(st.shot, 0)) if off else ""  # every rung spent: reported only
         st.still_ok = (v.passed or kept) and same and not rungs[st.shot]
@@ -684,15 +685,16 @@ def _agent(a: argparse.Namespace) -> list[int]:
         n, still = look_tries.get(st.shot, 0) + 1, repo.shot_path(st.shot)
         look_tries[st.shot] = n
         shutil.copy(still, repo.edit_path(st.shot, f"look-before-{_now(STAMP)}"))
-        if rung == "redraw":  # the seed with the fewest wrong traits, then on the look; the others stay in edits/
+        if rung == "redraw":  # the seed with the fewest wrong traits, then showing the line, then on the look
             scene, faults = repo.load_script().prompts[st.shot - 1], {}
             for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
                 editor.edit(look_shots[0], LOOK_REDRAW + scene, seed, out := repo.edit_path(st.shot, f"redraw-{seed}"),
                             (reference,))  # fmt: skip
                 match_palette(out, look_shots, out)
                 wrong = wrong_traits(spec_traits, ask_traits(out, questions)) if questions else []
-                faults[out] = (len(wrong), bool(off_look(palette(out), looks)))
-                if faults[out] == (0, False):
+                _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
+                faults[out] = (len(wrong), not v.passed, bool(off_look(palette(out), looks)))  # subject, line, look
+                if faults[out] == (0, False, False):
                     break
             shutil.copy(min(faults, key=faults.__getitem__), still)
             wrong_now.pop(st.shot, None)  # a new subject: its traits are asked again
