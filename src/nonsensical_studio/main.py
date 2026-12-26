@@ -688,9 +688,10 @@ def _agent(a: argparse.Namespace) -> list[int]:
         shutil.copy(still, repo.edit_path(st.shot, f"look-before-{_now(STAMP)}"))
         if rung == "redraw":  # the seed with the fewest wrong traits, then showing the line, then on the look
             scene, faults = repo.load_script().prompts[st.shot - 1], {}
+            avoid = f" It must not have: {'; '.join(wrong_now[st.shot])}." if wrong_now.get(st.shot) else ""
+            text = f"{LOOK_REDRAW}{scene} Picture 2 shows exactly how the subject must look.{avoid}"
             for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
-                editor.edit(look_shots[0], LOOK_REDRAW + scene, seed, out := repo.edit_path(st.shot, f"redraw-{seed}"),
-                            (reference,))  # fmt: skip
+                editor.edit(look_shots[0], text, seed, out := repo.edit_path(st.shot, f"redraw-{seed}"), (reference,))
                 match_palette(out, look_shots, out)
                 wrong = wrong_traits(spec_traits, ask_traits(out, questions)) if questions else []
                 _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
