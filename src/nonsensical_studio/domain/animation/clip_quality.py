@@ -2,11 +2,11 @@
 
 from nonsensical_studio.models.animation.clip_score import ClipScore
 
-# Measured on a subject missing its head: heads growing back -> head 0.55-0.70, regrowth up to 0.011;
-# clean clips -> head 0.06-0.14. Drift alone cannot tell "it turned around" (0.849) from "a beak grew" (0.840),
-# so it only guards against melting.
+# Measured on 19 owner-labelled takes of a subject missing its head, labels "SUBJECT with its PART" vs "missing its
+# PART": good takes 0.00-0.12, the part growing back 0.16-0.28 (3 of 4; one stays at 0.01); regrowth up to 0.011.
+# Drift alone cannot tell "it turned around" (0.849) from "a part grew" (0.840), so it only guards against melting.
 MAX_REGROWTH = 0.002
-MAX_HEAD = 0.35
+MAX_HEAD = 0.14
 MIN_DRIFT = 0.78
 MIN_MOTION = 0.05  # below this it is a still with noise; calm scenes (a crowd, a person shifting) score 0.06-0.1
 MAX_MOTION = 3.0  # above this things melt
