@@ -1,6 +1,8 @@
 """The machine's produce and review steps: voice, stills, the per-shot agent, render and thumbnail, then the queue.
 Work whose output is newer than its input is skipped, so a killed run resumes where it stopped."""
 
+import hashlib
+import json
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -19,6 +21,29 @@ def fresh(outputs: list[Path], inputs: list[Path]) -> bool:
     return all(p.exists() and p.stat().st_mtime >= newest for p in outputs)
 
 
+def _sha(line: str) -> str:
+    return hashlib.sha1(line.encode()).hexdigest()[:12]
+
+
+def _stale_stills(repo: ProjectRepository) -> list[Path]:
+    """Stills to draw: missing, or drawn from another line (shots/NN.prompt holds its hash). With no record yet, a
+    still newer than prompts.txt is up to date. A shot whose animate.json entry has `keep` is never redrawn."""
+    spec = json.loads(p.read_text()) if (p := repo.root / "animate.json").exists() else {}
+    stale = []
+    for i, line in enumerate(repo.load_script().prompts, start=1):
+        still, record = repo.shot_path(i), repo.shot_path(i).with_suffix(".prompt")
+        if record.exists():
+            changed = record.read_text() != _sha(line) or not still.exists()
+        else:
+            changed = not fresh([still], [repo.root / "prompts.txt"])
+        entry = spec.get(str(i))
+        if changed and still.exists() and isinstance(entry, dict) and entry.get("keep"):
+            print(f"shot {i:02d}: its line changed, the owner kept it: not redrawn")
+        elif changed:
+            stale.append(still)
+    return stale
+
+
 def produce(repo: ProjectRepository, voice: Work, stills: Work, render: Work, thumbnail: Work,
             agent: Agent | None = None, report: Path = Path("open.md")) -> list[int]:  # fmt: skip
     """Make the Short and return its open shots. The agent runs every shot first, then only the shots its report
@@ -27,10 +52,14 @@ def produce(repo: ProjectRepository, voice: Work, stills: Work, render: Work, th
     stills_ = [repo.shot_path(i) for i in range(1, n + 1)]
     if not fresh([repo.voice_path()], [root / "narration.txt"]):
         voice()
-    if stale := [s for s in stills_ if not fresh([s], [root / "prompts.txt"])]:
+    if stale := _stale_stills(repo):
         for still in stale:
-            keep(still)  # a reworded prompt: the old still moves aside and is drawn again
+            keep(still)  # a reworded line: the old still moves aside and is drawn again
         stills()
+    for i, line in enumerate(repo.load_script().prompts, start=1):  # the line each new or adopted still is from
+        still, record = repo.shot_path(i), repo.shot_path(i).with_suffix(".prompt")
+        if still.exists() and (still in stale or not record.exists()):
+            record.write_text(_sha(line))
     shown = re.findall(r"^- shot (\d+):", report.read_text(), re.M) if report.exists() else []
     redo = sorted({int(s) for s in shown} | set(to_redo(repo.take_events()))) if report.exists() else None
     left = agent(redo or []) if agent and redo != [] else []

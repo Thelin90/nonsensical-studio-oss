@@ -1,4 +1,6 @@
+import json
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,13 @@ from nonsensical_studio.application.machine.run_machine import run_once
 from nonsensical_studio.models.script.script import Script
 from nonsensical_studio.models.script.word import Word
 from tests.fakes import Calls, FakeRepo, fake_duration
+
+
+def _later(*paths: Path) -> None:
+    """Make these files newer than every other, as a later edit would."""
+    t = max(p.stat().st_mtime for p in paths) + 10
+    for p in paths:
+        os.utime(p, (t, t))
 
 
 @pytest.fixture
@@ -52,13 +61,30 @@ def test_a_killed_produce_resumes_without_repeating_voice_or_stills(repo: FakeRe
     assert _make(repo, calls, []) == [] and calls == []  # all fresh: nothing runs
 
 
-def test_a_reworded_prompt_redraws_its_stills_and_keeps_the_old_ones(repo: FakeRepo, calls: Calls) -> None:
+def test_one_reworded_line_redraws_only_its_still(repo: FakeRepo, calls: Calls) -> None:
     _make(repo, calls, [[]])
-    old = repo.shot_path(1).stat().st_mtime
-    os.utime(repo.root / "prompts.txt", (old + 10, old + 10))
+    repo.script = replace(repo.script, prompts=["town", "geese flee", "geese win"])
+    _later(repo.root / "prompts.txt")
     calls.clear()
     _make(repo, calls, [])
-    assert calls[0] == "stills" and len(list(repo.root.glob("shot01-*.png"))) == 1
+    assert calls[0] == "stills" and [p.name.split("-")[0] for p in repo.root.glob("shot*-*.png")] == ["shot02"]
+
+
+def test_a_kept_shot_is_never_redrawn(repo: FakeRepo, calls: Calls, capsys: pytest.CaptureFixture[str]) -> None:
+    _make(repo, calls, [[]])
+    (repo.root / "animate.json").write_text(json.dumps({"2": {"prompt": "geese run", "keep": ["motion"]}}))
+    repo.script = replace(repo.script, prompts=["town", "geese flee", "geese win"])
+    calls.clear()
+    _make(repo, calls, [])
+    assert "stills" not in calls and "shot 02: its line changed, the owner kept it" in capsys.readouterr().out
+
+
+def test_a_project_with_no_records_redraws_nothing(repo: FakeRepo, calls: Calls) -> None:
+    for i in (1, 2, 3):
+        repo.shot_path(i).write_text("an older still")
+    _later(*(repo.shot_path(i) for i in (1, 2, 3)))
+    _make(repo, calls, [[]])
+    assert "stills" not in calls and repo.shot_path(2).with_suffix(".prompt").exists()
 
 
 def test_open_shots_keep_the_topic_in_produced_until_the_attempts_run_out(tmp_path: Path) -> None:

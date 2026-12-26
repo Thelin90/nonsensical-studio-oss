@@ -19,14 +19,14 @@ def test_review_waits_for_approval() -> None:
     assert next_step("awaiting_review", approved=False, audience=False) is None
     assert next_step("awaiting_review", approved=True, audience=False) == "publish"
     assert next_step("idea", approved=False, audience=False) == "research"
-    assert next_step("rejected", approved=True, audience=True) is None
+    assert next_step("failed", approved=True, audience=True) is None
 
 
 def test_allowed_transitions() -> None:
-    assert allowed("idea", "researched") and allowed("idea", "idea") and allowed("produced", "rejected")
+    assert allowed("idea", "researched") and allowed("idea", "idea") and allowed("produced", "failed")
     assert allowed("awaiting_review", "scheduled") and allowed("awaiting_review", "published")
     assert allowed("awaiting_review", "produced") and not allowed("scheduled", "produced")
-    assert not allowed("idea", "produced") and not allowed("rejected", "idea") and not allowed("failed", "failed")
+    assert not allowed("idea", "produced") and not allowed("produced", "rejected") and not allowed("failed", "failed")
 
 
 def test_daily_budget() -> None:

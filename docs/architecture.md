@@ -203,7 +203,7 @@ human reviews the result once, before it ships. Each run leaves the studio bette
 ### The machine: research, production, publishing and analytics agents
 
 Four agents move each topic through `idea → researched → scripted → produced → awaiting_review → scheduled →
-published → measured`, one step per call of `studio machine`. State is in SQLite, so a stopped step resumes.
+published → measured`, or `failed`, one step per call of `studio machine`. State is in SQLite, so a stopped step resumes.
 
 **Built now** (no YouTube, no network beyond research):
 
@@ -228,7 +228,9 @@ published → measured`, one step per call of `studio machine`. State is in SQLi
   render and thumbnail.
   - Each sub-step is idempotent: it is skipped while its output is newer than its input (voice after
     `narration.txt`, stills after `prompts.txt`, the render after stills, clips and voice). A killed run resumes.
-  - A reworded prompt moves its old still aside and draws it again.
+  - Stills are per line: `shots/NN.prompt` holds the hash of the line each still was drawn from. A reworded line
+    moves only its still aside and draws it again. A still with no record and newer than `prompts.txt` is adopted.
+    A shot with `keep` in `animate.json` is never redrawn; the run logs the skip.
   - The agent runs every shot first, then only shots open in `logs/<topic>-open.md` and shots whose picked take
     carries a fault label.
   - Good enough = every shot finished. `review` with open shots is a failed run: the topic stays in `produced` and

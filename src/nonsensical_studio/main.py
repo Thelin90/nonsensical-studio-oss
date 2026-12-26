@@ -950,6 +950,7 @@ def cmd_reorder(a: argparse.Namespace) -> None:
                 shutil.copy(f, root / folder / f.name.replace(f"{old:02d}", f"{new:02d}", 1))
 
     moved("shots", "??*.png")  # the current still and its dated earlier versions
+    moved("shots", "??.prompt")  # the hash of the line each still was drawn from
     moved("tries", "??-*")  # pictures and their .prompt.txt sidecars
     if (backup / "clips").exists():
         moved("clips", "??.mp4")
