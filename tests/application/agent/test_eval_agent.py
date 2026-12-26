@@ -29,3 +29,10 @@ def test_a_right_tool_with_a_forbidden_word_is_a_miss():
     answer = {"tool": "edit_still", "instruction": "add a white striped figure"}
     rows, score = eval_agent([case], lambda s, c, t: answer)
     assert score == 0.0 and not rows[0]["ok"]
+
+
+def test_research_cases_use_the_research_agent_rules():
+    case = {"id": "r", "agent": "research", "topic": "t", "dossier": True, "written": True, "lint": ["x"],
+            "expect": ["write_script"]}  # fmt: skip
+    rows, score = eval_agent([case], lambda s, tools, c: {"tool": next(iter(tools)), "instruction": ""})
+    assert rows[0]["picked"] == "write_script" and score == 1.0

@@ -49,7 +49,7 @@ from nonsensical_studio.domain.render.mismatches import caption_mismatches
 from nonsensical_studio.domain.render.shots import reorder_map
 from nonsensical_studio.domain.render.transitions import frames_for, segment_seconds
 from nonsensical_studio.domain.script.era import problems, unhedged
-from nonsensical_studio.domain.script.packaging import estimate_seconds, length, opening
+from nonsensical_studio.domain.script.packaging import estimate_seconds, spoken
 from nonsensical_studio.domain.script.sentences import split_sentences
 from nonsensical_studio.domain.stills.still_fix import better, instruction, needs_reference
 from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD, flagged, learn_threshold
@@ -100,7 +100,8 @@ def _project(name: str) -> FsProject:
 
 def cmd_new(a: argparse.Namespace) -> None:
     FsProject.scaffold(PROJECTS / a.project)
-    print(f"created {PROJECTS / a.project}: fill narration.txt, prompts.txt (one per sentence), hook.txt")
+    print(f"created {PROJECTS / a.project}: " + (_script(a.project) if a.write else "fill narration.txt, prompts.txt "
+          "(one per sentence), hook.txt"))  # fmt: skip
 
 
 def cmd_voice(a: argparse.Namespace) -> None:
@@ -119,8 +120,18 @@ def _require_era(repo: FsProject) -> dict[str, Any]:
     return era
 
 
-def cmd_era(a: argparse.Namespace) -> None:
+def _dossier(topic: str, wikipedia: str = "", narration: list[str] | None = None) -> dict[str, Any]:
+    """The era dossier from the Wikipedia and Wikidata pages on the topic (several minutes)."""
     from nonsensical_studio.adapters.llm.era import Era
+    from nonsensical_studio.adapters.research.wikipedia_sources import fetch
+
+    sources = fetch(wikipedia or topic)
+    print(f"researching the era of {topic!r} from {len(sources)} Wikipedia/Wikidata pages (several minutes)")
+    return Era(prompt_file("era.md")).research(topic, sources, narration or [])
+
+
+def cmd_era(a: argparse.Namespace) -> None:
+    from nonsensical_studio.config import NARRATOR_WORDS_PER_SECOND as PACE
 
     repo = _project(a.project)
     path = repo.root / "era.json"
@@ -128,32 +139,18 @@ def cmd_era(a: argparse.Namespace) -> None:
     if a.lines:
         from nonsensical_studio.adapters.llm.era import link_lines
 
-        dossier = read_era(path)
-        dossier["lines"] = link_lines(dossier, narration)
-        path.write_text(json.dumps(dossier, indent=1))
+        path.write_text(json.dumps(read_era(path) | {"lines": link_lines(read_era(path), narration)}, indent=1))
     elif not a.check:
         if path.exists():
             shutil.copy(path, repo.root / f"era-{_now(STAMP)}.json")
-        topic = a.topic or a.project.replace("-", " ")
-        from nonsensical_studio.adapters.research.wikipedia_sources import fetch
-
-        sources = fetch(a.wikipedia or topic)
-        print(f"researching the era of {topic!r} from {len(sources)} Wikipedia/Wikidata pages (several minutes)")
-        path.write_text(json.dumps(Era(prompt_file("era.md")).research(topic, sources, narration), indent=1))
+        dossier = _dossier(a.topic or a.project.replace("-", " "), a.wikipedia, narration)
+        path.write_text(json.dumps(dossier, indent=1))
     dossier = read_era(path)
     found = problems(dossier, len(narration)) + unhedged(dossier, narration)
     print("\n".join(f"era: {p}" for p in found) or f"era dossier ok: {path}")
-    if narration:  # script length at the narrator's measured pace, before any voice is made
-        from itertools import accumulate
-
-        from nonsensical_studio.config import NARRATOR_WORDS_PER_SECOND
-
-        secs = estimate_seconds(" ".join(narration), NARRATOR_WORDS_PER_SECOND)
-        print(f"script: about {secs} s in the narrator's voice")
-        # estimated start of each line, for the opening lint before any voice exists
-        each = [estimate_seconds(x, NARRATOR_WORDS_PER_SECOND) for x in narration]
-        starts = list(zip(narration, accumulate(each, initial=0.0), strict=False))
-        for w in length(secs) + opening(starts, True):
+    if narration:  # length and opening at the narrator's measured pace, before any voice is made
+        print(f"script: about {estimate_seconds(' '.join(narration), PACE)} s in the narrator's voice")
+        for w in spoken(narration, PACE):
             print(f"packaging: {w}", file=sys.stderr)
     if found and a.check:
         sys.exit(1)
@@ -634,7 +631,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     from nonsensical_studio.adapters.stills.edit_blend import blend_edit, remove_marks, still_sharpness
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
     from nonsensical_studio.adapters.stills.still_identity import still_identity
-    from nonsensical_studio.application.agent.run_agent import Tool, run_shot
+    from nonsensical_studio.application.agent.run_agent import Tool, run_agent
     from nonsensical_studio.application.animation.animate_shots import animate_shots, known_score
     from nonsensical_studio.application.stills.edit_shots import edit_shots
     from nonsensical_studio.application.stills.judge_stills import judge_stills
@@ -660,13 +657,11 @@ def cmd_agent(a: argparse.Namespace) -> None:
     profile = argparse.Namespace(profile=a.profile, steps=40, width=704, height=1280, guidance=5.0, cache=0.0)
     animator, frames, spec = _animator(profile), _frames(repo), _json(repo.root / "animate.json")
     log_path = ROOT / "logs" / f"{a.project}-agent.jsonl"
-    log_path.parent.mkdir(exist_ok=True)
     blending = spec_traits.get("blend_edits", True)
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
-        with log_path.open("a") as f:
-            f.write(json.dumps(event | {"ts": _now()}) + "\n")
+        _log(log_path, event)
 
     def origin(shot: int) -> Path:
         """The shot's still before the agent's first edit: every edit blends into this scene."""
@@ -776,7 +771,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
         if picked and "motion" in picked[-1].get("keep", []):  # owner: keep this take's motion, fix the rest
             state.motion_seed = int(picked[-1].get("seed", 1))
             state.keep.append(f"the motion of the current clip (same prompt, seed {state.motion_seed})")
-        outcome = run_shot(state, decide, tools, log)
+        outcome = run_agent(state, decide, tools, lambda e, n=shot: log({"shot": n} | e))  # type: ignore[misc]
         print(f"shot {shot:02d}: {outcome}")
         if outcome != "finished":
             open_shots.append(f"- shot {shot:02d}: {outcome}\n" + "\n".join(f"  {h}" for h in state.history))
@@ -785,6 +780,41 @@ def cmd_agent(a: argparse.Namespace) -> None:
     cmd_render(argparse.Namespace(project=a.project, animated=True, allow_stills=True))
     cmd_thumbnail(argparse.Namespace(project=a.project, lines=None))
     print(f"open shots: {len(open_shots)} (see {report}); every step: {log_path}")
+
+
+def _log(path: Path, event: dict[str, Any]) -> None:
+    from nonsensical_studio.models.lake.contracts import AgentStep
+
+    append_jsonl(path, [event | {"ts": _now()}], AgentStep)
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def _writer() -> Any:
+    from nonsensical_studio.adapters.llm.script_writer import ScriptWriter
+
+    return ScriptWriter(role_rules(_lessons(), "script"), role_rules(_lessons(), "packaging"))
+
+
+def _script(topic: str) -> str:
+    """The machine's `script` step: the research agent takes projects/<topic> from dossier to upload pack."""
+    from nonsensical_studio.adapters.script.script_tools import script_state, script_tools
+    from nonsensical_studio.application.agent.run_agent import run_script
+    from nonsensical_studio.config import NARRATOR_WORDS_PER_SECOND
+
+    rows = json.loads(p.read_text()) if (p := RESEARCH / "topics.json").exists() else []
+    t: dict[str, str] = next((r["topic"] for r in rows if _slug(r["topic"]["name"]) == topic), {})
+    brief = f"Title idea: {t['title']}. Angle: {t['angle']}. Hook: {t['hook_line']}" if t else ""
+    root, writer = FsProject.scaffold(PROJECTS / topic).root, _writer()
+
+    def dossier(name: str) -> dict[str, Any]:
+        return _dossier(name.replace("-", " "), t.get("wikipedia_title", ""))
+
+    tools = script_tools(root, writer, dossier, NARRATOR_WORDS_PER_SECOND)
+    return run_script(script_state(root, topic, brief), writer.step, tools,
+                      lambda e: _log(LOGS / f"{topic}-script.jsonl", e))  # fmt: skip
 
 
 def cmd_eval_agent(a: argparse.Namespace) -> None:
@@ -800,6 +830,8 @@ def cmd_eval_agent(a: argparse.Namespace) -> None:
     thinkers: dict[str, Any] = {}
 
     def decide(state: Any, tools: dict[str, str], case: dict[str, Any]) -> dict[str, Any]:
+        if case.get("agent") == "research":
+            return thinkers.setdefault("", _writer()).step(state, tools)
         repo = _project(case["project"])
         thinker = thinkers.setdefault(case["project"], _thinker(repo))
         still = repo.root / case["still"] if case.get("still") else repo.shot_path(state.shot)
@@ -972,10 +1004,12 @@ def cmd_make(a: argparse.Namespace) -> None:
     print(f"ready for review (text -> image -> video): {repo.animated_video_path()} and {repo.thumbnail_path()}")
 
 
-def _print_topics(rows: list[tuple[float, str, Any, str, list[str]]]) -> None:
-    for i, (score, title, rejected, hook, reasons) in enumerate(rows, start=1):
-        print(f"{i:2d}. {score:+.2f}  {title}{f'  [rejected: {rejected}]' if rejected else ''}")
-        print(f"      hook: {hook}  | {', '.join(reasons[:3])}")
+def _print_topics(rows: list[dict[str, Any]]) -> None:
+    """Ranked backlog rows, as saved in research/topics.json."""
+    for i, r in enumerate(rows, start=1):
+        rejected = f"  [rejected: {r['rejected']}]" if r["rejected"] else ""
+        print(f"{i:2d}. {r['score']:+.2f}  {r['topic']['title']}{rejected}")
+        print(f"      hook: {r['topic']['hook_line']}  | {', '.join(r['reasons'][:3])}")
 
 
 def _research(niche: str = "absurd and surprising history", count: int = 15) -> list[Any]:
@@ -988,8 +1022,9 @@ def _research(niche: str = "absurd and surprising history", count: int = 15) -> 
 
 
 def cmd_research(a: argparse.Namespace) -> None:
-    ranked = _research(a.niche, a.count)
-    _print_topics([(s.score, s.topic.title, s.rejected, s.topic.hook_line, s.reasons) for s in ranked])
+    from dataclasses import asdict
+
+    _print_topics([asdict(s) for s in _research(a.niche, a.count)])
 
 
 def cmd_benchmark(a: argparse.Namespace) -> None:
@@ -1012,10 +1047,7 @@ def cmd_benchmark(a: argparse.Namespace) -> None:
 def cmd_topics(a: argparse.Namespace) -> None:
     if not (path := RESEARCH / "topics.json").exists():
         sys.exit("no backlog yet: run `just research`")
-    items = json.loads(path.read_text())[: a.top]
-    _print_topics(
-        [(i["score"], i["topic"]["title"], i["rejected"], i["topic"]["hook_line"], i["reasons"]) for i in items]
-    )
+    _print_topics(json.loads(path.read_text())[: a.top])
 
 
 BENCH_PROMPT = "A brown and white goat standing on a fence post at sunrise, farmyard behind"
@@ -1081,14 +1113,15 @@ def cmd_machine(a: argparse.Namespace) -> None:
         print(f"{a.add}: {'added as an idea' if store.add(a.add) else 'already in the machine'}")
 
     def research(_: str) -> str:  # refreshes the ranked backlog and adds its top new ideas
-        names = [re.sub(r"[^a-z0-9]+", "-", s.topic.name.lower()).strip("-") for s in _research() if not s.rejected]
+        names = [_slug(s.topic.name) for s in _research() if not s.rejected]
         return f"backlog ranked; new ideas: {', '.join(n for n in names[:3] if store.add(n)) or 'none'}"
 
     def produce(topic: str) -> str:
         cmd_agent(argparse.Namespace(project=_project(topic).root.name, shots=[], profile="a14b-576", candidates=2))
         return f"made {PROJECTS / topic}"
 
-    steps = {"research": research, "produce": produce, "review": lambda t: f"queued in {LOGS / 'review-queue.md'}",
+    steps = {"research": research, "script": _script, "produce": produce,
+             "review": lambda t: f"queued in {LOGS / 'review-queue.md'}",
              "publish": lambda t: publish_to_folder(PROJECTS / t, EXPORTS)}  # fmt: skip
     if a.once:
         print(run_once(store, steps, audience=PUBLISH_TARGET != "folder"))
@@ -1124,7 +1157,8 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
      [o("--refresh", action=F, help="read their latest Shorts (yt-dlp, metadata)")]),
     ("topics", cmd_topics, False, "show the ranked backlog", [o("--top", type=int, default=10)]),
     ("used", cmd_used, False, "mark a topic as made", [o("name")]),
-    ("new", cmd_new, True, "scaffold a project folder", []),
+    ("new", cmd_new, True, "scaffold a project folder",
+     [o("--write", action=F, help="then the research agent writes the dossier, script, subject and upload pack")]),
     ("voice", cmd_voice, True, "narration + word timings", []),
     ("era", cmd_era, True, "research the story's era (people, looks, places, dress, events) -> era.json",
      [o("--topic", default="", help="the story in words (default: the project name)"),

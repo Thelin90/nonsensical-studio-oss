@@ -6,6 +6,7 @@ Breakout Shorts open on the twist, ask a question in 0-3 s and contradict it in 
 """
 
 import re
+from itertools import accumulate
 from typing import Any
 
 MIN_SECONDS, MAX_SECONDS = 33.0, 42.0
@@ -77,3 +78,9 @@ def counts(description: str, facts: list[str]) -> list[str]:
 def estimate_seconds(text: str, words_per_second: float) -> float:
     """Spoken length of a script at the narrator's measured pace (lesson narrator-pace-measured)."""
     return round(len(text.split()) / words_per_second, 1)
+
+
+def spoken(narration: list[str], words_per_second: float) -> list[str]:
+    """Length and opening of a script at the narrator's pace, before any voice exists."""
+    each = [estimate_seconds(line, words_per_second) for line in narration]
+    return length(sum(each)) + opening(list(zip(narration, accumulate(each, initial=0.0), strict=False)), True)

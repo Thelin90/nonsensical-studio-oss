@@ -17,12 +17,6 @@ def refresh_benchmarks(source: BenchmarkSource, store: BenchmarkStore) -> list[B
 
 def benchmark_digest(store: BenchmarkStore, per_channel: int = 8) -> str:
     """Short text of proven titles, for prompts that propose new topics."""
-    lines = []
-    for channel in store.channels():
-        s = summarise(channel.handle, store.load(channel.handle), per_channel)
-        if s.videos:
-            lines.append(
-                f"{channel.handle} (median {s.median_views / 1e6:.1f}M views, {s.median_seconds}s): "
-                + "; ".join(s.top_titles)
-            )
-    return "\n".join(lines)
+    found = [summarise(c.handle, store.load(c.handle), per_channel) for c in store.channels()]
+    return "\n".join(f"{s.handle} (median {s.median_views / 1e6:.1f}M views, {s.median_seconds}s): "
+                     + "; ".join(s.top_titles) for s in found if s.videos)  # fmt: skip

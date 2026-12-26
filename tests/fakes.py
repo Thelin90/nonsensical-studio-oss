@@ -125,3 +125,61 @@ def fake_renderer(calls: Calls) -> Callable[[Timeline, Path, Path], None]:
 
 def fake_thumbnail(calls: Calls) -> Callable[[Path, list[str], Path], None]:
     return lambda image, lines, out: calls.append(f"thumbnail {' / '.join(lines)}")
+
+
+def fake_dossier(topic: str = "") -> dict[str, Any]:
+    """A sourced era dossier: one documented event, one legend, a character with a look."""
+    src = {"sources": ["https://en.wikipedia.org/wiki/Rex"]}
+    return {
+        "events": [
+            {
+                "id": "e1",
+                "date": "1900",
+                "place": "Riverside",
+                "people": ["Rex"],
+                "fact": "Rex crossed the river",
+                "certainty": "documented",
+            }
+            | src,
+            {
+                "id": "e2",
+                "date": "1901",
+                "place": "Riverside",
+                "people": ["Rex"],
+                "fact": "Rex was made captain",
+                "certainty": "legend",
+            }
+            | src,
+        ],  # fmt: skip
+        "characters": [{"name": "Rex", "kind": "animal", "role": "hero", "look": "short-haired terrier"} | src],
+        "places": [{"name": "Riverside", "show": ["river bank"], "never": ["cars"]} | src],
+        "dress": [{"who": "ferry crew", "show": ["wool coat"], "never": ["hi-vis"]} | src],
+        "mood": [{"where": "Riverside", "show": ["mist"]} | src],
+        "myths": [{"claim": "Rex was made captain", "verdict": "legend", "say": "the story goes"} | src],
+        "read": src["sources"],
+    }
+
+
+GOOD_LINES = ["How did a small terrier cross a wide and angry river all alone?"] + [
+    f"Line {n}: the little dog paddled on through cold grey water, past the ferry and its crew." for n in range(2, 8)
+]
+
+
+class FakeWriter:
+    """The research agent's model: picks the first allowed tool and writes from queued scripts."""
+
+    def __init__(self, scripts: list[list[tuple[str, list[str]]]]) -> None:
+        self.scripts = scripts  # one per write_script call: [(line, event ids), ...]
+
+    def step(self, state: Any, tools: dict[str, str]) -> dict[str, Any]:
+        return {"tool": next(iter(tools)), "instruction": "; ".join(state.lint or []), "why": "test"}
+
+    def script(self, dossier: dict[str, Any], brief: str, instruction: str) -> dict[str, Any]:
+        lines = self.scripts.pop(0)
+        return {"hook": ["THE DOG"], "lines": [{"text": t, "events": e, "prompt": f"p {t}"} for t, e in lines]}
+
+    def subject(self, dossier: dict[str, Any]) -> dict[str, Any]:
+        return {"subject": "a small terrier", "must": ["short hair"], "never": ["long tail"], "avoid_in_motion": []}
+
+    def package(self, dossier: dict[str, Any], narration: list[str], instruction: str) -> dict[str, Any]:
+        return {"title": "The Dog Nobody Could Stop", "options": ["A Dog Against a River"], "description": "Rex swam."}

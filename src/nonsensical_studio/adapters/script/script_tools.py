@@ -1,0 +1,83 @@
+"""The research agent's tools on one project folder: each writes its files, then sets the state from what it wrote,
+so the rules (domain/agent/policy.py) see the files, not the model's claim."""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from nonsensical_studio.adapters.project.contract_files import read_era
+from nonsensical_studio.domain.agent.policy import ScriptState
+from nonsensical_studio.domain.project.contract import checked_one
+from nonsensical_studio.domain.script.era import script_lint
+from nonsensical_studio.domain.script.packaging import counts, title
+from nonsensical_studio.domain.script.sentences import split_sentences
+from nonsensical_studio.models.stills.contracts import SubjectTraits
+from nonsensical_studio.ports import ScriptWriter
+
+Tool = Callable[[ScriptState, str], str]
+
+
+def script_state(root: Path, topic: str, brief: str = "") -> ScriptState:
+    """Resume from the files: a killed step keeps what it wrote."""
+    written = (root / "narration.txt").exists() and bool((root / "narration.txt").read_text().strip())
+    subject, packaged = (root / "refs" / "subject.yaml").exists(), (root / "upload.md").exists()
+    return ScriptState(topic, brief, (root / "era.json").exists(), written, subject=subject, packaged=packaged)
+
+
+def script_tools(root: Path, writer: ScriptWriter, build_dossier: Callable[[str], dict[str, Any]],
+                 words_per_second: float) -> dict[str, Tool]:  # fmt: skip
+    era = root / "era.json"
+
+    def lines(name: str = "narration.txt") -> list[str]:
+        text = (root / name).read_text()
+        return split_sentences(text) if name == "narration.txt" else [x for x in text.splitlines() if x.strip()]
+
+    def write(name: str, rows: list[str]) -> None:
+        (root / name).write_text("\n".join(rows) + "\n")
+
+    def build(st: ScriptState, _: str) -> str:
+        era.write_text(json.dumps(dossier := build_dossier(st.topic), indent=1))
+        st.dossier = True
+        return f"dossier: {len(dossier.get('events') or [])} events, {len(dossier.get('characters') or [])} characters"
+
+    def write_script(st: ScriptState, instruction: str) -> str:
+        dossier = read_era(era)
+        answer = writer.script(dossier, st.brief, instruction)
+        rows = answer["lines"]
+        write("narration.txt", [r["text"] for r in rows])
+        write("prompts.txt", [r["prompt"] for r in rows])
+        write("hook.txt", answer["hook"])
+        era.write_text(json.dumps(dossier | {"lines": {str(n): r["events"] for n, r in enumerate(rows, 1)}}, indent=1))
+        st.written, st.lint = True, None
+        return f"wrote {len(rows)} lines"
+
+    def lint_script(st: ScriptState, _: str) -> str:
+        st.lint = script_lint(read_era(era), lines(), lines("prompts.txt"), words_per_second)
+        return "; ".join(st.lint) or "passes"
+
+    def write_subject(st: ScriptState, _: str) -> str:
+        answer = writer.subject(read_era(era))
+        traits = checked_one({k: answer[k] for k in ("must", "never", "avoid_in_motion")}, SubjectTraits, "subject")
+        (root / "refs").mkdir(exist_ok=True)
+        (root / "refs" / "subject.yaml").write_text(yaml.safe_dump(traits, sort_keys=False))
+        write("subject.txt", [answer["subject"]])
+        st.subject = True
+        return f"{answer['subject']}: must {'; '.join(traits['must'])}"
+
+    def package(st: ScriptState, instruction: str) -> str:
+        dossier = read_era(era)
+        a = writer.package(dossier, lines(), instruction)
+        facts = [str(e.get("fact", "")) for e in dossier.get("events") or []]
+        if found := title(a["title"], dossier.get("myths") or []) + counts(a["description"], facts):
+            return "not written: " + "; ".join(found)
+        options = "\n".join(f"- {t}" for t in a["options"])
+        text = f"## Title\n{a['title']}\n\n## Description\n{a['description']}\n\n## Title options\n{options}"
+        write("upload.md", [f"# {st.topic}: upload pack\n", text])
+        st.packaged = True
+        return f"title: {a['title']}"
+
+    return {"build_dossier": build, "write_script": write_script, "lint_script": lint_script,
+            "write_subject": write_subject, "package": package}  # fmt: skip

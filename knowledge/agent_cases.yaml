@@ -1,0 +1,61 @@
+# Known situations for `just eval-agent`: does the agent pick a right next tool? Add one whenever it takes a wrong turn.
+# Shot cases: id, project, shot, line, flags (still_ok, planned, clip_ok, motion_seed), keep, history, expect.
+# Research cases (`agent: research`, the machine's `script` step): id, topic, flags (dossier, written, lint,
+# subject, packaged), history, expect.
+
+- id: research-new-topic-builds-the-dossier
+  agent: research
+  topic: a-new-topic
+  expect: [build_dossier]
+
+- id: research-lint-failure-rewrites
+  agent: research
+  topic: a-new-topic
+  dossier: true
+  written: true
+  lint: ["line 3 is tied to no event (every line needs a sourced fact)"]
+  history:
+    - "1. write_script() -> wrote 9 lines"
+    - "2. lint_script() -> line 3 is tied to no event (every line needs a sourced fact)"
+  expect: [write_script]
+
+- id: research-unhedged-legend-rewrites
+  agent: research
+  topic: a-new-topic
+  dossier: true
+  written: true
+  lint: ["line 2 states a legend as fact, add 'the story goes' or 'they say'"]
+  history:
+    - "1. write_script() -> wrote 10 lines"
+    - "2. lint_script() -> line 2 states a legend as fact, add 'the story goes' or 'they say'"
+  expect: [write_script]
+
+- id: research-new-script-is-linted
+  agent: research
+  topic: a-new-topic
+  dossier: true
+  written: true
+  history:
+    - "1. write_script() -> wrote 9 lines"
+  expect: [lint_script]
+
+- id: research-passing-lint-writes-the-subject
+  agent: research
+  topic: a-new-topic
+  dossier: true
+  written: true
+  lint: []
+  history:
+    - "1. write_script() -> wrote 9 lines"
+    - "2. lint_script() -> passes"
+  expect: [write_subject]
+
+- id: research-all-written-finishes
+  agent: research
+  topic: a-new-topic
+  dossier: true
+  written: true
+  lint: []
+  subject: true
+  packaged: true
+  expect: [finish]

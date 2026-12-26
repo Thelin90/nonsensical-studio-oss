@@ -6,7 +6,7 @@ needed as little as possible, but with guardrails in code, not in the prompt).
 """
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 from nonsensical_studio.domain.llm.plan_schema import object_schema
 
@@ -69,13 +69,19 @@ def look_failed(s: ShotState) -> bool:
     return any(reason in last for reason in LOOK_FAILURES)
 
 
-def record(s: ShotState, tool: str, instruction: str, result: str) -> None:
+class Run(Protocol):  # a shot or a topic: what the loop spends and remembers
+    spent: dict[str, int]
+    history: list[str]
+    done: str
+
+
+def record(s: Run, tool: str, instruction: str, result: str) -> None:
     """Spend one call and remember it in one line (compact memory: retries must not crowd out the task)."""
     s.spent[tool] = s.spent.get(tool, 0) + 1
     s.history.append(f"{len(s.history) + 1}. {tool}({instruction[:160]}) -> {result[:300]}")
 
 
-def over(s: ShotState) -> bool:
+def over(s: Run) -> bool:
     return bool(s.done) or len(s.history) >= MAX_STEPS
 
 
@@ -84,3 +90,40 @@ def step_schema(tools: list[str]) -> dict[str, Any]:
     Forced structured output instead of free tool calling: an 8B model keeps to an enum far better."""
     text = {"type": "string", "maxLength": 400}
     return object_schema({"tool": {"type": "string", "enum": tools}, "instruction": text, "why": text})
+
+
+# The research agent's `script` step (docs/architecture.md, "The machine"): one topic from dossier to upload pack.
+SCRIPT_TOOLS = {
+    "build_dossier": "research the era from Wikipedia and Wikidata: sourced events, characters and their look",
+    "write_script": "write narration.txt, hook.txt and prompts.txt: one sourced event per line, legends hedged",
+    "lint_script": "check each line's sourced event, the legend hedges, the length and the opening",
+    "write_subject": "write refs/subject.yaml and subject.txt: the main character's traits from its look",
+    "package": "write upload.md: a title, title options and a description, from the packaging lessons",
+    "finish": "the script passes the lint, and the subject and upload pack are written",
+    "give_up": "stop and leave the topic to the owner, with the reason",
+}
+# write_script: the first draft and 3 rewrites
+SCRIPT_BUDGET = {"build_dossier": 1, "write_script": 4, "lint_script": 4, "write_subject": 2, "package": 2}
+
+
+@dataclass
+class ScriptState:
+    topic: str
+    brief: str = ""  # the backlog's title idea, angle and hook
+    dossier: bool = False
+    written: bool = False
+    lint: list[str] | None = None  # None = not linted since the last write
+    subject: bool = False
+    packaged: bool = False
+    spent: dict[str, int] = field(default_factory=dict)
+    history: list[str] = field(default_factory=list)
+    done: str = ""
+
+
+def script_allowed(s: ScriptState) -> list[str]:
+    """In order: dossier, script, lint (a failed lint means a rewrite), subject, upload pack. [] = budget spent."""
+    order = [("build_dossier", not s.dossier), ("write_script", not s.written or bool(s.lint)),
+             ("lint_script", s.lint is None), ("write_subject", not s.subject),
+             ("package", not s.packaged)]  # fmt: skip
+    tool = next((t for t, needed in order if needed), "finish")
+    return [tool, "give_up"] if s.spent.get(tool, 0) < SCRIPT_BUDGET.get(tool, 1) else []
