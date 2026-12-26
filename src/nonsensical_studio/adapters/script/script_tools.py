@@ -55,7 +55,7 @@ def script_tools(root: Path, writer: ScriptWriter, build_dossier: Callable[[str]
         rows = answer["lines"]
         write("narration.txt", [r["text"] for r in rows])
         write("prompts.txt", [r["prompt"] for r in rows])
-        write("hook.txt", answer["hook"])
+        write("hook.txt", [h.upper() for h in answer["hook"]])  # the title over the opening is in capitals
         era.write_text(json.dumps(dossier | {"lines": {str(n): r["events"] for n, r in enumerate(rows, 1)}}, indent=1))
         st.written, st.lint = True, None
         return f"wrote {len(rows)} lines"
