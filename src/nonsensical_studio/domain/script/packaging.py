@@ -26,15 +26,24 @@ def opening(sentences: list[tuple[str, float]], first_shot_animated: bool) -> li
     if sentences:
         first = sentences[0][0].strip()
         follow = [t for t, start in sentences[1:] if start <= 6.0]
-        if not first.endswith("?") and not any(CONTRADICTION.search(t) for t in [first, *follow]):
+        if "?" in first[:-1]:
+            found.append(f"opening: line 1 goes on after its question ('{first[:60]}'); end line 1 at the '?'")
+        elif not first.endswith("?") and not any(CONTRADICTION.search(t) for t in [first, *follow]):
             found.append(f"opening: line 1 states instead of asking ('{first[:60]}'); ask in 0-3 s, contradict by 6 s")
     return found
 
 
-def length(seconds: float) -> list[str]:
-    if seconds < MIN_SECONDS or seconds > MAX_SECONDS:
-        return [f"length: {seconds:.1f} s; keep {MIN_SECONDS:.0f}-{MAX_SECONDS:.0f} s so uploads can be compared"]
-    return []
+def length(seconds: float, words_per_second: float = 0.0) -> list[str]:
+    """With the pace, the fix is in words: a writer counts words, not seconds."""
+    if MIN_SECONDS <= seconds <= MAX_SECONDS:
+        return []
+    words = (
+        f"; write {MIN_SECONDS * words_per_second:.0f}-{MAX_SECONDS * words_per_second:.0f} words in all, "
+        f"now {seconds * words_per_second:.0f}"
+        if words_per_second
+        else ""
+    )
+    return [f"length: {seconds:.1f} s; keep {MIN_SECONDS:.0f}-{MAX_SECONDS:.0f} s so uploads can be compared{words}"]
 
 
 def title(text: str, myths: list[dict[str, Any]]) -> list[str]:
@@ -60,7 +69,7 @@ def title(text: str, myths: list[dict[str, Any]]) -> list[str]:
 NUMBERS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
 
 
-def counts(description: str, facts: list[str]) -> list[str]:
+def counts(description: str, facts: list[str], where: str = "description") -> list[str]:
     """Every "<number> <noun>" in the description must match the era dossier's facts ("two presidents" vs three):
     the phrase itself, or that many facts naming the noun ("three presidents" = three events naming a president).
     Pass the events' facts, not the myths: a myth's correction quotes the wrong count."""
@@ -71,7 +80,7 @@ def counts(description: str, facts: list[str]) -> list[str]:
         singular = noun.lower().rstrip("s")
         named = sum(1 for f in facts if re.search(rf"\b{re.escape(singular)}s?\b", f.lower()))
         if phrase not in text and named != NUMBERS.get(n.lower(), int(n) if n.isdigit() else -1):
-            found.append(f"description: '{n} {noun}' does not match the era dossier ({named} facts name a {singular})")
+            found.append(f"{where}: '{n} {noun}' does not match the era dossier ({named} facts name a {singular})")
     return found
 
 
@@ -83,4 +92,6 @@ def estimate_seconds(text: str, words_per_second: float) -> float:
 def spoken(narration: list[str], words_per_second: float) -> list[str]:
     """Length and opening of a script at the narrator's pace, before any voice exists."""
     each = [estimate_seconds(line, words_per_second) for line in narration]
-    return length(sum(each)) + opening(list(zip(narration, accumulate(each, initial=0.0), strict=False)), True)
+    return length(sum(each), words_per_second) + opening(
+        list(zip(narration, accumulate(each, initial=0.0), strict=False)), True
+    )

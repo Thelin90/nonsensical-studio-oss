@@ -4,6 +4,7 @@ source in the dossier is a page that was really read (replaces Claude's web sear
 
 import json
 import re
+import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
@@ -27,11 +28,18 @@ class Source:
     text: str
 
 
-def _get(api: str, params: dict[str, Any]) -> dict[str, Any]:
+def _get(api: str, params: dict[str, Any], waits: tuple[int, ...] = (20, 60, 180)) -> dict[str, Any]:
+    """One API call; a rate limit ("try again later") is waited out, then retried."""
     query = urllib.parse.urlencode(params | {"format": "json", "formatversion": 2})
     req = urllib.request.Request(f"{api}?{query}", headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=30) as r:
-        return dict(json.load(r))
+        answer = dict(json.load(r))
+    if waits and "try again later" in str(answer.get("error", "")):
+        time.sleep(waits[0])
+        return _get(api, params, waits[1:])
+    if "error" in answer or "query" not in answer and params.get("action") == "query":
+        raise RuntimeError(f"Wikipedia API: {answer.get('error', answer)}"[:300])
+    return answer
 
 
 def page_url(title: str) -> str:

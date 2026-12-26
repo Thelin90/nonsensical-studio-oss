@@ -22,12 +22,15 @@ def model() -> str:
 
 
 def ask_json(prompt: str, images: list[Path] | tuple[Path, ...] = (), kind: str = "", schema: Schema | None = None,
-             timeout: int = 900, answer_tokens: int = MAX_ANSWER) -> Any:  # fmt: skip
-    """One request; the images are attached in order ("attached image 1", "2", ...). Traced (adapters/llm/trace.py)."""
+             timeout: int = 900, answer_tokens: int = MAX_ANSWER, temperature: float = 0.0) -> Any:  # fmt: skip
+    """One request; the images are attached in order ("attached image 1", "2", ...). Traced (adapters/llm/trace.py).
+    Temperature 0 repeats an answer: a rewrite that must differ samples above it."""
     from nonsensical_studio.adapters.llm.trace import traced
 
     files = list(images)
-    return traced(kind, f"llm:{model()}", prompt, files, lambda: _ask(prompt, files, timeout, schema, answer_tokens))
+    return traced(
+        kind, f"llm:{model()}", prompt, files, lambda: _ask(prompt, files, timeout, schema, answer_tokens, temperature)
+    )
 
 
 def chat_payload(
@@ -67,11 +70,13 @@ def ollama_payload(
     return payload
 
 
-def _ask(prompt: str, images: list[Path], timeout: int, schema: dict[str, Any] | None, answer_tokens: int) -> Any:
+def _ask(prompt: str, images: list[Path], timeout: int, schema: dict[str, Any] | None, answer_tokens: int,
+         temperature: float = 0.0) -> Any:  # fmt: skip
     files = [p.read_bytes() for p in images]
     base = os.environ.get("LLM_ENDPOINT", LLM_ENDPOINT).rstrip("/")
     ollama = os.environ.get("LLM_API", LLM_API) == "ollama"
     payload = (ollama_payload if ollama else chat_payload)(model(), prompt, files, schema, answer_tokens)
+    (payload["options"] if ollama else payload)["temperature"] = temperature
     headers = {"Content-Type": "application/json"}
     if key := os.environ.get("LLM_API_KEY"):
         headers["Authorization"] = f"Bearer {key}"

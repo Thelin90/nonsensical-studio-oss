@@ -53,10 +53,12 @@ def test_the_research_agent_lints_each_script_and_stops_after_three_rewrites():
     from nonsensical_studio.domain.agent.policy import ScriptState, script_allowed
 
     s = ScriptState("t", dossier=True, written=True)
-    assert script_allowed(s) == ["lint_script", "give_up"]
+    assert script_allowed(s) == ["lint_script"]  # nothing failed: the only way is forward
     s.lint = ["line 3 is tied to no event"]
     assert script_allowed(s) == ["write_script", "give_up"]
     s.spent["write_script"] = 4  # the first draft and 3 rewrites
     assert script_allowed(s) == []
     s.lint, s.subject, s.packaged = [], True, True
+    assert script_allowed(s) == ["finish"]
+    s.history.append("5. package() -> error: OSError: disk full")
     assert script_allowed(s) == ["finish", "give_up"]
