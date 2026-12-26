@@ -45,6 +45,16 @@ RULES = [
         "chaos",
         "wind made the whole ground stream as if blown; move one thing instead",
     ),
+    Rule(
+        r"\b(kick\w* up|puffs? of|clouds? of|bursts? of|sprays? of) (dust|dirt|sand|mud|sparks)\b|\bdebris\b",
+        "chaos",
+        "'a paw kicking up a puff of dust' burst a cloud from the ground where nothing touched it; no particles",
+    ),
+    Rule(
+        r"\b(pins?|pinning|ties?|tying|buckles?|fastens?|hands? (over|him|her)|gives?)\b",
+        "unnatural_hands",
+        "'pins the medal' left the medal in the air, then the hand on the subject's face: have the still show it done",
+    ),
     Rule(r"\bturns? (around|round)\b", "limb_loss", "turning around gives three legs"),
     Rule(
         r"\b(squeez\w*|pours?|feeds?|drips?)\b",
