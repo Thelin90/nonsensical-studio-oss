@@ -14,7 +14,7 @@ def test_era_dossier_needs_sources_and_every_line_tied_to_an_event() -> None:
                 "sources": ["u"],
             }
         ],
-        "characters": [{"name": "Rex", "look": "short-haired terrier, white chest", "sources": ["u"]}],
+        "characters": [{"name": "Rex", "look": "short-haired spaniel, white chest", "sources": ["u"]}],
         "places": [{"name": "Riverside", "show": ["muddy river bank"], "never": ["clean walls"], "sources": ["u"]}],
         "dress": [
             {
@@ -33,7 +33,7 @@ def test_era_dossier_needs_sources_and_every_line_tied_to_an_event() -> None:
     assert problems(era, 2) == ["line 2 is tied to no event (every line needs a sourced fact)"]
     assert "events: 'e1' has no source" in problems({**era, "events": [{**era["events"][0], "sources": []}]}, 1)
     brief = line_brief(era, 1)
-    assert "Rex: short-haired terrier, white chest" in brief["show"]
+    assert "Rex: short-haired spaniel, white chest" in brief["show"]
     assert "muddy river bank" in brief["show"] and "smoke and debris" in brief["show"]
     assert {"hi-vis vests", "clean walls", "plastic signs"} <= set(brief["never"])
 
