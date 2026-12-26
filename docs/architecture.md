@@ -182,7 +182,8 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   no motion prompt can fix.
 - **The owner's keep outranks the judge:** on a shot with a `keep` list the owner has reviewed the scene, so the
   still judge's verdict is reported and the traits decide. A wrong trait gets an edit built in code from
-  `refs/subject.yaml` (`subject_edit`); a free-form edit once moved a kept scene to another place.
+  `refs/subject.yaml` (`subject_edit`); a free-form edit once moved a kept scene to another place. After a look redraw the
+  scene is new, so the judge decides again.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 
