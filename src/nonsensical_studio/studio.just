@@ -114,7 +114,7 @@ eval-gate *args:
     @mkdir -p logs
     {{studio}} eval-gate "$@" 2>&1 | tee logs/eval-gate.log
 
-# background music bed: `just music wojtek "1940s military march, snare and brass"` (then re-render)
+# background music bed: `just music <topic> "1940s military march, snare and brass"` (then re-render)
 music topic style *args:
     @mkdir -p logs
     {{studio}} music "$@" 2>&1 | tee logs/{{topic}}-music.log

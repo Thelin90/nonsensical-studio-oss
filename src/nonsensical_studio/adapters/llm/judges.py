@@ -96,7 +96,7 @@ class ClipJudge:
 
     def __init__(self, work: Path, notes: str = "", template: str = "", rules: list[str] | None = None) -> None:
         self.work = work  # where contact sheets are written (build/judge/)
-        self.notes = notes  # project rules, e.g. "Mike is HEADLESS: any head or beak is a defect"
+        self.notes = notes  # project rules, e.g. "The subject is missing its head: any head is a defect"
         self.template, self.rules = template, rules or []
         self.version = "L-" + version(template, self.rules + [notes, model()])
 
