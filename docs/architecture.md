@@ -314,6 +314,7 @@ Each narration line is one shot. Whisper word timings give each line's cue time.
 - `domain/render/transitions.segment_seconds` gives each segment half a fade of overlap per neighbour, so the total length is unchanged.
 - `domain/render/transitions.frames_for` picks the Wan clip length per shot: enough frames to cover the segment at no more than 1.5x slow-down, rounded to 4n+1 and clamped to 49–121.
 - `adapters/render/ffmpeg_renderer.crossfade_graph` chains `xfade` filters at offsets `start_k - start_0 - fade/2`.
+- `domain/render/captions.separate_captions` shows one caption at a time: each ends 0.05 s before the next starts; `just render` reports any overlap.
 
 ## 5. Project files
 
