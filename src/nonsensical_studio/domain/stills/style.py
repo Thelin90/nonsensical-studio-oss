@@ -3,8 +3,9 @@ still when none are named). A shot whose look is off is repainted, then animated
 
 import math
 
-# 9 stills of one Short, owner-judged: the 2 look shots 0.94 against their look, the 7 off-look stills 0.69-0.84
-# (flat colour, thick outlines, oversaturated, or another painter's hand)
+# Report only. 9 stills of one Short, owner-judged: the 2 look shots score 0.77 against each other, the 7 off-look
+# stills 0.69-0.84 against the look: CLIP embeddings carry the scene more than the painting style, so no threshold
+# separates them. A style measure needs more owner-labelled looks than one Short gives.
 MIN_LOOK = 0.88
 
 
