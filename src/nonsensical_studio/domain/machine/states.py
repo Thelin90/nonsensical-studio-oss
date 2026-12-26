@@ -1,7 +1,7 @@
 """The machine's topic states, the step that moves each one on, and the daily budget per step."""
 
 STATES = ("idea", "researched", "scripted", "produced", "awaiting_review", "scheduled", "published", "measured",
-          "rejected", "failed")  # fmt: skip
+          "failed")  # fmt: skip
 FLOW = {  # state -> (the step that moves it on, the state it reaches)
     "idea": ("research", "researched"),
     "researched": ("script", "scripted"),
@@ -35,10 +35,11 @@ def next_step(state: str, approved: bool, audience: bool) -> str | None:
 
 
 def allowed(old: str, new: str) -> bool:
-    """A move one step along either flow, or out to rejected or failed from any open state."""
-    if old in ("rejected", "failed", "measured"):
+    """A move one step along either flow, back from review to production, or out to failed."""
+    if old in ("failed", "measured"):
         return False
-    return new in ("rejected", "failed", old) or new in (FLOW.get(old, ("", ""))[1], NO_AUDIENCE[old][1])
+    back = ("produced",) if old == "awaiting_review" else ()
+    return new in ("failed", old, *back) or new in (FLOW.get(old, ("", ""))[1], NO_AUDIENCE[old][1])
 
 
 def within_budget(step: str, started_today: dict[str, int], budget: dict[str, int] = DAILY_BUDGET) -> bool:

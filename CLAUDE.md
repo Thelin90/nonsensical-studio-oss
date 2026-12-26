@@ -36,6 +36,11 @@ just shots <topic>             # stills
 just auto <topic> [shots]      # the agent runs each shot, then render and thumbnail
 just review <topic> "0:23 a third leg" -c limb_loss                   # label the take on screen
 just review <topic> "0:15 wrong animal" -c wrong_subject --keep motion   # keep its good part
+just make <topic> --mode video # voice, stills, agent, render, thumbnail; fresh work is skipped
+just machine --once            # one step for the oldest open topic (docs/architecture.md, "The machine")
+just review-queue              # Shorts awaiting review -> logs/review-queue.md
+just approve <topic>           # publish on the next machine step
+just reject <topic> "0:23 a third leg" -c limb_loss   # label the take; back to produced, the agent redoes it
 just eval-gate                 # every labelled take is still called right
 just eval-agent                # the agent picks a right tool in known cases (knowledge/agent_cases.yaml)
 ```

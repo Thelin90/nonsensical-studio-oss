@@ -71,18 +71,17 @@ class SqliteMachine:
                 "UPDATE topics SET state = ?, attempts = CASE WHEN ? THEN attempts + 1 ELSE 0 END, updated = ?"
                 " WHERE topic = ? AND state = ?", (new, bool(error), now, topic, old)).rowcount == 1  # fmt: skip
 
-    def approve(self, topic: str) -> bool:
+    def _review(self, topic: str, approved: bool, new: str, result: str) -> bool:
+        """The owner's answer on a topic awaiting review; False when it is not awaiting review."""
         with self.db:
-            moved = self.db.execute("UPDATE topics SET approved = 1, updated = ? WHERE topic = ? AND state = "
-                                    "'awaiting_review'", (self.now(), topic)).rowcount == 1  # fmt: skip
-        if moved:
-            self.finish(self.start(topic, "approve"), topic, "awaiting_review", "awaiting_review", "approved")
-        return moved
+            moved = self.db.execute("UPDATE topics SET approved = ?, updated = ? WHERE topic = ? AND state = "
+                                    "'awaiting_review'", (approved, self.now(), topic)).rowcount == 1  # fmt: skip
+        step = "approve" if approved else "reject"
+        return moved and self.finish(self.start(topic, step), topic, "awaiting_review", new, result)
+
+    def approve(self, topic: str) -> bool:
+        return self._review(topic, True, "awaiting_review", "approved")
 
     def reject(self, topic: str, note: str) -> bool:
-        state = next((r["state"] for r in self.topics() if r["topic"] == topic), None)
-        return (
-            state is not None
-            and allowed(state, "rejected")
-            and self.finish(self.start(topic, "reject"), topic, state, "rejected", note)
-        )
+        """Back to produced, unapproved: the agent redoes the shot the note labels."""
+        return self._review(topic, False, "produced", note)
