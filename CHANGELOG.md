@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.6.7
+A question line's still passes when caption mismatch is the judge's only finding: no picture shows a question.
+
 ## v0.6.6
 A redraw takes the subject from the reference picture and names the traits seen wrong on the shot.
 
