@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.5.1
+Comment and recipe examples name no past project.
+
 ## v0.5.0
 The `machine` command moves topics from idea to export, with `approve` and `reject`. Workers run on any GPU or CPU,
 batch through DataLoader, and score takes 2.4x faster. Stills lose stray signatures. The engine is generic: a
