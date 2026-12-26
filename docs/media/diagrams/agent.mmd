@@ -1,0 +1,7 @@
+flowchart LR
+    P[["policy.py<br/>tools, budgets, step cap"]] --> D
+    S["Shot state<br/>still, line, keep-list, history"] --> D["Thinker picks the next tool<br/>allowed tools only"]
+    D --> T["check_still · edit_still<br/>plan_motion · animate"]
+    T -->|"result in one line"| S
+    D -->|finish| F(["Shot done"])
+    D -->|"give_up or budget spent"| O(["Open list<br/>for the owner"])

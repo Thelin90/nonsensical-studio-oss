@@ -1,0 +1,14 @@
+flowchart TB
+    subgraph BEFORE["Before GPU time"]
+        direction LR
+        L[("Lessons")] --> T["① Thinker<br/>plans the shot"] --> LI["② Prompt lint"]
+    end
+    subgraph GEN["Generate and check"]
+        direction LR
+        W["③ Wan takes"] --> M["④ Metric gate"] --> J["⑤ Judge<br/>picks the best take"]
+    end
+    subgraph LEARN["Review and learn"]
+        direction LR
+        HR["⑥ Owner review"] --> EV["⑦ eval-gate<br/>every label still right?"] --> BK(["new lessons and checks<br/>back to ①"])
+    end
+    BEFORE --> GEN --> LEARN

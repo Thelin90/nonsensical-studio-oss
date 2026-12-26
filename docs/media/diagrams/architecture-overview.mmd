@@ -1,0 +1,13 @@
+flowchart LR
+    subgraph CODE["The code: layers"]
+        direction TB
+        C1["CLI"] --> C2["use cases"] --> C3["pure rules"]
+        C2 --> C4["ports"]
+        C5["adapters<br/>models, files"] -.-> C4
+    end
+    subgraph LOOP["The agent: one shot"]
+        direction TB
+        T["Thinker picks a tool"] --> R["Rules in code<br/>allow it?"] --> D["Tool runs<br/>check · edit · plan · animate"]
+        D -->|result| T
+    end
+    CODE --> LOOP

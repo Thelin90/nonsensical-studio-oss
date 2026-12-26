@@ -6,9 +6,7 @@ know, so each prompt gets only what it needs.
 
 Read this top to bottom in about 10 minutes. Code docstrings point back to the section they implement.
 
-![data model](data-lake.png)
-
-(Source of the picture: [data-lake.mmd](data-lake.mmd).)
+![The lake in one picture](media/diagrams/data-lake-overview.png)
 
 ## 1. Four layers
 
@@ -25,6 +23,10 @@ never hold two versions of the same fact.
 Tables never hold the bytes of a picture or a video. They hold a `uri` that points to the file.
 
 ## 2. The tables
+
+![Raw and bronze tables](media/diagrams/data-lake-history.png)
+
+![Feature store tables](media/diagrams/data-lake-features.png)
 
 **raw**
 - `raw_file`: one row per file ever seen (path, kind, checksum, bytes). It is append-only.

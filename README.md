@@ -4,6 +4,8 @@ A local, open-model studio that turns a history topic into an animated, narrated
 agent runs each shot: it checks the still, edits it, plans the motion, animates and gates, until the shot passes.
 Every human review note becomes a label, a lesson and an eval case.
 
+![What it does, end to end](docs/media/diagrams/overview.png)
+
 ![The agent harness, step by step](docs/media/pipeline.gif)
 
 ## Example
@@ -38,18 +40,6 @@ The first 10 seconds of *Mike the Headless Chicken* (sound off in the GIF). Scri
 Every take, verdict and label stays in `takes/manifest.jsonl` as eval and preference data. The data lake
 (`just lake`, `just lake-ui`) versions takes, prompts and lessons.
 
-```mermaid
-flowchart LR
-    R["Research"] --> E["Era dossier"] --> S["Script + voice"] --> F["Stills<br/>FLUX"]
-    F --> AG
-    subgraph AG["Agent per shot"]
-        T["Thinker<br/>picks a tool"] --> P[["Policy<br/>tools, budgets"]] --> TO["check · edit · plan · animate + gate"]
-        TO -->|result| T
-    end
-    AG --> X["Render"] --> H{{"Human review"}}
-    H -->|labels, lessons, cases| EV["eval-gate · eval-agent"] -.-> AG
-```
-
 ## Architecture
 
 ### The system
@@ -57,28 +47,7 @@ flowchart LR
 Everything runs on one Mac. One CLI runs the small models itself, sends the heavy models to worker scripts in
 their own virtual environments, and asks the open model in Ollama for plans, verdicts and next steps.
 
-```mermaid
-flowchart LR
-    U(["You: just auto / just ..."]) --> CLI["nonsensical-studio CLI<br/>main.py"]
-    subgraph AG["Agent loop per shot (just auto)"]
-        TH["Thinker = agent<br/>picks the next tool"] --> PO[["Policy in code<br/>allowed tools, budgets"]]
-        PO --> TO["Tools: check / edit still,<br/>plan motion, animate + gate"]
-        TO -->|result| TH
-    end
-    CLI --> AG
-    TO -->|subprocess, one JSON line back| W["Worker venvs<br/>FLUX, Qwen-Image-Edit, Wan 2.2,<br/>Chatterbox, OWLv2 + SAM 2 + DINOv2 + CLIP"]
-    TH -->|HTTP, JSON Schema answers| O["LLM server<br/>Ollama on the Mac, vLLM when hosted<br/>Qwen3-VL"]
-    CLI -->|HTTP| WEB["Wikipedia, Wikidata,<br/>Google Trends, yt-dlp"]
-    CLI <--> P[("projects/topic/<br/>script, stills, takes, renders,<br/>refs/subject.png")]
-    CLI <--> K[("knowledge/<br/>lessons, agent cases")]
-    P --> EV["Evals: eval-gate, eval-agent,<br/>judge-stills --labels"]
-    K --> EV
-    EV -->|scores per version| LG[("logs/, docs/gate-results.md")]
-    CLI --> L[("Data lake<br/>Delta + Lance on S3 API")]
-    L --> X["Explorer<br/>just lake-ui"]
-    CLI --> H{{"Human review<br/>before anything ships"}}
-    H -->|labels| P
-```
+![The system](docs/media/diagrams/system.png)
 
 ### The code
 
@@ -86,15 +55,7 @@ Hexagonal: rules are pure functions, and everything that touches a model, a file
 so tests run on fakes. Each layer uses the same stage folders (`research`, `script`, `audio`, `stills`,
 `animation`, `render`, `llm`, `agent`, `lake`, `explorer`, `project`).
 
-```mermaid
-flowchart TB
-    CLI["main.py<br/>CLI, wires adapters in"] --> APP["application/<br/>use cases"]
-    APP --> DOM["domain/<br/>pure rules: gate, policy, timing, lint"]
-    APP --> PORTS["ports.py<br/>interfaces"]
-    DOM --> MOD["models/<br/>dataclasses"]
-    ADP["adapters/<br/>models, files, ffmpeg, lake, Ollama"] -. implements .-> PORTS
-    CLI --> ADP
-```
+![The code layers](docs/media/diagrams/code-layers.png)
 
 | Where | Holds | Rule |
 |---|---|---|

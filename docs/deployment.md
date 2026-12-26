@@ -2,6 +2,8 @@
 
 A design to build in small PRs. Generation stays local until hosting starts.
 
+![From one Mac to a cluster](media/diagrams/deployment-overview.png)
+
 ## Today
 
 | Part | Runs as |
@@ -14,26 +16,7 @@ A design to build in small PRs. Generation stays local until hosting starts.
 
 ## Local: Docker Compose for the tools
 
-```mermaid
-flowchart LR
-  subgraph Host["Host (Mac, GPU)"]
-    CLI["studio CLI and agent"]
-    W["GPU workers<br/>Wan · FLUX · Qwen-Edit · Chatterbox"]
-    O["Ollama"]
-  end
-  subgraph Compose["docker compose"]
-    S3["VersityGW<br/>object store"]
-    API["lake explorer API + UI<br/>jobs API"]
-    PG[("Postgres<br/>jobs, outbox")]
-    LF["Langfuse (optional)"]
-  end
-  CLI --> W
-  CLI --> O
-  CLI --> S3
-  API --> S3
-  API --> PG
-  API -. host.docker.internal .-> O
-```
+![Docker Compose](media/diagrams/deployment-compose.png)
 
 - **Containers hold the services without a GPU:** object store, explorer API and UI, Postgres, optional Langfuse.
 - **The host keeps GPU work:** Docker on macOS has no MPS, so workers and Ollama stay native; containers reach them
@@ -46,22 +29,7 @@ flowchart LR
 
 ## Cluster: Helm
 
-```mermaid
-flowchart LR
-  U["user / MCP client"] --> API["api<br/>Deployment"]
-  API --> PG[("Postgres")]
-  PG --> R["outbox relay"]
-  R --> Q[["queue<br/>one topic per stage"]]
-  Q --> WS["still / edit workers"]
-  Q --> WA["animate workers<br/>GPU"]
-  Q --> WJ["judge workers"]
-  Q --> WR["render workers<br/>CPU"]
-  WJ --> V["vLLM<br/>LLM + VLM"]
-  WS --> S3[("S3 / VersityGW")]
-  WA --> S3
-  WR --> S3
-  WS & WA & WJ & WR --> PG
-```
+![Cluster with Helm](media/diagrams/deployment-helm.png)
 
 - Chart `deploy/helm/nonsensical-studio`: `api`, one worker Deployment per model family (GPU via `nvidia.com/gpu`
   limits and a `nodeSelector`), vLLM, object store, Postgres, a relay.

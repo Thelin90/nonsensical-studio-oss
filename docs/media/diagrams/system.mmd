@@ -1,0 +1,7 @@
+flowchart LR
+    U(["You: just auto"]) --> CLI["studio CLI"]
+    CLI --> AG["Agent loop<br/>per shot"]
+    AG -->|"one JSON line back"| W["GPU workers<br/>FLUX · Qwen-Edit · Wan · Chatterbox"]
+    AG -->|"JSON Schema answers"| O["Open model<br/>Ollama or vLLM"]
+    CLI <--> F[("projects/ + knowledge/<br/>stills, takes, lessons")]
+    CLI --> L[("Data lake")] --> X["Explorer<br/>just lake-ui"]

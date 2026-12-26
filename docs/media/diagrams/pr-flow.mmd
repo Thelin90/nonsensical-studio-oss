@@ -1,0 +1,4 @@
+flowchart LR
+    I["Issue<br/>for big changes"] --> B["Branch<br/>type/topic"] --> K["just check"] --> P["Pull request"]
+    P --> G{"Checks green +<br/>code owner approves"}
+    G --> M(["Squash and merge"])

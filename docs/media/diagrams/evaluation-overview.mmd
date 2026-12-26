@@ -1,0 +1,7 @@
+flowchart LR
+    M["Models make<br/>stills and takes"] --> C["Checks<br/>lint · gate · judges · policy"]
+    C --> H{"Human review"}
+    H --> L[("Labels")]
+    L --> E["Evals score<br/>every check"]
+    E -. "a miss: better check" .-> C
+    E --> R(["Release when<br/>no score drops"])

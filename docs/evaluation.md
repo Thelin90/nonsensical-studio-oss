@@ -1,5 +1,7 @@
 # How we know it works
 
+![How quality is checked](media/diagrams/evaluation-overview.png)
+
 The studio makes Shorts with frozen open models. It does not trust any one of them: every step is checked by
 something else, and every check is itself measured against human labels. This page explains how quality is shown
 before a release, and how it will be watched once the studio runs for other people.

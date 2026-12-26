@@ -1,0 +1,8 @@
+flowchart TB
+    CLI["main.py + justfile"] --> APP["application<br/>generate_shots · animate_shots · render_video ..."]
+    APP --> DOM["domain: pure rules<br/>gate · timing · captions · policy"]
+    DOM --> MOD["models: dataclasses<br/>Shot · Timeline · ClipScore"]
+    APP --> PORTS["ports.py<br/>ImageGenerator · VideoAnimator · Lake ..."]
+    ADP["adapters<br/>flux · qwen_edit · wan · ffmpeg · lake"] -. implements .-> PORTS
+    ADP -->|subprocess| W["worker scripts<br/>own venvs, torch"]
+    ADP -->|S3 API| S3[("object store")]

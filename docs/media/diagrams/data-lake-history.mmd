@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph RAW["Raw · never changed"]
+        direction TB
+        RF[("lake/raw/<br/>stills · takes")]
+        RT["<b>raw_file</b><br/>path · kind · checksum"]
+    end
+    subgraph BRZ["Bronze · Delta · full history (SCD2)"]
+        direction TB
+        BM["<b>brz_media</b><br/>media_id · shot · seed · prompt_version"]
+        BL["<b>brz_label</b><br/>media_id · category · note · by"]
+        BP["<b>brz_prompt</b><br/>prompt_id · kind · text"]
+        BG["<b>brz_feat_group</b><br/>every model version used"]
+        BR["<b>brz_run_call</b><br/>every prompt call, append-only"]
+    end
+    PF[("Processed<br/>lake/processed/<br/>contact sheets · first/last frames")]
+    RT --> BRZ
+    BM --> PF

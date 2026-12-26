@@ -36,3 +36,7 @@ typecheck:
 
 # lint + types + tests
 check: lint typecheck test
+
+# render docs/media/diagrams/*.mmd to hand-drawn PNGs
+diagrams:
+    for f in docs/media/diagrams/*.mmd; do npx -y @mermaid-js/mermaid-cli@12.2.0 -q -i "$f" -o "${f%.mmd}.png" -c docs/media/diagrams/style.json -s 2 -b white; done
