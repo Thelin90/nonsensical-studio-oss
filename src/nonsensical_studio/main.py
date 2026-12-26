@@ -715,12 +715,12 @@ def _agent(a: argparse.Namespace) -> list[int]:
         same = not wrong if questions else score is not None and score >= threshold
         kept = bool(st.keep)  # the owner reviewed this shot and kept parts: their eye outranks the judge's on the scene
         style = 1.0 if st.shot in look_shots else likeness(embed_batch([{"image": str(still)}])[0], the_look)
-        (off_look.add if style < MIN_LOOK else off_look.discard)(st.shot)
-        st.still_ok = (v.passed or kept) and same and st.shot not in off_look
+        off_look.discard(st.shot)  # never repainted: an image edit keeps its picture's style
+        st.still_ok = (v.passed or kept) and same  # the look is reported only: CLIP measures content more than style
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
         judged = "passes" if v.passed else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
-        off = f"; look {style}, below {MIN_LOOK}: off the Short's look, repaint it" if st.shot in off_look else ""
+        off = f"; look {style} (report only, below {MIN_LOOK})" if style < MIN_LOOK else ""
         return f"{restored}judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}{off}"
 
     def edit_still(st: ShotState, instruction: str) -> str:
