@@ -23,5 +23,5 @@ class BenchmarkSummary:
     videos: int
     median_views: int
     median_seconds: int
-    caps_word_share: float  # share of titles with a whole word in CAPITALS ("This Bear was an actual SOLDIER")
+    caps_word_share: float  # share of titles with a whole word in CAPITALS ("This Goat was an actual POSTMAN")
     top_titles: list[str]

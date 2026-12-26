@@ -13,7 +13,7 @@ def test_captions_chunk_and_apply_fixes() -> None:
 
 def test_captions_hidden_while_hook_shows(words: list[Word]) -> None:
     caps = plan_captions(words, {}, 10.0, Hook(["X"], until=words[5].start))
-    assert caps[0].text.startswith("THE EMUS")
+    assert caps[0].text.startswith("THE GEESE")
 
 
 def test_captions_never_overlap_when_word_timings_step_backwards() -> None:

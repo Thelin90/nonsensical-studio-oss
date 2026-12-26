@@ -19,8 +19,7 @@ def plan_shots(images: list[str], sentences: list[str], words: list[Word], audio
 
 def reorder_map(order: list[int], count: int) -> dict[int, int]:
     """New shot number -> old shot number, from `order` (the old shots in their new order; old shots left out
-    are dropped). Stubby v3 (2026-12-13): [3, 1, 2, 5, 6, 7, 8, 9, 10] puts the salute first (payoff in frame 1)
-    and drops shot 4."""
+    are dropped). [3, 1, 2, 5, 6, 7, 8, 9, 10] puts shot 3 first (payoff in frame 1) and drops shot 4."""
     if len(set(order)) != len(order):
         raise ValueError(f"a shot appears twice in {order}")
     if not all(1 <= n <= count for n in order):

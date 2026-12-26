@@ -10,9 +10,9 @@ before a release, and how it will be watched once the studio runs for other peop
 
 | Risk | Example | Caught by | Its eval |
 |---|---|---|---|
-| A wrong fact or era detail | red insignia on a 1918 US uniform | era dossier with sources; still judge | `just era --check`; `just judge-stills --labels` |
+| A wrong fact or era detail | insignia of the wrong colour for the army and year | era dossier with sources; still judge | `just era --check`; `just judge-stills --labels` |
 | A still that misses its line | the line names a bite, the picture shows none | still judge | `just judge-stills --labels` |
-| Another-looking subject | a long tail on a dog with a stub tail | likeness to `refs/subject.png`; subject traits | `just stills-check` (threshold learned from labels) |
+| Another-looking subject | a long tail on an animal with a short tail | likeness to `refs/subject.png`; subject traits | `just stills-check` (threshold learned from labels) |
 | A prompt known to fail | "stands upright" swells a body | prompt lint | unit tests in `tests/domain/animation` |
 | A broken take | frozen, melting, a head growing back, the subject changing look | metric gate; take judge | `just eval-gate` |
 | A wrong turn by the agent | re-planning a take that passed; editing a still to fix motion | policy rules in code | `just eval-agent` |

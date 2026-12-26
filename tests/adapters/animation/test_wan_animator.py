@@ -49,7 +49,7 @@ def worker(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 def test_a14b_passes_one_expert_and_logs_the_profile(worker: list[list[str]], tmp_path: Path, one_expert: bool) -> None:
     log = tmp_path / "wan_profile.jsonl"
     wan = WanAnimator(4, 576, 1024, 1.0, 0.0, "a14b", 16, one_expert=one_expert, profiles=log)
-    wan.animate(tmp_path / "01.png", "a dog runs", 1, tmp_path / "take.mp4", 121)
+    wan.animate(tmp_path / "01.png", "an animal runs", 1, tmp_path / "take.mp4", 121)
     assert ("--one-expert" in worker[0]) is one_expert and worker[1][0] == "ffmpeg"
     entry = json.loads(log.read_text())
     assert entry["tag"] == "a14b-4step-576x1024" + ("-1x" if one_expert else "") and entry["ok"]
@@ -63,6 +63,6 @@ def test_a_failed_take_still_logs_its_profile(monkeypatch: pytest.MonkeyPatch, t
     monkeypatch.setattr(wan_animator.subprocess, "run", oom)
     log = tmp_path / "wan_profile.jsonl"
     with pytest.raises(RuntimeError):
-        WanAnimator(profiles=log).animate(tmp_path / "01.png", "a dog", 1, tmp_path / "take.mp4", 49)
+        WanAnimator(profiles=log).animate(tmp_path / "01.png", "an animal", 1, tmp_path / "take.mp4", 49)
     entry = json.loads(log.read_text())
     assert entry["ok"] is False and entry["error"] == "MPS OOM"

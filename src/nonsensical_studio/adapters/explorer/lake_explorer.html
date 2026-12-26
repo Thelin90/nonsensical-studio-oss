@@ -682,11 +682,11 @@ function placeTip(ev) {
 // ================= SQL mode =================
 const SNIPPETS = {
   "SQL: the one big table": `SELECT * FROM obt.obt_videos ORDER BY project_id, shot LIMIT 200;`,
-  "BM25: full-text search": `SELECT ref_id, ref_kind, _score, text\nFROM bm25('eyedropper neck', k := 10);`,
-  "ANN: text finds images": `SELECT ref_id, ref_kind, _distance, uri\nFROM ann('a white chicken with a head and a beak', k := 12)\nWHERE ref_kind = 'contact_sheet';`,
+  "BM25: full-text search": `SELECT ref_id, ref_kind, _score, text\nFROM bm25('tool target gripped', k := 10);`,
+  "ANN: text finds images": `SELECT ref_id, ref_kind, _distance, uri\nFROM ann('an animal with a second head', k := 12)\nWHERE ref_kind = 'contact_sheet';`,
   "Hybrid: BM25 + vectors": `SELECT ref_id, ref_kind, _relevance_score, text, uri\nFROM hybrid('wing hanging below the belly', k := 15);`,
   "ANN + OBT: lookalikes with verdicts": `SELECT a.ref_id AS entity_id, a._distance, o.claude_judge__passed, o.review__label, o.review__note
-FROM ann('a white chicken with a head and a beak', k := 20) a
+FROM ann('an animal with a second head', k := 20) a
 JOIN obt.obt_videos o ON o.entity_id = a.ref_id ORDER BY a._distance;`,
 };
 function drawTree() {
@@ -883,7 +883,6 @@ async function loadShorts() {
   if (!$("#shortproject").options.length) {
     const ps = await api("/api/shorts");
     $("#shortproject").innerHTML = ps.map(p => `<option>${esc(p)}</option>`).join("");
-    if (ps.includes("mike-headless-chicken")) $("#shortproject").value = "mike-headless-chicken";
   }
   $("#status").textContent = "reading versions…";
   SH.data = await api("/api/shorts/" + encodeURIComponent($("#shortproject").value));

@@ -135,8 +135,8 @@ def main(project: Path, out: Path) -> None:
     line = (project / "narration.txt").read_text().splitlines()[0]
     g, w, r, y = DONE, TEXT, BAD, NOW
     cards = [
-        ("1. Research", [("Topics ranked by outlier views:", w), ("Headless chicken  ██████████", y),
-                         ("Emu war           ████", SUB), ("Beer flood        ███", SUB)], None),
+        ("1. Research", [("Topics ranked by outlier views:", w), ("Odd law           ██████████", y),
+                         ("Old feud          ████", SUB), ("Failed invention  ███", SUB)], None),
         ("2. Era dossier", [("Dated events, people, places, dress, myths.", w),
                             ("Each entry cites a Wikipedia page.", w), ("Every script line ties to one event.", g)],
          None),
@@ -147,10 +147,10 @@ def main(project: Path, out: Path) -> None:
                                 ("check · edit · plan · animate · finish", y), ("Code sets the order and budgets.", g)],
          None),
         ("6. check_still", [("Still judge: matches line and era   ✓", g), ("Trait questions vs reference:", w),
-                            ("  headless body?  yes   ✓", g), ("  extra legs?     no    ✓", g)], still.copy()),
+                            ("  short tail?     yes   ✓", g), ("  extra legs?     no    ✓", g)], still.copy()),
         ("7. edit_still", [("When a trait fails: Qwen-Image-Edit", w), ("redraws only that part, with the", w),
                            ("reference and the owner's keep-list.", w)], None),
-        ("8. plan_motion", [("• camera: slow push-in", w), ("• subject: feathers ruffle", w),
+        ("8. plan_motion", [("• camera: slow push-in", w), ("• subject: ears twitch", w),
                             ("• one concrete moving thing", w), ("• checks for the gate and judge", g)], None),
         ("9. animate + gate", [("Wan 2.2 takes, then the metric gate:", w), ("motion ✓  shape ✓  identity ✓", g),
                                ("drift ✓  regrowth ✓", g)], clip),

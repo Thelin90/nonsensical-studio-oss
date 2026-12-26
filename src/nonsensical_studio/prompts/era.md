@@ -21,7 +21,7 @@ Cover:
   like another country or era).
 - dress: uniforms and clothes per group and year: colours, cut, headgear, insignia (what colour, where worn),
   armbands (who wore them), equipment (gas masks, weapons, vehicles). List common modern or foreign mistakes
-  under never (for example red insignia on US WWI officers).
+  under never (for example insignia in the wrong colour for that army and year).
 - mood: how the real conditions looked (mud, smoke, debris, crowds, weather), so scenes are not too clean.
 - world: what else was happening at each date (war stage, who led the country, daily life), for context.
 - myths: the popular versions of the story vs what sources support, with how a script should say it

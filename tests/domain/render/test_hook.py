@@ -6,7 +6,7 @@ from nonsensical_studio.models.script.word import Word
 
 
 def test_hook_lasts_until_first_sentence_ends(narration: str, words: list[Word]) -> None:
-    hook = plan_hook(["ARMY VS", "EMUS?"], split_sentences(narration), words)
+    hook = plan_hook(["TOWN VS", "GEESE?"], split_sentences(narration), words)
     assert hook is not None
     assert hook.until == pytest.approx(words[4].end + 0.5)
     assert plan_hook([], split_sentences(narration), words) is None

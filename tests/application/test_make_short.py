@@ -31,5 +31,5 @@ def test_make_short_runs_every_step_in_order(tmp_path: Path, words: list[Word], 
     assert [c for c in calls if c.startswith("image shot")] == [
         f"image shot0{i}.png seed={BASE_SEED}" for i in (1, 2, 3)
     ]
-    assert calls[-2:] == ["render 3 shots", "thumbnail ARMY VS / EMUS?"]
+    assert calls[-2:] == ["render 3 shots", "thumbnail TOWN VS / GEESE?"]
     assert repo.timeline is not None and repo.timeline.hook is not None

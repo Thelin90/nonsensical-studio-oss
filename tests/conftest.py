@@ -14,7 +14,7 @@ from tests.fakes import Calls, words_from
 @pytest.fixture
 def narration() -> str:
     """Three sentences, so three shots."""
-    return "So the army sent guns. The emus scattered fast. The emus won."
+    return "So the town sent boats. The geese scattered fast. The geese won."
 
 
 @pytest.fixture
@@ -26,7 +26,7 @@ def words(narration: str) -> list[Word]:
 @pytest.fixture
 def script(narration: str) -> Script:
     """The narration with one picture prompt per sentence and a hook title."""
-    return Script(narration, ["army", "emus scatter", "emus win"], ["ARMY VS", "EMUS?"])
+    return Script(narration, ["town", "geese scatter", "geese win"], ["TOWN VS", "GEESE?"])
 
 
 @pytest.fixture

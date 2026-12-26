@@ -134,7 +134,7 @@ choice, but its Homebrew build crashes on the M5 chip.
 **Later:** Cloudflare R2 or AWS S3. The code only reads four settings, so moving means copying the bucket and
 changing those settings (see section 7).
 
-**Codecs** (measured on Mike, 2026-12-10):
+**Codecs** (measured on one project):
 
 | Media | Stored as | Size vs original |
 |---|---|---|
@@ -148,8 +148,8 @@ changing those settings (see section 7).
 ```
 just lake-server                    # start the local S3 server (once per boot)
 just lake                           # build or update the lake for every project
-just lake mike-headless-chicken     # one project
-just lake --retire mike-headless-chicken/edits/01-old.png --reason "budget: unpicked try"
+just lake <topic>                   # one project
+just lake --retire <topic>/edits/01-old.png --reason "budget: unpicked try"
 just lake --no-embed                # skip the CLIP embeddings (fast, no model loaded)
 just lake-ui                        # the lake explorer on http://127.0.0.1:8766
 just eval-gate                      # the judge and the gate against the owner's labels
@@ -180,8 +180,8 @@ The **SQL editor** is a drawer that you open from the top right. In Explore it s
 You can edit and run it there, and the rows it returns open in the Inspector. The Inspector only lives in Explore and
 Map, and it closes when you change mode or browse the catalog.
 
-**What the image search can and cannot do (2026-12-10):** ANN over contact sheets finds scenes ("the eyedropper",
-"the farmer and his wife"), not small details. "A white chicken with a head and a beak" did not rank the known
+**What the image search can and cannot do:** ANN over contact sheets finds scenes ("a tool in a hand",
+"a farmer and his wife"), not small details. "An animal with a second head" did not rank the known
 head-regrowth takes first, because a contact sheet is seven small tiles. Finding details needs per-frame or cropped
 embeddings.
 
@@ -206,9 +206,9 @@ Four kinds of query, which can be mixed in one statement:
 | Kind | Write | Engine |
 |---|---|---|
 | SQL | `SELECT … FROM feature_store.feat_media` | `delta_scan` views |
-| Full text (BM25) | `SELECT * FROM bm25('eyedropper neck', k := 10)` | `lance_fts` |
-| Vector (ANN) | `SELECT * FROM ann('a chicken with a head', k := 20)` | `lance_vector_search` + `embed()` |
-| Vector, images only | `SELECT * FROM ann_images('the eyedropper', k := 20)` | the same, image rows only |
+| Full text (BM25) | `SELECT * FROM bm25('tool target gripped', k := 10)` | `lance_fts` |
+| Vector (ANN) | `SELECT * FROM ann('an animal with a second head', k := 20)` | `lance_vector_search` + `embed()` |
+| Vector, images only | `SELECT * FROM ann_images('a tool in a hand', k := 20)` | the same, image rows only |
 | Hybrid | `SELECT * FROM hybrid('wing below the belly')` | `lance_hybrid_search` |
 
 `embed('text')` sends text to a CLIP ViT-L/14 text worker in the video-gen venv, so text finds images: stills and
@@ -304,8 +304,8 @@ numbers one click away (progressive disclosure):
 Answers three questions, most important first (`GET /api/inference`, `adapters/explorer/inference_status.py`, wording in
 `domain/explorer/inference.py`):
 
-1. **What is running and when will it be done?** One sentence at the top ("Animating shot 9 of mike headless
-   chicken: take 2 of 3, about 12 min left (done around 12:25)"). Below it, a card per running job drawn as a flow (`domain/explorer/inference.job_dag`): "Before
+1. **What is running and when will it be done?** One sentence at the top ("Animating shot 9 of
+   my-topic: take 2 of 3, about 12 min left (done around 12:25)"). Below it, a card per running job drawn as a flow (`domain/explorer/inference.job_dag`): "Before
    animating" (prompt lint, then the judge re-checked against your labels), then one lane per shot with its takes
    and "Pick the best". Each step is done, failed (with the reason), running (pulsing, saying whether it uses the
    GPU) or waiting. The GPU box says what is using it, or why it is idle, a progress bar from the median of recent runs with

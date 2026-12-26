@@ -102,8 +102,8 @@ HEDGES = re.compile(r"\b(legend|story goes|they say|reportedly|said to|supposedl
 
 def unhedged(era: dict[str, Any], narration: list[str]) -> list[str]:
     """Lines that state a legend as fact: tied only to events of certainty 'legend' and with no hedge ('the story
-    goes', 'they say', 'legend says'). A question is not a claim. Stubby v3 draft (2026-12-13) said 'Caught by an
-    officer, Stubby saluted.' although the dossier calls the salute legend."""
+    goes', 'they say', 'legend says'). A question is not a claim. A draft said 'Caught by an officer, the
+    subject saluted.' although the dossier calls the salute legend."""
     events = {e.get("id"): e for e in era.get("events") or []}
     out = []
     for n, line in enumerate(narration, start=1):

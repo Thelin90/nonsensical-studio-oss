@@ -2,8 +2,8 @@ from nonsensical_studio.domain.explorer.shot_cost import motion_kind, shot_costs
 
 
 def test_motion_kind() -> None:
-    assert motion_kind("The white feathered figure scratches the ground with one foot") == "subject limbs"
-    assert motion_kind("The white feathered figure stands still, its feathers flutter; slow push-in") == (
+    assert motion_kind("The white figure scratches the ground with one foot") == "subject limbs"
+    assert motion_kind("The white figure stands still, its feathers flutter; slow push-in") == (
         "subject still + secondary"
     )
     assert motion_kind("the farmer laughs, the hens peck around his boots") == "others move"
@@ -12,8 +12,8 @@ def test_motion_kind() -> None:
 
 def test_shot_costs_counts_owner_and_gpu() -> None:
     events = [
-        {"event": "take", "clip": "a", "shot": 1, "prompt": "the chicken walks", "problems": ["a head appeared"]},
-        {"event": "take", "clip": "b", "shot": 1, "prompt": "the chicken walks", "problems": [],
+        {"event": "take", "clip": "a", "shot": 1, "prompt": "the animal walks", "problems": ["a head appeared"]},
+        {"event": "take", "clip": "b", "shot": 1, "prompt": "the animal walks", "problems": [],
          "judge": {"passed": True}},
         {"event": "label", "clip": "b", "shot": 1, "category": "shape_change", "by": "human"},
         {"event": "take", "clip": "c", "shot": 2, "prompt": "the hens peck", "problems": []},

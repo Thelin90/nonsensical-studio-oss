@@ -32,9 +32,9 @@ def _two_digits(n: int) -> str:
 
 
 def year_words(year: int) -> str:
-    """How a narrator says a year: 1917 -> "nineteen seventeen", 1905 -> "nineteen oh five", 1900 -> "nineteen hundred".
+    """How a narrator says a year: 1913 -> "nineteen thirteen", 1905 -> "nineteen oh five", 1900 -> "nineteen hundred".
 
-    The voice model reads digits ambiguously (the owner heard "1917" as "1970"), so years are spoken as words.
+    The voice model reads digits ambiguously (the owner heard one year as another), so years are spoken as words.
     """
     high, low = divmod(year, 100)
     return f"{_two_digits(high)} {'hundred' if low == 0 else 'oh ' + _ONES[low] if low < 10 else _two_digits(low)}"
@@ -51,7 +51,7 @@ def speak_years(text: str) -> str:
 def merge_spoken_years(words: list[Word]) -> list[Word]:
     """Speech-to-text may write a spoken year as words: put it back as digits for captions and matching.
 
-    "nineteen" "seventeen," -> "1917,"; punctuation on the last word is kept.
+    "nineteen" "thirteen," -> "1913,"; punctuation on the last word is kept.
     """
     by_words = {year_words(y).replace("-", " "): y for y in range(1000, 2000)}
     out: list[Word] = []
