@@ -63,9 +63,9 @@ def test_the_script_lint_wants_a_prompt_per_line_and_the_length() -> None:
 def test_the_subject_must_be_a_character_of_the_dossier() -> None:
     from nonsensical_studio.domain.script.era import subject_problems
 
-    era = {"characters": [{"look": "black-and-white cat", "role": "ship's cat"}]}
-    assert subject_problems(era, "a black-and-white cat") == []
-    assert subject_problems(era, "a small brindle dog")[0].startswith("subject: 'a small brindle dog' is no character")
+    era = {"characters": [{"look": "grey goat", "role": "the farm's goat"}]}
+    assert subject_problems(era, "a grey goat") == []
+    assert subject_problems(era, "a red fox")[0].startswith("subject: 'a red fox' is no character")
 
 
 def test_a_count_the_dossier_does_not_back_fails_the_script() -> None:
