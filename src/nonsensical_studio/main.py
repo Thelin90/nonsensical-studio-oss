@@ -47,6 +47,7 @@ from nonsensical_studio.config import (
     query_files,
 )
 from nonsensical_studio.domain.animation.takes import ASPECTS, CATEGORIES
+from nonsensical_studio.domain.render.captions import caption_overlaps
 from nonsensical_studio.domain.render.mismatches import caption_mismatches
 from nonsensical_studio.domain.script.sentences import split_sentences
 from nonsensical_studio.models.research.topic import ScoredTopic
@@ -1028,7 +1029,10 @@ def cmd_reorder(a: argparse.Namespace) -> None:
 def cmd_render(a: argparse.Namespace) -> None:
     repo = _project(a.project)
     _warn_mismatches(repo)
-    _warn_packaging(repo, plan_timeline(repo, duration))
+    timeline = plan_timeline(repo, duration)
+    _warn_packaging(repo, timeline)
+    if overlaps := caption_overlaps(timeline.captions):
+        print(f"CHECK CAPTIONS: on screen together {overlaps}", file=sys.stderr)
     if a.animated:
         from nonsensical_studio.domain.animation.coverage import still_shots
 
