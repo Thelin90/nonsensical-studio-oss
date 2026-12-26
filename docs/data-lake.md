@@ -12,7 +12,7 @@ Read this top to bottom in about 10 minutes. Code docstrings point back to the s
 
 | Layer | Holds | Format | History |
 |---|---|---|---|
-| **raw files** | original media: stills, edited stills, take videos, voice, music | files under `raw/` | never changed |
+| **raw files** | original media: stills, edited stills, take videos, voice, music | files under `raw/` | immutable |
 | **bronze** | metadata about every file, label, prompt and model version | Delta tables `brz_*` | **SCD2**: every change is a new row |
 | **processed files** | files we derive: contact sheets, first and last frames, render archives | files under `processed/` | a new version writes a new file |
 | **feature store** | the current truth, used by the prompts | Delta tables `entity_*`, `asset_*`, `feat_*`, plus one Lance table | **SCD1**: overwritten, no history |
