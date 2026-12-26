@@ -58,3 +58,28 @@ def test_the_script_lint_wants_a_prompt_per_line_and_the_length() -> None:
     found = script_lint(era, ["Why did it happen?"], [], 2.9)
     assert "prompts: 0 for 1 lines; write one per line" in found
     assert any(f.startswith("length: ") and "write 96-122 words in all, now 4" in f for f in found)
+
+
+def test_the_subject_must_be_a_character_of_the_dossier() -> None:
+    from nonsensical_studio.domain.script.era import subject_problems
+
+    era = {"characters": [{"look": "black-and-white cat", "role": "ship's cat"}]}
+    assert subject_problems(era, "a black-and-white cat") == []
+    assert subject_problems(era, "a small brindle dog")[0].startswith("subject: 'a small brindle dog' is no character")
+
+
+def test_a_count_the_dossier_does_not_back_fails_the_script() -> None:
+    era = {"events": [{"id": "e1", "fact": "The cat survived one ship and then another ship."}], "lines": {"1": ["e1"]}}
+    from nonsensical_studio.domain.script.era import script_lint
+
+    found = script_lint(era, ["How did a cat survive 5 ships?"], ["p"], 2.9)
+    assert any(f.startswith("line 1: '5 ships' does not match the era dossier") for f in found)
+
+
+def test_a_line_cut_off_mid_sentence_fails_the_script() -> None:
+    from nonsensical_studio.domain.script.era import script_lint
+
+    found = script_lint(
+        {"events": [], "lines": {}}, ["Why did it sink?", "His portrait is in the Musem"], ["p", "p"], 2.9
+    )
+    assert "line 2 is cut off mid-sentence" in found and "line 1 is cut off mid-sentence" not in found

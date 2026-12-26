@@ -33,7 +33,13 @@ def test_happy_path_writes_script_subject_and_upload_pack(tmp_path: Path) -> Non
 
 
 def test_an_unsourced_line_is_rejected_then_the_rewrite_passes(tmp_path: Path) -> None:
-    _, events = _run(tmp_path, [UNSOURCED, GOOD])
+    writer = FakeWriter([UNSOURCED, GOOD])
+    events: list[dict] = []
+    run_script(script_state(tmp_path, "a-topic"), writer.step, script_tools(tmp_path, writer, fake_dossier, 2.92),
+               events.append)  # fmt: skip
+    assert "The lint found: line 3 is tied to no event" in writer.instructions[1]
+    assert f"2. {GOOD_LINES[1]}" in writer.instructions[1]  # the rewrite keeps the lines that passed
+    assert "3. (write a new line: line 3 is tied to no event" in writer.instructions[1]  # and never sees the bad one
     lints = [e["result"] for e in events if e["tool"] == "lint_script"]
     assert lints == ["line 3 is tied to no event (every line needs a sourced fact)", "passes"]
     assert [e["tool"] for e in events].count("write_script") == 2

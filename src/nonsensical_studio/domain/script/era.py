@@ -23,7 +23,7 @@ Shape (keys the pipeline reads):
 import re
 from typing import Any
 
-from nonsensical_studio.domain.script.packaging import spoken
+from nonsensical_studio.domain.script.packaging import counts, spoken
 
 SECTIONS = ("events", "characters", "places", "dress", "mood", "myths")
 CERTAINTY = ("documented", "reported", "legend")
@@ -118,7 +118,21 @@ def unhedged(era: dict[str, Any], narration: list[str]) -> list[str]:
 
 def script_lint(era: dict[str, Any], narration: list[str], prompts: list[str], words_per_second: float) -> list[str]:
     """The research agent's lint: `era --check` (a sourced event per line, legends hedged), one picture prompt per
-    line, and the packaging length and opening."""
+    line, the packaging length and opening, and every "<number> <noun>" backed by the dossier."""
     count = [f"prompts: {len(prompts)} for {len(narration)} lines; write one per line"]
     count *= len(prompts) != len(narration)
-    return problems(era, len(narration)) + unhedged(era, narration) + count + spoken(narration, words_per_second)
+    facts = [str(e.get("fact", "")) for e in era.get("events") or []]
+    return (problems(era, len(narration)) + unhedged(era, narration) + count + spoken(narration, words_per_second)
+            + [f for n, line in enumerate(narration, 1) for f in counts(line, facts, f"line {n}")]
+            + [f"line {n} is cut off mid-sentence" for n, line in enumerate(narration, 1)
+               if not re.search(r"[.?!…'\"’”]$", line.strip())])  # fmt: skip
+
+
+def subject_problems(era: dict[str, Any], subject: str) -> list[str]:
+    """The subject's kind (its last word: "a small grey cat" -> "cat") must be in a dossier character's look or role,
+    or the pictures show another animal."""
+    looks = " ".join(f"{c.get('look', '')} {c.get('role', '')}" for c in era.get("characters") or []).lower()
+    kind = (re.findall(r"[a-z]+", subject.lower()) or [""])[-1]
+    return (
+        [f"subject: '{subject}' is no character of the dossier ({looks[:100]})"] if looks and kind not in looks else []
+    )

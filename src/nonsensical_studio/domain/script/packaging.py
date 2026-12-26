@@ -26,7 +26,9 @@ def opening(sentences: list[tuple[str, float]], first_shot_animated: bool) -> li
     if sentences:
         first = sentences[0][0].strip()
         follow = [t for t, start in sentences[1:] if start <= 6.0]
-        if not first.endswith("?") and not any(CONTRADICTION.search(t) for t in [first, *follow]):
+        if "?" in first[:-1]:
+            found.append(f"opening: line 1 goes on after its question ('{first[:60]}'); end line 1 at the '?'")
+        elif not first.endswith("?") and not any(CONTRADICTION.search(t) for t in [first, *follow]):
             found.append(f"opening: line 1 states instead of asking ('{first[:60]}'); ask in 0-3 s, contradict by 6 s")
     return found
 
@@ -67,7 +69,7 @@ def title(text: str, myths: list[dict[str, Any]]) -> list[str]:
 NUMBERS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
 
 
-def counts(description: str, facts: list[str]) -> list[str]:
+def counts(description: str, facts: list[str], where: str = "description") -> list[str]:
     """Every "<number> <noun>" in the description must match the era dossier's facts ("two presidents" vs three):
     the phrase itself, or that many facts naming the noun ("three presidents" = three events naming a president).
     Pass the events' facts, not the myths: a myth's correction quotes the wrong count."""
@@ -78,7 +80,7 @@ def counts(description: str, facts: list[str]) -> list[str]:
         singular = noun.lower().rstrip("s")
         named = sum(1 for f in facts if re.search(rf"\b{re.escape(singular)}s?\b", f.lower()))
         if phrase not in text and named != NUMBERS.get(n.lower(), int(n) if n.isdigit() else -1):
-            found.append(f"description: '{n} {noun}' does not match the era dossier ({named} facts name a {singular})")
+            found.append(f"{where}: '{n} {noun}' does not match the era dossier ({named} facts name a {singular})")
     return found
 
 

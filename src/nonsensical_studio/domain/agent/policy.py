@@ -102,8 +102,8 @@ SCRIPT_TOOLS = {
     "finish": "the script passes the lint, and the subject and upload pack are written",
     "give_up": "stop and leave the topic to the owner, with the reason",
 }
-# write_script: the first draft and 3 rewrites
-SCRIPT_BUDGET = {"build_dossier": 1, "write_script": 4, "lint_script": 4, "write_subject": 2, "package": 2}
+# build_dossier: a second try after a network error; write_script: the first draft and 3 rewrites
+SCRIPT_BUDGET = {"build_dossier": 2, "write_script": 4, "lint_script": 4, "write_subject": 2, "package": 3}
 
 
 @dataclass

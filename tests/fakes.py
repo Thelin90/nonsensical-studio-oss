@@ -170,12 +170,13 @@ class FakeWriter:
 
     def __init__(self, scripts: list[list[tuple[str, list[str]]]]) -> None:
         self.scripts = scripts  # one per write_script call: [(line, event ids), ...]
+        self.instructions: list[str] = []
 
     def step(self, state: Any, tools: dict[str, str]) -> dict[str, Any]:
         return {"tool": next(iter(tools)), "instruction": "; ".join(state.lint or []), "why": "test"}
 
     def script(self, dossier: dict[str, Any], brief: str, instruction: str) -> dict[str, Any]:
-        lines = self.scripts.pop(0)
+        lines, _ = self.scripts.pop(0), self.instructions.append(instruction)
         return {"hook": ["THE DOG"], "lines": [{"text": t, "events": e, "prompt": f"p {t}"} for t, e in lines]}
 
     def subject(self, dossier: dict[str, Any]) -> dict[str, Any]:

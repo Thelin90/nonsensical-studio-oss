@@ -13,6 +13,7 @@ def test_packaging_lint_catches_the_vidiq_review_points() -> None:
         "opening: line 1 states"
     )
     assert opening([("How does a cat outrank its owner?", 0.0)], True) == []
+    assert "end line 1 at the '?'" in opening([("How did it live? The story goes on.", 0.0)], True)[0]
     assert opening([("A cat joined.", 0.0), ("But nobody asked him.", 2.5)], False) == [
         "opening: shot 1 is a still (or has no motion plan); frame 1 should already show the payoff moving"
     ]

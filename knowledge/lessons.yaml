@@ -92,7 +92,7 @@
   roles: [thinker]
   tags: []
 - id: opening-question-contradiction
-  rule: "Line 1 asks a question in 0-3 s and is contradicted by 6 s ('How does an animal outrank its owner?' then 'Long ago, legend says, one did.'). A statement of facts as line 1 is a warning in just plan."
+  rule: "Line 1 asks a question about this story's own surprise in 0-3 s, and a line by 6 s contradicts it. A statement of facts as line 1 is a warning in just plan."
   roles: [script]
   tags: []
 - id: hedge-legends
