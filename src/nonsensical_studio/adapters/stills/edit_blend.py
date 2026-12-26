@@ -30,3 +30,13 @@ def blend_edit(subject: str, original: Path, edited: Path) -> float:
 
 def still_sharpness(path: Path) -> float:
     return sharpness(np.asarray(Image.open(path).convert("L")))
+
+
+def remove_marks(still: Path, kept: Path) -> int:
+    """Paint out stray signatures and watermarks near the still's edges; the marked still is kept at `kept`."""
+    clean = still.with_name(f"{still.stem}-clean.png")
+    found = run_worker(Path(__file__).with_name("marks_worker.py"), [str(still), str(clean)], f"marks: {still.name}")
+    if found["removed"]:
+        still.replace(kept)
+        clean.replace(still)
+    return len(found["removed"])
