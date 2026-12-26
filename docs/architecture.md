@@ -167,6 +167,11 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
 - **Scene quality is checked:** `check_still` compares the still's sharpness with its original's. Outside 1.5x either
   way, it blends the still into the original (kept whole as `edits/NN-whole-*.png`) and re-animates. A blend taking
   over half the picture marks a new still, which becomes the original.
+- **One look per Short:** `style_shots` in `refs/subject.yaml` names the owner's look shots. `check_still` compares
+  each still's saturation, warmth and line density with theirs (10% margin; fewer lines are fine). An off-look still
+  climbs a ladder: colours matched to the look shots, then redrawn from a look shot with the shot's scene and colours
+  matched (twice). Once every rung is spent the look is reported only. Fitted on 9 owner-judged stills: all 9 right.
+  CLIP and VGG style features scored the two look shots as far apart as off-look ones.
 - **The agent animates at 576x1024** (`a14b-576`): the 480p profile morphed free hands between frames.
 - **Words the traits rule out of motion are dropped:** `refs/subject.yaml` can list `avoid_in_motion` (such as
   `tail`); a plan's clause naming one is dropped. A lesson alone did not stop the 8B writing "short tail wags once",
