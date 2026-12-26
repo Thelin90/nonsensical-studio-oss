@@ -39,7 +39,7 @@ before a release, and how it will be watched once the studio runs for other peop
 | Check | Score | Logged to |
 |---|---|---|
 | Still judge | faults caught, false alarms on good stills | `logs/judge_scores.jsonl` |
-| Metric gate + take judge | every explicitly labelled bad take rejected, every good one passed | `docs/gate-results.md`, `logs/judge_scores.jsonl` |
+| Metric gate + take judge | every explicitly labelled bad take rejected, every good one passed | `docs/gate-results.md` (in the workspace), `logs/judge_scores.jsonl` |
 | Agent | share of known situations where it picks a right next tool | `logs/agent_scores.jsonl` |
 | Disagreements | every case where a judge disagrees with a label | `datasets/finetune_opportunities.jsonl` |
 
