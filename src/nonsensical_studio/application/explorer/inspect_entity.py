@@ -17,13 +17,8 @@ def _rows(q: LakeQuery, sql: str, *args: str) -> list[Row]:
 
 def resolve(q: LakeQuery, ident: str) -> Row | None:
     """A media row from a media id, entity id, asset id (x#sheet), lake key (raw/..., processed/...) or ref id."""
-    ident = ident.removesuffix("#sheet")
-    found = _rows(
-        q,
-        "SELECT * FROM bronze.brz_media WHERE is_current AND (media_id = {0} OR object_key = {0}) LIMIT 1",
-        ident,
-    )
-    return found[0] if found else None
+    sql = "SELECT * FROM bronze.brz_media WHERE is_current AND (media_id = {0} OR object_key = {0}) LIMIT 1"
+    return next(iter(_rows(q, sql, ident.removesuffix("#sheet"))), None)
 
 
 def inspect(q: LakeQuery, ident: str) -> Row:
@@ -33,43 +28,24 @@ def inspect(q: LakeQuery, ident: str) -> Row:
     mid = media["media_id"]
     out: Row = {"found": True, "media": media}
 
-    # what made it
-    if media.get("prompt_id"):
-        used = _rows(
-            q,
-            "SELECT text, valid_from FROM bronze.brz_prompt WHERE prompt_id = {0} AND prompt_version = {1} LIMIT 1",
-            media["prompt_id"],
-            media["prompt_version"] or "",
-        )
-        now = _rows(q, "SELECT text FROM feature_store.feat_prompt WHERE prompt_id = {0}", media["prompt_id"])
-        exact = used[0]["text"] if used else None
-        current = now[0]["text"] if now else None
-        out["prompt"] = {
-            "id": media["prompt_id"],
-            "text": exact,
-            "source": media.get("prompt_source"),
-            "current": current,
-            "changed": changed_words(exact, current) if exact and current and exact != current else None,
-            "versions": _rows(
-                q,
-                "SELECT prompt_version, valid_from, valid_to, is_current, text FROM bronze.brz_prompt "
-                "WHERE prompt_id = {0} ORDER BY valid_from",
-                media["prompt_id"],
-            ),
-        }
+    if pid := media.get("prompt_id"):  # what made it
+        sql = "SELECT text, valid_from FROM bronze.brz_prompt WHERE prompt_id = {0} AND prompt_version = {1} LIMIT 1"
+        exact = next((r["text"] for r in _rows(q, sql, pid, media["prompt_version"] or "")), None)
+        sql = "SELECT text FROM feature_store.feat_prompt WHERE prompt_id = {0}"
+        current = next((r["text"] for r in _rows(q, sql, pid)), None)
+        sql = ("SELECT prompt_version, valid_from, valid_to, is_current, text FROM bronze.brz_prompt "
+               "WHERE prompt_id = {0} ORDER BY valid_from")  # fmt: skip
+        out["prompt"] = {"id": pid, "text": exact, "source": media.get("prompt_source"), "current": current,
+                         "changed": changed_words(exact, current) if exact and current and exact != current else None,
+                         "versions": _rows(q, sql, pid)}  # fmt: skip
     if media.get("still_media_id"):
-        still = resolve(q, media["still_media_id"])
-        out["still"] = still
+        out["still"] = resolve(q, media["still_media_id"])
 
     # lineage: parent, children (assets), siblings (other takes of the shot)
     if media.get("parent_media_id"):
         out["parent"] = resolve(q, media["parent_media_id"])
-    out["assets"] = _rows(
-        q,
-        "SELECT media_id, kind, object_key FROM bronze.brz_media WHERE is_current AND live AND parent_media_id = {0} "
-        "ORDER BY kind",
-        mid,
-    )
+    out["assets"] = _rows(q, "SELECT media_id, kind, object_key FROM bronze.brz_media WHERE is_current AND live "
+                          "AND parent_media_id = {0} ORDER BY kind", mid)  # fmt: skip
     if media.get("shot") is not None and media.get("kind") == "take":
         out["siblings"] = _rows(
             q,
@@ -77,9 +53,8 @@ def inspect(q: LakeQuery, ident: str) -> Row:
             "e.entity_id = s.picked_entity_id AS picked FROM feature_store.entity_media e "
             "LEFT JOIN feature_store.feat_shot s ON s.project_id = e.project_id AND s.shot = e.shot "
             "WHERE e.kind = 'take' AND e.project_id = {0} AND e.shot = CAST({1} AS INTEGER) ORDER BY e.entity_id",
-            media["project_id"],
-            str(media["shot"]),
-        )
+            media["project_id"], str(media["shot"]),
+        )  # fmt: skip
 
     # data: features with their group's current version, label and bronze history
     key = media["parent_media_id"] if media.get("kind") in ("sheet", "ends") else mid
@@ -88,19 +63,10 @@ def inspect(q: LakeQuery, ident: str) -> Row:
         "SELECT m.feature_group, m.feature_name, m.value_num, m.value_text, m.group_version, "
         "g.group_version AS current_version, g.producer, g.model_ids FROM feature_store.feat_media m "
         "LEFT JOIN feature_store.feat_group g USING (feature_group) WHERE m.entity_id = {0} "
-        "ORDER BY m.feature_group, m.feature_name",
-        key,
-    )
-    out["labels"] = _rows(
-        q,
-        'SELECT category, note, "by", status, valid_from, valid_to, is_current FROM bronze.brz_label '
-        "WHERE media_id = {0} ORDER BY valid_from",
-        key,
-    )
-    out["history"] = _rows(
-        q,
-        "SELECT valid_from, valid_to, live, stored, pinned, live_reason, checksum FROM bronze.brz_media "
-        "WHERE media_id = {0} ORDER BY valid_from",
-        mid,
-    )
+        "ORDER BY m.feature_group, m.feature_name", key,
+    )  # fmt: skip
+    out["labels"] = _rows(q, 'SELECT category, note, "by", status, valid_from, valid_to, is_current FROM '
+                          "bronze.brz_label WHERE media_id = {0} ORDER BY valid_from", key)  # fmt: skip
+    out["history"] = _rows(q, "SELECT valid_from, valid_to, live, stored, pinned, live_reason, checksum FROM "
+                           "bronze.brz_media WHERE media_id = {0} ORDER BY valid_from", mid)  # fmt: skip
     return out

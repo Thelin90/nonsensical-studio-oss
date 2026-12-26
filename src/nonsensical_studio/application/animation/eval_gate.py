@@ -37,8 +37,8 @@ def eval_gate(
             verdict = known_verdict(take, shot_checks, judge.version if judge else "")
             if judge and not found and verdict is None:
                 verdict = judge.judge(clip, repo.shot_path(shot), shot_checks)
-            event: dict[str, Any] = {"event": "eval", "clip": str(clip), "shot": shot}
-            event |= {"scores": asdict(score), "problems": found}
+            event: dict[str, Any] = {"event": "eval", "clip": str(clip), "shot": shot, "scores": asdict(score),
+                                     "problems": found}  # fmt: skip
             if verdict:
                 event["judge"] = {**asdict(verdict), "checks": shot_checks, "version": judge.version if judge else ""}
             repo.append_take_event(event)
@@ -52,12 +52,8 @@ def report(results: list[dict[str, Any]]) -> tuple[str, bool]:
     good one passed. Disagreements on implicit labels ('not flagged in review') are listed for the owner to settle."""
     unique = list({r["clip"]: r for r in results}.values())
     table = eval_table([r for r in unique if explicit(r)])
-    lines = [
-        "Explicit labels (review notes, by-eye picks):",
-        "",
-        "| label | takes | rejected | result |",
-        "|---|---|---|---|",
-    ]
+    lines = ["Explicit labels (review notes, by-eye picks):", "",
+             "| label | takes | rejected | result |", "|---|---|---|---|"]  # fmt: skip
     green = True
     for label, row in sorted(table.items()):
         ok = row["rejected"] == 0 if label == "good" else row["rejected"] == row["takes"]
@@ -74,8 +70,6 @@ def report(results: list[dict[str, Any]]) -> tuple[str, bool]:
             why = "; ".join(r.get("problems") or []) or (r.get("judge") or {}).get("reasons", "")
             lines.append(f"- {kind}: {r['project']} shot {r['shot']} `{Path(r['clip']).name}` ({r['label']}) {why}")
     implicit = [r for r in unique if not explicit(r)]
-    lines += [
-        "",
-        f"{len(implicit)} implicit labels, {sum(caught(r) == (r['label'] == 'good') for r in implicit)} disputed.",
-    ]
+    disputed = sum(caught(r) == (r["label"] == "good") for r in implicit)
+    lines += ["", f"{len(implicit)} implicit labels, {disputed} disputed."]
     return "\n".join(lines), green
