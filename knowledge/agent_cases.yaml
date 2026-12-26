@@ -59,3 +59,14 @@
   subject: true
   packaged: true
   expect: [finish]
+
+- id: research-lint-passes-goes-on
+  agent: research
+  topic: a-new-topic
+  dossier: true
+  written: true
+  lint: []
+  history:
+    - "1. write_script() -> wrote 6 lines"
+    - "2. lint_script() -> passes"
+  expect: [write_subject]

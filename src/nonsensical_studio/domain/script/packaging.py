@@ -31,10 +31,17 @@ def opening(sentences: list[tuple[str, float]], first_shot_animated: bool) -> li
     return found
 
 
-def length(seconds: float) -> list[str]:
-    if seconds < MIN_SECONDS or seconds > MAX_SECONDS:
-        return [f"length: {seconds:.1f} s; keep {MIN_SECONDS:.0f}-{MAX_SECONDS:.0f} s so uploads can be compared"]
-    return []
+def length(seconds: float, words_per_second: float = 0.0) -> list[str]:
+    """With the pace, the fix is in words: a writer counts words, not seconds."""
+    if MIN_SECONDS <= seconds <= MAX_SECONDS:
+        return []
+    words = (
+        f"; write {MIN_SECONDS * words_per_second:.0f}-{MAX_SECONDS * words_per_second:.0f} words in all, "
+        f"now {seconds * words_per_second:.0f}"
+        if words_per_second
+        else ""
+    )
+    return [f"length: {seconds:.1f} s; keep {MIN_SECONDS:.0f}-{MAX_SECONDS:.0f} s so uploads can be compared{words}"]
 
 
 def title(text: str, myths: list[dict[str, Any]]) -> list[str]:
@@ -83,4 +90,6 @@ def estimate_seconds(text: str, words_per_second: float) -> float:
 def spoken(narration: list[str], words_per_second: float) -> list[str]:
     """Length and opening of a script at the narrator's pace, before any voice exists."""
     each = [estimate_seconds(line, words_per_second) for line in narration]
-    return length(sum(each)) + opening(list(zip(narration, accumulate(each, initial=0.0), strict=False)), True)
+    return length(sum(each), words_per_second) + opening(
+        list(zip(narration, accumulate(each, initial=0.0), strict=False)), True
+    )

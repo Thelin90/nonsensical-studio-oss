@@ -57,4 +57,4 @@ def test_the_script_lint_wants_a_prompt_per_line_and_the_length() -> None:
     era = {"events": [{"id": "e1", "certainty": "documented", "sources": ["u"]}], "lines": {"1": ["e1"]}}
     found = script_lint(era, ["Why did it happen?"], [], 2.9)
     assert "prompts: 0 for 1 lines; write one per line" in found
-    assert any(f.startswith("length: ") for f in found)
+    assert any(f.startswith("length: ") and "write 96-122 words in all, now 4" in f for f in found)

@@ -126,4 +126,5 @@ def script_allowed(s: ScriptState) -> list[str]:
              ("lint_script", s.lint is None), ("write_subject", not s.subject),
              ("package", not s.packaged)]  # fmt: skip
     tool = next((t for t, needed in order if needed), "finish")
-    return [tool, "give_up"] if s.spent.get(tool, 0) < SCRIPT_BUDGET.get(tool, 1) else []
+    stuck = bool(s.lint) or bool(s.history) and "error:" in s.history[-1]  # give_up only after a failed step
+    return [tool, *["give_up"] * stuck] if s.spent.get(tool, 0) < SCRIPT_BUDGET.get(tool, 1) else []
