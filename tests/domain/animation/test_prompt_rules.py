@@ -10,6 +10,8 @@ def test_prompt_lint_flags_the_prompts_that_failed() -> None:
     assert [c for c, _ in lint(shot18)] == ["limb_loss"]
     assert lint("a bird pecks", part="head")[0][0] == "head_regrowth" and lint("a bird pecks") == []
     assert lint("dust drifts through a warm sunbeam, slow camera push-in") == []
+    assert lint("one paw lifts, kicking up a small puff of dust")[0][0] == "chaos"
+    assert lint("the general pins the medal on his coat")[0][0] == "unnatural_hands"
 
 
 def test_wind_words_are_flagged() -> None:

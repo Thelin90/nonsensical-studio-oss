@@ -634,6 +634,8 @@ def cmd_agent(a: argparse.Namespace) -> None:
 
 def _agent(a: argparse.Namespace) -> list[int]:
     """Run each shot as an agent (tools chosen by the thinker, allowed by domain/agent/policy.py); the open shots."""
+    from nonsensical_studio.adapters.animation.wan_animator import take_tags
+    from nonsensical_studio.adapters.lake.clip_embedder import embed_batch
     from nonsensical_studio.adapters.stills.edit_blend import blend_edit, remove_marks, still_sharpness
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
     from nonsensical_studio.adapters.stills.still_identity import still_identity
@@ -644,6 +646,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.animation.clip_quality import problems
     from nonsensical_studio.domain.animation.prompt_rules import drop_avoided
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
+    from nonsensical_studio.domain.stills.style import MIN_LOOK, likeness, look
     from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
 
     os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
@@ -664,6 +667,11 @@ def _agent(a: argparse.Namespace) -> list[int]:
     animator, frames, spec = _animator(profile), _frames(repo), _json(repo.root / "animate.json")
     log_path = LOGS / f"{a.project}-agent.jsonl"
     blending = spec_traits.get("blend_edits", True)
+    stills = {s: repo.shot_path(s) for s in range(1, len(lines) + 1) if repo.shot_path(s).exists()}
+    vectors = dict(zip(stills, embed_batch([{"image": str(p)} for p in stills.values()]), strict=True))
+    look_shots = [int(s) for s in spec_traits.get("style_shots") or []]
+    the_look, tags, off_look = look(vectors, look_shots), take_tags(), set[int]()
+    look_still = stills[look_shots[0] if look_shots else max(stills, key=lambda s: likeness(vectors[s], the_look))]
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -706,28 +714,39 @@ def _agent(a: argparse.Namespace) -> list[int]:
         # with traits, they decide the subject: the likeness score mostly sees colour (it passed a wrong subject)
         same = not wrong if questions else score is not None and score >= threshold
         kept = bool(st.keep)  # the owner reviewed this shot and kept parts: their eye outranks the judge's on the scene
-        st.still_ok = (v.passed or kept) and same
+        style = 1.0 if st.shot in look_shots else likeness(embed_batch([{"image": str(still)}])[0], the_look)
+        (off_look.add if style < MIN_LOOK else off_look.discard)(st.shot)
+        st.still_ok = (v.passed or kept) and same and st.shot not in off_look
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
         judged = "passes" if v.passed else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
-        return f"{restored}judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}"
+        off = f"; look {style}, below {MIN_LOOK}: off the Short's look, repaint it" if st.shot in off_look else ""
+        return f"{restored}judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}{off}"
 
     def edit_still(st: ShotState, instruction: str) -> str:
-        if wrong_now.get(st.shot):  # a subject fix is built from the traits, not from free text
+        restyle = st.shot in off_look  # the whole picture in the look of a look shot, never blended back
+        if restyle:
+            instruction = (
+                "Repaint the whole picture in the painting style of picture 2: its brushwork, soft "
+                "shading, muted natural colours and thin lines. Keep the scene, people, poses and layout."
+            )
+        elif wrong_now.get(st.shot):  # a subject fix is built from the traits, not from free text
             instruction = subject_edit(spec_traits, wrong_now[st.shot])
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
-        text = instruction + keep + " Picture 2 shows exactly how the subject must look."
+        text = instruction + keep + ("" if restyle else " Picture 2 shows exactly how the subject must look.")
         seed = st.spent.get("edit_still", 0) + 1
         start = repo.edit_path(st.shot, "agent-start")  # every edit starts from the run's still: stacked edits drift
         if seed == 1 or not start.exists():
             shutil.copy(repo.shot_path(st.shot), start)
         else:
             shutil.copy(start, repo.shot_path(st.shot))
-        edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
+        edit_shots(repo, editor, [st.shot], text, seed, True, (look_still if restyle else reference,))
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
         built = " with the subject edit built from the traits" if wrong_now.get(st.shot) else ""
-        blended = ""
-        if blending:  # the scene stays at its original still's quality
+        blended = ", repainted whole in the Short's look" if restyle else ""
+        if restyle:  # the repainted still is the scene later edits blend into
+            shutil.copy(repo.shot_path(st.shot), origin(st.shot))
+        elif blending:  # the scene stays at its original still's quality
             shutil.copy(repo.shot_path(st.shot), repo.edit_path(st.shot, f"agent-edit{seed}-full"))
             share = blend_edit(subject, origin(st.shot), repo.shot_path(st.shot))
             blended = f", blended into the original ({share:.0%} from the edit)"
@@ -757,6 +776,9 @@ def _agent(a: argparse.Namespace) -> list[int]:
         if not picked or not clip.exists() or clip.stat().st_mtime < repo.shot_path(shot).stat().st_mtime:
             return False  # no clip, or the still changed after it: a cached score was against the old still
         if (take := picked[-1]).get("label") not in (None, "good"):
+            return False
+        if (tag := tags.get(str(take.get("clip")), "an older profile")) != animator.tag:  # one model across the Short
+            print(f"shot {shot:02d}: its clip was made with {tag}, not {animator.tag}: animate it again")
             return False
         return not problems(
             known_score(take) or scorer.score(clip, repo.shot_path(shot)), repo.animation_gates().get(shot)

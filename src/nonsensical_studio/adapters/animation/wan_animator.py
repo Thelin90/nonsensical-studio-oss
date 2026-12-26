@@ -91,3 +91,9 @@ def worker_profile(stdout: str) -> dict[str, Any]:
         return dict(json.loads(line)["profile"])
     except (ValueError, KeyError, TypeError):
         return {}
+
+
+def take_tags(profiles: Path = PROFILES) -> dict[str, str]:
+    """The profile each take was made with, by its clip path (takes from before profiling have none)."""
+    rows = [json.loads(line) for line in profiles.read_text().splitlines() if line.strip()] if profiles.exists() else []
+    return {str(r.get("clip")): str(r.get("tag")) for r in rows if r.get("ok")}
