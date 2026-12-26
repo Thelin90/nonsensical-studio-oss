@@ -31,7 +31,7 @@ def test_still_judge_prompt_is_built_from_still_judge_lessons(lessons: list[dict
     rules = judge_rules(lessons, "still-judge")
     judge = StillJudge(prompt_file("still_judge.md").read_text(), rules)
     prompt = judge.prompt('He said "hi"', "Never show:\n- red armbands")
-    assert len(rules) >= 5 and "red insignia" in prompt and "- red armbands" in prompt
+    assert len(rules) >= 5 and "insignia or armbands of the wrong colour" in prompt and "- red armbands" in prompt
     assert "(attached image 1)" in prompt and "(attached image 2)" not in prompt
     assert judge.version.startswith("S-")
 
@@ -39,12 +39,12 @@ def test_still_judge_prompt_is_built_from_still_judge_lessons(lessons: list[dict
 def test_still_judge_compares_the_subject_with_the_approved_reference(tmp_path: Path) -> None:
     template = prompt_file("still_judge.md").read_text()
     ref = tmp_path / "subject.png"
-    ref.write_bytes(b"dog-a")
+    ref.write_bytes(b"subject-a")
     with_ref = StillJudge(template, [], reference=ref)
-    prompt = with_ref.prompt("A spy.", "-")
+    prompt = with_ref.prompt("A person.", "-")
     assert "(attached image 2)" in prompt and "reference picture wins" in prompt
     assert StillJudge(template, []).version != with_ref.version  # no reference -> a different judge
-    ref.write_bytes(b"dog-b")
+    ref.write_bytes(b"subject-b")
     assert StillJudge(template, [], reference=ref).version != with_ref.version  # new reference -> re-judge
 
 

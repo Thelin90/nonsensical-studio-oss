@@ -16,7 +16,7 @@ SECONDARY = r"\b(flutter\w*|ruffl\w*|breath\w*|smoke|steam|flicker\w*|drift\w*|m
 def motion_kind(prompt: str) -> str:
     """The motion the prompt asks of the subject, from cheapest to riskiest for Wan."""
     p = prompt.lower()
-    subject = re.search(r"\b(white feathered figure|chicken|mike)\b", p)
+    subject = re.search(r"\b(subject|figure|animal)\b", p)
     if subject and re.search(LIMBS, p):
         return "subject limbs"
     if subject and re.search(SECONDARY, p):

@@ -12,7 +12,7 @@ def test_gate_limits_let_a_subject_run_at_the_camera() -> None:
     run = ClipScore(
         regrowth=0.007, head=0.1, motion=0.5, drift=0.9, aesthetic=6.0, sharpness=1.0, peak_motion=1.0, grow=8.5
     )
-    assert len(problems(run)) == 2  # red shapes (a brown dog's tongue), grew 8.5x (it comes closer)
+    assert len(problems(run)) == 2  # red shapes (a brown animal's tongue), grew 8.5x (it comes closer)
     assert problems(run, {"max_grow": 12.0, "max_regrowth": 0.05}) == []
 
 
@@ -23,7 +23,7 @@ def test_gate_fails_a_take_that_repaints_the_still() -> None:
 
 
 def test_gate_limits_let_a_subject_go_partly_behind_someone() -> None:
-    # the dog tugs a man's trousers and its body goes behind his leg
+    # the animal tugs a person's trousers and its body goes behind his leg
     tug = ClipScore(
         regrowth=0.0, head=0.15, motion=0.45, drift=0.91, aesthetic=5.7, sharpness=0.5, peak_motion=2.0, shrink=0.59
     )

@@ -31,7 +31,7 @@ def test_a_reworded_prompt_makes_new_tries_and_keeps_the_old(
     tmp_path: Path, words: list[Word], script: Script, calls: Calls
 ) -> None:
     generate_shots(FakeRepo(tmp_path, script, words), FakeImages(calls), only=[2], tries=1)
-    reworded = Script(script.narration, ["army", "emus scatter, whole figures", "emus win"], script.hook_lines)
+    reworded = Script(script.narration, ["town", "geese scatter, whole figures", "geese win"], script.hook_lines)
     calls.clear()
     generate_shots(FakeRepo(tmp_path, reworded, words), FakeImages(calls), only=[2], tries=1)
     assert calls == [f"image try02-{2 * BASE_SEED}.png seed={2 * BASE_SEED}"]

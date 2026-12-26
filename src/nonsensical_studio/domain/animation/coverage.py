@@ -1,4 +1,4 @@
-"""Coverage gate (owner review of Stubby, 2026-12-13): ten notes were just "is still". In the animated Short every
+"""Coverage gate (owner review): ten notes were just "is still". In the animated Short every
 shot longer than a moment must move, unless animate.json marks it "intentional_still" (a chart, a portrait)."""
 
 from nonsensical_studio.models.render.shot import Shot

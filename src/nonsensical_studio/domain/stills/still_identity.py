@@ -1,12 +1,12 @@
-"""Is the recurring subject the same animal in every still? (owner review of Stubby, 2026-12-12: "1:08 looks like
-another dog ... make sure it is the same dog breed through all, learned via evals").
+"""Is the recurring subject the same animal in every still? (owner review: "looks like another animal ... make
+sure it is the same breed through all, learned via evals").
 
 Scores come from still_identity_worker.py (OWLv2 crop + DINOv2 cosine to the reference still). Labels are the
 owner's notes on stills (projects/<p>/still_labels.jsonl, category "wrong_subject" or "good"). The threshold is
 learned from the labels of every project, so each review note moves it.
 """
 
-DEFAULT_THRESHOLD = 0.65  # before any labels: from Stubby, where the owner's "another dog" scored 0.54
+DEFAULT_THRESHOLD = 0.65  # before any labels: the owner's first "another animal" label scored 0.54
 
 
 def learn_threshold(scored_labels: list[tuple[float, str]]) -> float:

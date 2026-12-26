@@ -14,7 +14,7 @@ def test_obt_views_run_on_the_feature_store() -> None:
         "t(entity_id,project_id,kind,type,shot,seed,frames,prompt_source,prompt_text,still_media_id,bytes,uri)"
     )
     db.execute(
-        "CREATE TABLE feature_store.feat_shot AS SELECT 'p' project_id, 1 shot, 'Mike walks' line, "
+        "CREATE TABLE feature_store.feat_shot AS SELECT 'p' project_id, 1 shot, 'It walks' line, "
         "'[\"walk\"]' tags, 'p/t1.mp4' picked_entity_id, 'p/t1.mp4' final_entity_id, 'owner-by-eye' picked_by, "
         "'liked it' pick_note"
     )

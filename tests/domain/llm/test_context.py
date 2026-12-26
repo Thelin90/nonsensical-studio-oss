@@ -7,20 +7,20 @@ from nonsensical_studio.domain.llm.context import (
 
 
 def test_shot_tags() -> None:
-    tags = shot_tags("He fed Mike with an eyedropper.", "the farmer squeezes the dropper", "headless subject")
+    tags = shot_tags("He fed it with a dropper.", "the farmer squeezes the dropper", "subject missing a leg")
     assert {"tool_to_target", "person_near_camera", "fragile_subject"} <= set(tags)
     assert "crowd" not in tags
-    assert shot_tags("a chicken lost his head", "slow camera push-in") == []  # "his" and "camera" are not signals
+    assert shot_tags("an animal lost his hat", "slow camera push-in") == []  # "his" and "camera" are not signals
 
 
 def test_shot_summary_compacts_history() -> None:
     takes = [
         {"problems": ["barely moves (motion 0.02)"]},
         {"problems": ["barely moves (motion 0.03)"]},
-        {"judge_categories": ["missing_action"], "by": "human", "note": "dropper never reaches neck"},
+        {"judge_categories": ["missing_action"], "by": "human", "note": "dropper never reaches the mouth"},
     ]
     s = shot_summary(takes)
-    assert s.startswith("3 takes") and "barely moves x2" in s and "dropper never reaches neck" in s
+    assert s.startswith("3 takes") and "barely moves x2" in s and "dropper never reaches the mouth" in s
 
 
 def test_version_is_content_hash() -> None:

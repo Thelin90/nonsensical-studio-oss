@@ -15,9 +15,9 @@ Check, looking closely at uniforms, badges, armbands, flags, buildings, faces an
    summary line names no single action: judge it by whether the scene fits the story, never as caption_mismatch.
 2. period_wrong: clothes, uniforms, insignia (colour and place), armbands, helmets, weapons, vehicles, flags or
    buildings that are wrong for this date and country, or anything on the "never show" list.
-3. wrong_place: does the place read as the right country and setting (e.g. an American campus, a French trench)?
+3. wrong_place: does the place read as the right country and setting (e.g. a city street, a farm, a battlefield)?
 4. wrong_person: is a named real person shown with the wrong look, age, rank or role, or the wrong person
-   (e.g. the wrong president for the date)?
+   (e.g. the wrong leader for the date)?
 5. wrong_subject: is the recurring animal or character a different individual from the reference picture
    (or, with no reference, from the description): breed, build, colour, markings or face?
 6. too_clean: is a war, disaster or crowd scene too clean, calm and staged to be believable?

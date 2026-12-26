@@ -12,6 +12,7 @@ Write every doc, comment, prompt, lesson and PR text short, concise and positive
 words. One fact per line, plain words, numbers over adjectives. Use the precise term: immutable, append-only, idempotent.
 Diagrams are hand-drawn PNGs from `docs/media/diagrams/*.mmd`, rendered with `just diagrams`; each doc opens with one
 high-level drawing.
+Code, comments, tests, prompts and docs stay generic; project specifics live in the user's repo.
 
 ## Commands
 
@@ -34,7 +35,7 @@ just voice <topic>             # narration and word timings
 just shots <topic>             # stills
 just auto <topic> [shots]      # the agent runs each shot, then render and thumbnail
 just review <topic> "0:23 a third leg" -c limb_loss                   # label the take on screen
-just review <topic> "0:15 wrong dog" -c wrong_subject --keep motion   # keep its good part
+just review <topic> "0:15 wrong animal" -c wrong_subject --keep motion   # keep its good part
 just eval-gate                 # every labelled take is still called right
 just eval-agent                # the agent picks a right tool in known cases (knowledge/agent_cases.yaml)
 ```
@@ -150,7 +151,7 @@ Wan 2.2 animates an approved still and follows the picture far more than the tex
 - **Keep hands apart from the subject:** touching blends the two bodies.
 - **Use a few people near the camera, moving in place:** crowds melt.
 - **Choose words carefully:** "drawing" brings a hand with a pen, "camera flash" a photographer, and naming a
-  headless animal grows its head back.
+  missing body part grows it back.
 - **Use concrete actions instead of wind, steam or smoke:** wind streams the ground sideways and steam attaches to
   the nearest opening.
 

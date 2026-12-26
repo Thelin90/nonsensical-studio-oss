@@ -13,7 +13,7 @@ class QwenImageEdit:
         self.steps, self.quantize = steps, quantize
 
     def edit(self, image: Path, instruction: str, seed: int, out: Path, references: tuple[Path, ...] = ()) -> None:
-        """references: extra pictures the instruction can point to ("the dog from the second picture")."""
+        """references: extra pictures the instruction can point to ("the animal from the second picture")."""
         out.parent.mkdir(parents=True, exist_ok=True)
         out.unlink(missing_ok=True)  # mflux never overwrites: it would write NN-edited_1.png and we'd copy the old one
         cmd = [str(VENV_BIN / "mflux-generate-qwen-edit"), "-q", str(self.quantize), "--steps", str(self.steps),

@@ -12,10 +12,10 @@ Row = dict[str, Any]
 
 # tag -> words in the narration line, the motion prompt, the checks or the project rules that signal it
 TAG_WORDS = {
-    "fragile_subject": r"headless|fragile|must keep|never grows?",
+    "fragile_subject": r"missing|fragile|must keep|never grows?",
     "container": r"\b(crate|box|basket|nest|cage)\b",
     "crowd": r"\b(crowd|people|townsfolk|audience|spectators)\b",
-    "tool_to_target": r"\b(eyedropper|dropper|syringe|feeds?|pours?|squeez\w*)\b",
+    "tool_to_target": r"\b(dropper|syringe|feeds?|pours?|squeez\w*)\b",
     "person_near_camera": r"\b(farmer|man|woman|men|women|boy|girl|wife|husband|mother|father|showman)\b",
     "photo": r"\b(photo\w*|photographer|posing|portrait|magazine)\b",  # not "camera": every prompt has a push-in
     "chart": r"\b(chart|map|newspaper|poster|sign)\b",

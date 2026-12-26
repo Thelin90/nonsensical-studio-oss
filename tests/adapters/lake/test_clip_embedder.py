@@ -20,7 +20,7 @@ def fake_worker(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_embed_batch_keeps_input_order_for_mixed_kinds(fake_worker: None) -> None:
-    items = [{"image": "a.png"}, {"text": "a dog"}, {"image": "long.png"}, {"text": "x"}]
+    items = [{"image": "a.png"}, {"text": "a cat"}, {"image": "long.png"}, {"text": "x"}]
     assert clip_embedder.embed_batch(items) == [[5.0], [5.0], [8.0], [1.0]]
 
 

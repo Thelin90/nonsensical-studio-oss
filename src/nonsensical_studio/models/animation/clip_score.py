@@ -5,8 +5,8 @@ from dataclasses import dataclass
 class ClipScore:
     """How good an animated clip is, compared with the still it was made from (see clip_score_worker.py)."""
 
-    regrowth: float  # increase in red comb/wattle pixels, share of frame (headless subjects must stay ~0)
-    head: float  # rise in CLIP "chicken head" probability over the clip (heads growing back: 0.55+)
+    regrowth: float  # increase in red comb/wattle pixels, share of frame (a subject missing its head must stay ~0)
+    head: float  # rise in CLIP "head" probability over the clip (heads growing back: 0.55+)
     motion: float  # mean optical flow, px per frame at 256 px wide
     drift: float  # lowest CLIP similarity of any frame to the still
     aesthetic: float  # LAION aesthetic score, 1-10

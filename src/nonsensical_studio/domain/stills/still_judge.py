@@ -1,4 +1,4 @@
-"""Rules for judging stills before animation (owner review of Stubby, 2026-12-13): the picture must show its
+"""Rules for judging stills before animation (owner review): the picture must show its
 narration line, in the right era and place, with the right people. Pure functions; the model call is an adapter."""
 
 from typing import Any

@@ -311,7 +311,7 @@ def cmd_fix_stills(a: argparse.Namespace) -> None:
                 break
             ref = _reference(repo, a.reference)
             refs = (ref,) if needs_reference(v.reasons) and ref != repo.shot_path(shot) else ()
-            text = instruction(v.reasons, " (picture 2 shows how the dog must look)" if refs else "")
+            text = instruction(v.reasons, " (picture 2 shows how the subject must look)" if refs else "")
             print(f"still {shot:02d} round {round_}: {','.join(v.categories)} -> edit: {text[:300]}")
             before = repo.root / "edits" / f"{shot:02d}-before-fix.png"
             shutil.copy(still, before)
@@ -345,8 +345,8 @@ def cmd_edit(a: argparse.Namespace) -> None:
     print("\n".join(edit_shots(repo, editor, a.shots, instruction, a.seed, a.from_current, refs)))
 
 
-def _headless(repo: FsProject) -> bool:
-    return "headless" in judge_notes(repo.root).lower()
+def _missing_part(repo: FsProject) -> bool:
+    return "missing" in judge_notes(repo.root).lower()
 
 
 def cmd_animate(a: argparse.Namespace) -> None:
@@ -362,7 +362,7 @@ def cmd_animate(a: argparse.Namespace) -> None:
             return
     blocking = []
     for index in a.shots or sorted(prompts):
-        for category, warning in lint(prompts.get(index, ""), _headless(repo)):
+        for category, warning in lint(prompts.get(index, ""), _missing_part(repo)):
             print(f"shot {index:02d}: {warning}", file=sys.stderr)
             blocking += [] if category in ADVICE_ONLY else [index]
     if blocking and not a.force:
@@ -401,7 +401,7 @@ def _animator(a: argparse.Namespace) -> Any:
 def _scorer(repo: FsProject) -> ClipScorer:
     from nonsensical_studio.adapters.animation.clip_scorer import WorkerClipScorer
 
-    subject_file = repo.root / "subject.txt"  # what to track for shape changes, e.g. "a white bird"
+    subject_file = repo.root / "subject.txt"  # what to track for shape changes, e.g. "a white animal"
     subject = subject_file.read_text().strip() if subject_file.exists() else None
     return timed(WorkerClipScorer(subject, _ref_png(repo)), "clip-scorer")
 
@@ -824,14 +824,14 @@ def _thinker(repo: FsProject) -> Any:
 def _plan(repo: FsProject, thinker: Any, index: int, line: str, current: str, complaint: str) -> tuple[dict, list]:
     """Plan one shot past the prompt lint (drop the risky clause or plan again); return the plan and its risks."""
     plan = thinker.plan(repo.shot_path(index), line, current, complaint)
-    if risky := blocking(plan["prompt"], _headless(repo)):  # a lesson from an earlier run says it will fail
+    if risky := blocking(plan["prompt"], _missing_part(repo)):  # a lesson from an earlier run says it will fail
         print(f"shot {index:02d}: the prompt lint says: {'; '.join(risky)}")
-        if safe := drop_risky_clauses(plan["prompt"], _headless(repo)):
+        if safe := drop_risky_clauses(plan["prompt"], _missing_part(repo)):
             plan["prompt"] = safe  # keep the plan, drop only the risky clause
         else:
             avoid = f"Your last prompt was rejected, do not reuse it: {plan['prompt']} Reason: {' '.join(risky)}"
             plan = thinker.plan(repo.shot_path(index), line, current, avoid)
-        risky = blocking(plan["prompt"], _headless(repo))
+        risky = blocking(plan["prompt"], _missing_part(repo))
     return plan, risky
 
 
@@ -1018,8 +1018,8 @@ def cmd_topics(a: argparse.Namespace) -> None:
     )
 
 
-BENCH_PROMPT = "A brown and white rooster standing on a fence post at sunrise, farmyard behind"
-BENCH_TEXT = "In 1945, a chicken lost his head... and simply carried on. He even tried to crow."
+BENCH_PROMPT = "A brown and white goat standing on a fence post at sunrise, farmyard behind"
+BENCH_TEXT = "Long ago, a goat climbed onto a roof... and simply stayed there. It even tried to sing."
 
 
 def cmd_bench(a: argparse.Namespace) -> None:

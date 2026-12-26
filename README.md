@@ -10,10 +10,9 @@ Every human review note becomes a label, a lesson and an eval case.
 
 ## Example
 
-The first 10 seconds of *Mike the Headless Chicken* (sound off in the GIF). Script, prompts and shot plans:
-[`projects/mike-headless-chicken/`](projects/mike-headless-chicken).
+The first 10 seconds of a Short made with the studio (sound off in the GIF).
 
-<img src="docs/media/example-short.gif" width="240" alt="Example Short: Mike the Headless Chicken">
+<img src="docs/media/example-short.gif" width="240" alt="The first 10 seconds of an example Short">
 
 ## How it works
 

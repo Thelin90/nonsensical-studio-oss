@@ -68,7 +68,7 @@ example, animation is `models/animation`, `domain/animation`, `application/anima
 
 ## 3. The learning loop: thinker → generate → gate → judge → human → eval
 
-Video models drift toward what they expect: a headless chicken grows its head back, a body swells, a crowd loses arms, a still freezes. No single check catches all of it. So every shot passes through 5 layers, and every mistake a human finds becomes an eval case that the earlier layers must catch next time.
+Video models drift toward what they expect: a missing body part grows back, a body swells, a crowd loses arms, a still freezes. No single check catches all of it. So every shot passes through 5 layers, and every mistake a human finds becomes an eval case that the earlier layers must catch next time.
 
 ![The learning loop](media/diagrams/learning-loop.png)
 
@@ -85,15 +85,15 @@ Video models drift toward what they expect: a headless chicken grows its head ba
 
 | Score | How it is measured | Catches |
 |---|---|---|
-| regrowth | rise in strongly red pixels (comb, wattles) against frame 1 | a red head growing back |
-| head | rise in CLIP zero-shot "chicken head" vs "headless chicken" | a white head growing back |
+| regrowth | rise in strongly red pixels against frame 1 | a red head growing back |
+| head | rise in CLIP zero-shot "a head" vs "no head" | a missing head growing back |
 | drift | lowest CLIP similarity of any frame to the still | melting, the scene turning into something else |
 | motion | mean Farnebäck optical flow at 256 px wide | chaos (> 3.0), frozen (< 0.05) |
 | peak_motion | mean over frames of the 99th percentile of flow | frozen shots where nothing really moves (< 0.3; shot 8 scored 0.25) |
 | aesthetic | LAION aesthetic predictor on CLIP ViT-L/14 | ranking |
 | sharpness | Laplacian variance relative to the still | ranking |
 | grow / shrink | subject found with OWLv2 (`subject.txt`), tracked with SAM 2.1 tiny; mask area vs frame 1 | morph (1.81x), sinking (0.14x); a real wing flap stays at 1.5x |
-| identity_drop | DINOv2 crop of the tracked subject in the first, middle and last frame vs `refs/subject.png`; fall from frame 1; only measured when the project has that reference | the subject turning into another look (ears changing shape: 0.36; good takes 0.00-0.15; against its own still, a headless chicken's good takes fell 0.3-0.5) |
+| identity_drop | DINOv2 crop of the tracked subject in the first, middle and last frame vs `refs/subject.png`; fall from frame 1; only measured when the project has that reference | the subject turning into another look (ears changing shape: 0.36; good takes 0.00-0.15; against its own still, good takes of a subject missing a body part fell 0.3-0.5) |
 | subject_motion, jitter | flow inside vs outside the subject's mask; second difference of its mask area | reported for the agent and the owner; not gated until labels separate them |
 
 The flow is computed once per take and reused; SAM 2 tracks on the Mac's GPU (65 s per take before, 26-53 s now).
@@ -111,7 +111,7 @@ first one it passes; that one is used. Takes behind it are logged as "not judged
 **Compact still-judge answers:** the still judge gives at most one issue per category, each with a reason of 80
 characters or fewer, in 800 tokens. When an answer is cut off, every complete issue is kept (`judge_schema.salvage_issues`).
 
-**Why both thinker and judge:** most failures come from the request, not the seed. The thinker prevents them; the judge catches what metrics cannot measure. In round 2, the shot 5 body rose while its area changed only 1.05x, and the shot 1 beak was a few pixels.
+**Why both thinker and judge:** most failures come from the request, not the seed. The thinker prevents them; the judge catches what metrics cannot measure. In round 2, the shot 5 body rose while its area changed only 1.05x, and the shot 1 regrown part was a few pixels.
 
 ### The agent
 
@@ -150,11 +150,11 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   often the thinker picks one of the expected tools. Each score goes to `logs/agent_scores.jsonl`, and it must not
   fall before a release. A case looks like this:
   `{id, project, shot, still_ok, planned, clip_ok, motion_seed, keep, history: ["1. animate() -> barely moves"], expect: [plan_motion], forbid: [...]}`. `forbid` lists words the
-  instruction must not contain: in a pilot the agent copied a headless chicken's "white feathered figure" from a lesson
-  into a dog's still edit, so lessons are now marked as coming from other subjects. Add a case whenever the owner finds the agent took a wrong turn.
+  instruction must not contain: in a pilot the agent copied one subject's description from a lesson
+  into another subject's still edit, so lessons are now marked as coming from other subjects. Add a case whenever the owner finds the agent took a wrong turn.
 - **Trait questions decide the subject:** with `refs/subject.yaml`, `check_still` asks the vision model one yes/no
   question per `must` and `never` trait, and keeps only the questions the reference picture itself answers right (on
-  a dog subject the 8B model failed 3 of 5 `must` traits on the reference, and "boxer face" fired even on the real photo).
+  an animal subject the 8B model failed 3 of 5 `must` traits on the reference, and one `never` trait fired even on the real photo).
   "Ears standing straight up" flagged 8 of 9 wrong stills that the still judge and the DINOv2 likeness (which mostly
   sees colour) had passed. A still with a wrong trait fails; the likeness score is then only reported.
 - **Edits start from the run's still:** each `edit_still` on a shot edits the still the run began with (kept as
@@ -169,7 +169,7 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   over half the picture marks a new still, which becomes the original.
 - **The agent animates at 576x1024** (`a14b-576`): the 480p profile morphed free hands between frames.
 - **Words the traits rule out of motion are dropped:** `refs/subject.yaml` can list `avoid_in_motion` (such as
-  `tail`); a plan's clause naming one is dropped. A lesson alone did not stop the 8B writing "stub tail wags once",
+  `tail`); a plan's clause naming one is dropped. A lesson alone did not stop the 8B writing "short tail wags once",
   which grew a long tail.
 - **A new plan is animated before the next plan:** the 8B re-planned three times in a row to fix a still detail that
   no motion prompt can fix.
@@ -280,14 +280,14 @@ Each narration line is one shot. Whisper word timings give each line's cue time.
 projects/<topic>/
   narration.txt   one line per shot
   prompts.txt     one image prompt per shot
-  animate.json    motion prompt per shot, or {"prompt": ..., "checks": [...]} (no "bird" words for Mike)
+  animate.json    motion prompt per shot, or {"prompt": ..., "checks": [...]} (no animal words when judge.txt says a body part is missing)
   shot_plans.json the thinker's proposals (approve, then copy into animate.json; `think --apply` writes them)
-  subject.txt     what the gate tracks, e.g. "a white chicken"
-  judge.txt       project rules for the judge, e.g. "Mike is HEADLESS"
+  subject.txt     what the gate tracks, e.g. "a white animal"
+  judge.txt       project rules for the judge, e.g. "The subject is missing its head: any head is a defect"
   refs/subject.png  the one reference picture of the recurring subject: every identity check, edit and judge
                     compares against it. Make it from the research (a photo of the real animal), never from a
                     generated still: a reference with a long tail taught every check to accept a long tail.
-  refs/subject.yaml its traits, read by the still and take judges: {must: [a stub tail, ...], never: [a long tail]}
+  refs/subject.yaml its traits, read by the still and take judges: {must: [a short tail, ...], never: [a long tail]}
   fixes.json      caption spelling fixes
   shots/          stills and picks        (git-ignored media)
   takes/          NN/<key>-seedK.mp4 every take ever made (git-ignored), manifest.jsonl (committed)
