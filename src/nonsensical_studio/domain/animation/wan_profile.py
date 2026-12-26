@@ -13,7 +13,7 @@ PHASES = (
     "export",
     "upscale_interpolate",
 )
-MEMORY = ("swap_peak_gb", "swapped_out_gb", "mps_peak_gb")
+MEMORY = ("swap_peak_gb", "swapped_out_gb", "gpu_peak_gb", "mps_peak_gb")  # mps_peak_gb: older takes
 
 
 def _median(values: list[float]) -> float | None:

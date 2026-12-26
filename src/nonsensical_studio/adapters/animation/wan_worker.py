@@ -17,8 +17,7 @@ from typing import Any
 import torch
 from diffusers import WanImageToVideoPipeline, WanTransformer3DModel
 from diffusers.hooks import FirstBlockCacheConfig
-from diffusers.utils import export_to_video, load_image
-from worker_profile import Profiler, free_mps, report
+from worker_profile import Profiler, encode, generate, report
 
 NEGATIVE = (
     "head, beak, comb, eyes, face, blood, gore, wound, extra limbs, three legs, extra legs, turning around, "
@@ -71,8 +70,7 @@ def anchor_to_still(pipe: WanImageToVideoPipeline, sigma: float, mode: str = "fr
         if mode == "video":  # the still as a frozen clip, through the video VAE (temporal compression 4x)
             image, frames = args[0], int(args[5])
             clip = image.unsqueeze(2).repeat(1, 1, frames, 1, 1).to(pipe.vae.device, pipe.vae.dtype)
-            with torch.no_grad():
-                z = pipe.vae.encode(clip).latent_dist.mode()
+            z = pipe.vae.encode(clip).latent_dist.mode()
             mean = torch.tensor(pipe.vae.config.latents_mean).view(1, -1, 1, 1, 1).to(z.device, z.dtype)
             std = 1.0 / torch.tensor(pipe.vae.config.latents_std).view(1, -1, 1, 1, 1).to(z.device, z.dtype)
             still = ((z - mean) * std).to(noise.device, noise.dtype)
@@ -84,7 +82,8 @@ def anchor_to_still(pipe: WanImageToVideoPipeline, sigma: float, mode: str = "fr
 
 
 def run(prof: Profiler) -> None:
-    image, prompt, out, seed, frames, steps, width, height = sys.argv[1:9]
+    image, prompt, out = sys.argv[1:4]
+    seed, frames, steps, width, height = map(int, sys.argv[4:9])
     extra = sys.argv[9:] + ["5.0", "0.0", "base", "24", "0.0", "frame"][len(sys.argv[9:]) :]
     guidance_s, cache_s, model, fps_s, anchor_s, anchor_mode = extra[:6]
     guidance, cache, fps, anchor = float(guidance_s), float(cache_s), int(fps_s), float(anchor_s)
@@ -94,33 +93,17 @@ def run(prof: Profiler) -> None:
                 FASTWAN, subfolder="transformer", torch_dtype=torch.bfloat16
             )
             pipe = WanImageToVideoPipeline.from_pretrained(BASE, transformer=transformer, torch_dtype=torch.bfloat16)
-            pipe.scheduler = DmdScheduler(int(seed), anchor or 1000.0)
+            pipe.scheduler = DmdScheduler(seed, anchor or 1000.0)
             guidance, cache = 1.0, 0.0  # distilled without CFG; caching 3 steps would skip real work
             if anchor:
                 anchor_to_still(pipe, anchor / 1000.0, anchor_mode)
         else:
             pipe = WanImageToVideoPipeline.from_pretrained(BASE, torch_dtype=torch.bfloat16)
-    with prof.phase("text_encode"):
-        pipe.text_encoder.to("mps")
-        with torch.no_grad():
-            embeds, negative = pipe.encode_prompt(prompt, NEGATIVE, do_classifier_free_guidance=True, device="mps")
-        pipe.text_encoder = None
-        free_mps()
-    with prof.phase("to_device"):
-        pipe.to("mps")
-        pipe.vae.enable_tiling()
+    embeds, negative = encode(prof, pipe, prompt, NEGATIVE, cfg=True)
     if cache > 0:
         pipe.transformer.enable_cache(FirstBlockCacheConfig(threshold=cache))
-    still = load_image(image).resize((int(width), int(height)))
-
-    prof.start_steps()
-    generator = torch.Generator("cpu").manual_seed(int(seed))
-    video = pipe(image=still, prompt_embeds=embeds, negative_prompt_embeds=negative, height=int(height),
-                 width=int(width), num_frames=int(frames), num_inference_steps=int(steps), guidance_scale=guidance,
-                 generator=generator, callback_on_step_end=prof.on_step).frames[0]  # fmt: skip
-    prof.end_steps("decode")
-    with prof.phase("export"):
-        export_to_video(video, out, fps=fps)
+    generate(prof, pipe, image, out, seed, fps, prompt_embeds=embeds, negative_prompt_embeds=negative, height=height,
+             width=width, num_frames=frames, num_inference_steps=steps, guidance_scale=guidance)  # fmt: skip
 
 
 if __name__ == "__main__":
