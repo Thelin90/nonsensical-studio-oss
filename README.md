@@ -80,6 +80,7 @@ so tests run on fakes. Each layer uses the same stage folders (`research`, `scri
 | Timeline, project files, runtime | [architecture §4–6](docs/architecture.md#4-timeline-and-transitions) |
 | Data lake | [docs/data-lake.md](docs/data-lake.md) |
 | Deployment: Docker, Helm, many requests | [docs/deployment.md](docs/deployment.md) |
+| Inference in workers: hardware, inference mode, batching | [docs/inference.md](docs/inference.md) |
 | Code rules | [CLAUDE.md](CLAUDE.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Quick start

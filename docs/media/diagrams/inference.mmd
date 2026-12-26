@@ -1,0 +1,8 @@
+flowchart LR
+    W["Worker starts"] --> H["torch_runtime picks the hardware<br/>NVIDIA GPU → Apple GPU → CPU<br/>and its precision"]
+    H --> L["Load the model once<br/>.eval()"]
+    L --> D["Dataset + DataLoader<br/>batches, input order kept"]
+    D --> F["Forward in<br/>torch.inference_mode()"]
+    F --> C["Results to the CPU<br/>once per batch"]
+    C --> O["One JSON line out"]
+    F -. "between heavy stages" .-> M["free() GPU memory"]
