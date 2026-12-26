@@ -54,8 +54,9 @@ starting them. Verify code with `just check`.
 
 - **Lean first:** the least code with the most impact. Extend before adding; a function before a class; delete what a
   change makes unused.
-- **Add one, remove three:** for every line of source added, remove three elsewhere (dead code, duplication, a
-  simpler form). Each PR body states `git diff --shortstat` for `src/`; tests and docs are counted apart.
+- **Add one, remove three, in every PR:** for each line added to `src/`, compact three elsewhere (dead code,
+  duplication, a simpler form). The PR template asks for `git diff --shortstat origin/main -- src/`; tests and docs
+  are counted apart.
 - **Design, minus ceremony:** follow the layers; add a layer, port or option only with a second caller or a test
   reason. A port is a `Callable` alias unless it needs several methods.
 - **Small diffs:** one change per PR, with its docs and `studio.just`.
