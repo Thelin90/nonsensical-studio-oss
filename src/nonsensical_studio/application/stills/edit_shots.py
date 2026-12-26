@@ -30,7 +30,7 @@ def edit_shots(
     By default editing starts from the original, so re-running with a better instruction never stacks edits.
     from_current=True edits the current still instead (a second edit on top of an approved one, such as moving a
     tool in a picture whose head was already removed). Every file that would be overwritten is kept with a
-    timestamp: on 2026-12-09 a re-edit from the original overwrote Mike's approved headless still.
+    timestamp, so a re-edit from the original never overwrites an approved still.
     """
     written = []
     for index in shots:

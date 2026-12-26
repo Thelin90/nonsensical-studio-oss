@@ -11,9 +11,8 @@ Decide = Callable[[ShotState, dict[str, str], dict[str, Any]], dict[str, Any]]  
 
 def state_of(case: dict[str, Any]) -> ShotState:
     """A case's situation as the agent sees it: flags, keep-list and the history so far."""
-    fields = ("still_ok", "planned", "clip_ok", "motion_seed")
     s = ShotState(int(case.get("shot", 1)), case.get("line", ""), list(case.get("keep", [])))
-    for name in fields:
+    for name in ("still_ok", "planned", "clip_ok", "motion_seed"):
         if name in case:
             setattr(s, name, case[name])
     s.history = list(case.get("history", []))
