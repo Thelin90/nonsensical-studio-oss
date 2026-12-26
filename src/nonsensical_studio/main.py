@@ -55,6 +55,10 @@ from nonsensical_studio.domain.stills.subject import reference_shot, traits_text
 from nonsensical_studio.ports import ClipJudge, ClipScorer, Lake
 
 STAMP = "%Y%m%d-%H%M%S"  # file-name timestamps
+LOOK_REDRAW = (
+    "Keep the painting style of this picture exactly: its brushwork, soft shading, muted colours and thin "
+    "lines. Replace everything shown with a new scene: "
+)
 SCORES = ROOT / "logs" / "judge_scores.jsonl"  # one line per eval run: is each judge version getting better?
 OPPORTUNITIES = ROOT / "datasets" / "finetune_opportunities.jsonl"  # every disagreement with an owner label
 
@@ -635,8 +639,8 @@ def cmd_agent(a: argparse.Namespace) -> None:
 def _agent(a: argparse.Namespace) -> list[int]:
     """Run each shot as an agent (tools chosen by the thinker, allowed by domain/agent/policy.py); the open shots."""
     from nonsensical_studio.adapters.animation.wan_animator import take_tags
-    from nonsensical_studio.adapters.lake.clip_embedder import embed_batch
     from nonsensical_studio.adapters.stills.edit_blend import blend_edit, remove_marks, still_sharpness
+    from nonsensical_studio.adapters.stills.palette import match_palette, palette
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
     from nonsensical_studio.adapters.stills.still_identity import still_identity
     from nonsensical_studio.application.agent.run_agent import Tool, run_agent
@@ -646,7 +650,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.animation.clip_quality import problems
     from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_avoided
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
-    from nonsensical_studio.domain.stills.style import MIN_LOOK, likeness, look
+    from nonsensical_studio.domain.stills.style import off_look, strategy
     from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
 
     os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
@@ -667,11 +671,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
     animator, frames, spec = _animator(profile), _frames(repo), _json(repo.root / "animate.json")
     log_path = LOGS / f"{a.project}-agent.jsonl"
     blending = spec_traits.get("blend_edits", True)
-    stills = {s: repo.shot_path(s) for s in range(1, len(lines) + 1) if repo.shot_path(s).exists()}
-    vectors = dict(zip(stills, embed_batch([{"image": str(p)} for p in stills.values()]), strict=True))
-    look_shots = [int(s) for s in spec_traits.get("style_shots") or []]
-    the_look, tags, off_look = look(vectors, look_shots), take_tags(), set[int]()
-    look_still = stills[look_shots[0] if look_shots else max(stills, key=lambda s: likeness(vectors[s], the_look))]
+    look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
+    looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -714,39 +715,48 @@ def _agent(a: argparse.Namespace) -> list[int]:
         # with traits, they decide the subject: the likeness score mostly sees colour (it passed a wrong subject)
         same = not wrong if questions else score is not None and score >= threshold
         kept = bool(st.keep)  # the owner reviewed this shot and kept parts: their eye outranks the judge's on the scene
-        style = 1.0 if st.shot in look_shots else likeness(embed_batch([{"image": str(still)}])[0], the_look)
-        off_look.discard(st.shot)  # never repainted: an image edit keeps its picture's style
-        st.still_ok = (v.passed or kept) and same  # the look is reported only: CLIP measures content more than style
+        off = off_look(palette(still), looks) if looks and still not in look_shots else ""
+        rungs[st.shot] = strategy(look_tries.get(st.shot, 0)) if off else ""  # every rung spent: reported only
+        st.still_ok = (v.passed or kept) and same and not rungs[st.shot]
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
         judged = "passes" if v.passed else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
-        off = f"; look {style} (report only, below {MIN_LOOK})" if style < MIN_LOOK else ""
+        off = f"; look off ({off}): {rungs[st.shot] or 'every strategy tried, reported only'}" if off else ""
         return f"{restored}judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}{off}"
 
+    def restyle(st: ShotState, rung: str) -> str:
+        """The next rung of the look ladder. An edit keeps its picture's style, so a redraw starts from a look shot."""
+        n, still = look_tries.get(st.shot, 0) + 1, repo.shot_path(st.shot)
+        look_tries[st.shot] = n
+        shutil.copy(still, repo.edit_path(st.shot, f"look-before-{_now(STAMP)}"))
+        if rung == "redraw":
+            scene = repo.load_script().prompts[st.shot - 1]
+            editor.edit(look_shots[0], LOOK_REDRAW + scene, n, still, (reference,))
+            wrong_now.pop(st.shot, None)  # a new subject: its traits are asked again
+        match_palette(still, look_shots, still)
+        for name in ("agent-origin", "agent-start"):  # the new look is the scene later edits start from
+            shutil.copy(still, repo.edit_path(st.shot, name))
+        st.still_ok, st.clip_ok = None, False
+        return f"look {rung} (try {n}): {'redrawn from a look shot, ' if rung == 'redraw' else ''}colours matched"
+
     def edit_still(st: ShotState, instruction: str) -> str:
-        restyle = st.shot in off_look  # the whole picture in the look of a look shot, never blended back
-        if restyle:
-            instruction = (
-                "Repaint the whole picture in the painting style of picture 2: its brushwork, soft "
-                "shading, muted natural colours and thin lines. Keep the scene, people, poses and layout."
-            )
-        elif wrong_now.get(st.shot):  # a subject fix is built from the traits, not from free text
+        if rung := rungs.get(st.shot):
+            return restyle(st, rung)
+        if wrong_now.get(st.shot):  # a subject fix is built from the traits, not from free text
             instruction = subject_edit(spec_traits, wrong_now[st.shot])
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
-        text = instruction + keep + ("" if restyle else " Picture 2 shows exactly how the subject must look.")
+        text = instruction + keep + " Picture 2 shows exactly how the subject must look."
         seed = st.spent.get("edit_still", 0) + 1
         start = repo.edit_path(st.shot, "agent-start")  # every edit starts from the run's still: stacked edits drift
         if seed == 1 or not start.exists():
             shutil.copy(repo.shot_path(st.shot), start)
         else:
             shutil.copy(start, repo.shot_path(st.shot))
-        edit_shots(repo, editor, [st.shot], text, seed, True, (look_still if restyle else reference,))
+        edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
         built = " with the subject edit built from the traits" if wrong_now.get(st.shot) else ""
-        blended = ", repainted whole in the Short's look" if restyle else ""
-        if restyle:  # the repainted still is the scene later edits blend into
-            shutil.copy(repo.shot_path(st.shot), origin(st.shot))
-        elif blending:  # the scene stays at its original still's quality
+        blended = ""
+        if blending:  # the scene stays at its original still's quality
             shutil.copy(repo.shot_path(st.shot), repo.edit_path(st.shot, f"agent-edit{seed}-full"))
             share = blend_edit(subject, origin(st.shot), repo.shot_path(st.shot))
             blended = f", blended into the original ({share:.0%} from the edit)"

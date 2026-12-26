@@ -1,23 +1,27 @@
-"""One look per Short: each still's CLIP embedding against the look (the mean of the owner's look shots, or of every
-still when none are named). A shot whose look is off is repainted, then animated again."""
+"""One look per Short: each still's palette (saturation, warmth, line density) against the owner's look shots.
 
-import math
+Fitted on 9 owner-judged stills: the 2 look shots sit at saturation 89-100, warmth 40-51 and line density
+0.062-0.069; each of the 7 off-look stills falls outside the band below on at least one measure (oversaturated,
+thick outlines or grey). CLIP and VGG style features did not separate them: they carry the scene more than the style.
+"""
 
-# Report only. 9 stills of one Short, owner-judged: the 2 look shots score 0.77 against each other, the 7 off-look
-# stills 0.69-0.84 against the look: CLIP embeddings carry the scene more than the painting style, so no threshold
-# separates them. A style measure needs more owner-labelled looks than one Short gives.
-MIN_LOOK = 0.88
-
-
-def unit(v: list[float]) -> list[float]:
-    norm = math.sqrt(sum(x * x for x in v)) or 1.0
-    return [x / norm for x in v]
+Palette = tuple[float, float, float]  # mean saturation (0-255), warmth (red minus blue), share of edge pixels
+MARGIN = 0.1
+LADDER = ("match", "redraw", "redraw")  # cheapest first: colours only, then the scene redrawn from a look shot
 
 
-def look(embeddings: dict[int, list[float]], shots: list[int]) -> list[float]:
-    chosen = [embeddings[s] for s in shots if s in embeddings] or list(embeddings.values())
-    return unit([sum(column) / len(chosen) for column in zip(*chosen, strict=True)])
+def off_look(p: Palette, looks: list[Palette]) -> str:
+    """Why this palette is off the look shots' band, or "" when it is on it. Fewer lines than the look are fine."""
+    reasons = []
+    for name, value, column in (("saturation", p[0], 0), ("warmth", p[1], 1)):
+        low, high = min(lk[column] for lk in looks), max(lk[column] for lk in looks)
+        if not low * (1 - MARGIN) <= value <= high * (1 + MARGIN):
+            reasons.append(f"{name} {value:.0f}, look {low:.0f}-{high:.0f}")
+    if p[2] > max(lk[2] for lk in looks) * (1 + MARGIN):
+        reasons.append(f"lines {p[2]:.3f}, look up to {max(lk[2] for lk in looks):.3f}")
+    return "; ".join(reasons)
 
 
-def likeness(embedding: list[float], the_look: list[float]) -> float:
-    return round(sum(a * b for a, b in zip(unit(embedding), the_look, strict=True)), 3)
+def strategy(tries: int) -> str:
+    """The next way to bring a still into the look; "" once every rung is spent (the look is then reported only)."""
+    return LADDER[tries] if tries < len(LADDER) else ""
