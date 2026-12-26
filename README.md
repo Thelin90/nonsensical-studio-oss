@@ -52,7 +52,7 @@ their own virtual environments, and asks the open model in Ollama for plans, ver
 
 Hexagonal: rules are pure functions, and everything that touches a model, a file or the network sits behind a port,
 so tests run on fakes. Each layer uses the same stage folders (`research`, `script`, `audio`, `stills`,
-`animation`, `render`, `llm`, `agent`, `lake`, `explorer`, `project`).
+`animation`, `render`, `llm`, `agent`, `machine`, `publish`, `lake`, `explorer`, `project`).
 
 ![The code layers](docs/media/diagrams/code-layers.png)
 
@@ -93,6 +93,7 @@ just voice <topic>            # narration + word timings
 just shots <topic>            # stills; --only 3 5 --tries 4 for more tries
 just auto <topic> [shots]     # the agent runs every shot, then renders a draft and the thumbnail
 just review <topic> "0:23 a third leg" -c limb_loss
+just machine --once           # the machine: one step for the oldest open topic; --status, --add, approve, reject
 ```
 
 `just --list` shows every step on its own (`judge-stills`, `think`, `animate`, `render` ...). `just auto` stops

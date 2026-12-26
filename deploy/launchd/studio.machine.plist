@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs `just machine --once` every 15 minutes. Install steps: docs/architecture.md, "The machine". -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>studio.machine</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-lc</string>
+    <string>cd WORKSPACE &amp;&amp; just machine --once</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>900</integer>
+  <key>StandardOutPath</key>
+  <string>WORKSPACE/logs/machine-launchd.log</string>
+  <key>StandardErrorPath</key>
+  <string>WORKSPACE/logs/machine-launchd.log</string>
+</dict>
+</plist>

@@ -89,6 +89,21 @@ class MediaCodec(Protocol):
     def contact_sheet(self, clip: Path, still: Path, folder: Path) -> tuple[Path, Path]: ...
 
 
+# --- machine ---
+
+
+Step = Callable[[str], str]  # topic -> what happened, in one line; raises NotImplementedError when not built yet
+
+
+class MachineStore(Protocol):
+    """Each topic's state and a log of every step run (adapters/machine/store.py)."""
+
+    def topics(self) -> list[Row]: ...
+    def started_today(self) -> dict[str, int]: ...  # step -> runs started today
+    def start(self, topic: str, step: str) -> int: ...
+    def finish(self, run: int, topic: str, old: str, new: str, result: str = "", error: str = "") -> bool: ...
+
+
 # --- project ---
 
 

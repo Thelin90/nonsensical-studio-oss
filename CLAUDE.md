@@ -99,8 +99,8 @@ starting them. Verify code with `just check`.
 | `src/nonsensical_studio/config.py` | paths, model settings, animate profiles | the one place for machine paths |
 
 - **Stage folders, the same in every layer:** `research`, `script`, `audio`, `stills`, `animation`, `render`, `llm`,
-  `agent`, `lake`, `explorer`, `project` (architecture §2). A new module goes in its stage folder and starts with a
-  one-line docstring.
+  `agent`, `machine`, `publish`, `lake`, `explorer`, `project` (architecture §2). A new module goes in its stage
+  folder and starts with a one-line docstring.
 - A worker script sits next to its adapter, which finds it with `Path(__file__).with_name(...)`.
 - `adapters/lake/feature_groups.py` hashes some source files by path: update it when you move one.
 - Imports start at the package: `from nonsensical_studio.domain.animation.takes import latest`.

@@ -58,6 +58,8 @@ example, animation is `models/animation`, `domain/animation`, `application/anima
 | `animation` | Wan takes, metric gate, take log, prompt lint, eval gate |
 | `render` | timeline, shots, captions, transitions, ffmpeg, thumbnail |
 | `llm` | the open-model client (`llm.py`), the thinker, the judges, era research and topic ideas; context and trace log |
+| `machine` | topic states, daily budget, `machine.db`, one step per call |
+| `publish` | publish targets: the `folder` export |
 | `lake` | data lake tables, storage budget, feature groups, embeddings, model store |
 | `explorer` | the lake explorer page and API, jobs, comparing versions of a Short |
 | `project` | the project folder on disk, call timing |
@@ -198,10 +200,34 @@ human reviews the result once, before it ships. Each run leaves the studio bette
 
 - **Ground truth stays human:** agent outcomes train and propose; only human labels score the evals.
 
-### The machine: research, production, publishing and analytics agents (design)
+### The machine: research, production, publishing and analytics agents
 
 Four agents move each topic through `idea → researched → scripted → produced → awaiting_review → scheduled →
 published → measured`, one step per call of `studio machine`. State is in SQLite, so a stopped step resumes.
+
+**Built now** (no YouTube, no network beyond research):
+
+| Step | Moves | Does |
+|---|---|---|
+| `research` | idea → researched | ranks the backlog (`research`) and adds its top 3 new ideas |
+| `script` | researched → scripted | not built yet: the topic is failed and the machine moves on |
+| `produce` | scripted → produced | `studio agent` on `projects/<topic>` |
+| `review` | produced → awaiting_review | lists it in `logs/review-queue.md`; waits for `approve` or `reject` |
+| `publish` | awaiting_review → published | the `folder` target copies the Short, thumbnail and `upload.md` to `exports/<topic>/` |
+
+- **Rules:** `domain/machine/states.py`: transitions, `next_step`, a daily budget per step, 3 failed runs per step.
+  A target with no audience (`PUBLISH_TARGET=folder`, the default) skips `scheduled` and `measured`.
+- **State:** `machine.db` in the workspace (`adapters/machine/store.py`). `topics` holds state, failed runs and
+  approval. `steps` is append-only: one row per run, its end, result and error written once. Each move is one
+  transaction and only from the expected state, so a re-run is idempotent. A killed run keeps an open row and runs
+  again on the next call.
+- **Use case:** `application/machine/run_machine.py` `run_once` runs the oldest topic's next step through injected
+  `Step` callables (`ports.py`).
+- **Commands:** `just machine --once`, `just machine --status`, `just machine --add <topic>`, `just approve <topic>`,
+  `just reject <topic> "note"`.
+- **Every 15 minutes:** copy `deploy/launchd/studio.machine.plist` to `~/Library/LaunchAgents/`, replace `WORKSPACE`
+  with the workspace path, then `launchctl load ~/Library/LaunchAgents/studio.machine.plist`. launchd starts no
+  second run while one is going, so a long `produce` blocks the next call.
 
 ![The four agents](media/diagrams/machine.png)
 
