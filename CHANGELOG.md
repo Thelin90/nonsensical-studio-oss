@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.6.3
+A look redraw keeps the best of three seeds and leaves the edit budget for the subject. A give-up names its reason, and publishing writes a preview GIF.
+
 ## v0.6.2
 One look per Short by palette: an off-look still gets its colours matched, then is redrawn from a look shot. The CLIP look check is gone, and the harness review plans the next loop work.
 
