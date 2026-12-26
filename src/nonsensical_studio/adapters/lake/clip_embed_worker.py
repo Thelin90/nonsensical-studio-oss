@@ -3,6 +3,7 @@
 
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 import torch
@@ -10,10 +11,12 @@ from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 from transformers import CLIPModel, CLIPProcessor
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the package, for the shared hardware choice
+from nonsensical_studio.adapters.project.torch_runtime import DEVICE, HALF, loader  # noqa: E402
+
 MODEL = "openai/clip-vit-large-patch14"
-DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
-DTYPE = torch.float16 if DEVICE == "mps" else torch.float32  # fp16 stays within 1e-3 cosine of fp32
-BATCH = 32  # num_workers=0: each loader process re-imports transformers, slower than decoding in line
+DTYPE = HALF  # half precision stays within 1e-3 cosine of fp32
+BATCH = 32
 
 
 class Inputs(Dataset[tuple[int, Any]]):
@@ -48,7 +51,6 @@ def line(vec: torch.Tensor) -> str:
 
 
 def main() -> None:
-    torch.set_num_threads(2)
     model = CLIPModel.from_pretrained(MODEL, torch_dtype=DTYPE, attn_implementation="sdpa").eval().to(DEVICE)
     processor = CLIPProcessor.from_pretrained(MODEL)
     if "--serve" in sys.argv:
@@ -59,7 +61,7 @@ def main() -> None:
     items = [json.loads(text) for text in sys.stdin if text.strip()]
     out = [""] * len(items)
     for kind in ("image", "text"):
-        for rows in DataLoader(Inputs(items, kind), batch_size=BATCH, collate_fn=list):
+        for rows in DataLoader(Inputs(items, kind), collate_fn=list, **loader(BATCH)):
             indices, values = zip(*rows, strict=True)
             for i, vec in zip(indices, embed(model, processor, kind, list(values)), strict=True):
                 out[i] = line(vec)

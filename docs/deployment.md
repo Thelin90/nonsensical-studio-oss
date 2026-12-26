@@ -38,6 +38,8 @@ A design to build in small PRs. Generation stays local until hosting starts.
 - **Weights:** a persistent volume, filled once by a Job that checks `ALLOWED_LICENCES`.
 - **CI:** `helm lint`, `helm template`, then an install of the CPU services on kind.
 - **GPU backends:** the cluster, or Modal behind the same worker contract.
+- **Any hardware:** workers pick an NVIDIA GPU, then an Apple GPU, then the CPU. The image picks the torch build
+  (CUDA or CPU); Helm values set `STUDIO_DEVICE`, `STUDIO_BATCH`, `STUDIO_LOADER_WORKERS` and `STUDIO_THREADS`.
 
 ## Many requests: transactional outbox
 

@@ -10,15 +10,18 @@ A still where the subject is not found gets identity null. Pictures go through a
 
 import json
 import sys
+from pathlib import Path
 
 import torch
 from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 from transformers import AutoImageProcessor, AutoModel, Owlv2ForObjectDetection, Owlv2Processor
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the package, for the shared hardware choice
+from nonsensical_studio.adapters.project.torch_runtime import DEVICE, loader  # noqa: E402
+
 DETECTOR = "google/owlv2-base-patch16-ensemble"
 EMBEDDER = "facebook/dinov2-small"
-DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
 BATCH = 8
 
 
@@ -34,14 +37,13 @@ class Pictures(Dataset[Image.Image]):
 
 
 def main() -> None:
-    torch.set_num_threads(2)
     subject, reference, stills = sys.argv[1], sys.argv[2], sys.argv[3:]
     owl_p, owl = Owlv2Processor.from_pretrained(DETECTOR), Owlv2ForObjectDetection.from_pretrained(DETECTOR)
     dino_p, dino = AutoImageProcessor.from_pretrained(EMBEDDER), AutoModel.from_pretrained(EMBEDDER)
     owl, dino = owl.eval().to(DEVICE), dino.eval().to(DEVICE)
 
     vectors: list[torch.Tensor | None] = []  # per picture, reference first
-    for images in DataLoader(Pictures([reference, *stills]), batch_size=BATCH, collate_fn=list):
+    for images in DataLoader(Pictures([reference, *stills]), collate_fn=list, **loader(BATCH)):
         inputs = owl_p(text=[[subject]] * len(images), images=images, return_tensors="pt").to(DEVICE)
         with torch.inference_mode():
             found = owl(**inputs)
