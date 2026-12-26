@@ -124,7 +124,7 @@ thumbnail topic *lines:
     {{studio}} thumbnail "$@"
 
 # whole pipeline (stops before upload): `just make T` = text -> image (stills with push-in);
-# `just make T --mode video` = text -> image -> video (Wan 2.2 per shot, gate + judge, still as fallback)
+# `just make T --mode video` = text -> image -> video (the per-shot agent, still as fallback); fresh work is skipped
 make topic *args:
     @mkdir -p logs
     {{studio}} make "$@" 2>&1 | tee logs/{{topic}}-make.log
@@ -177,6 +177,11 @@ machine *args:
 approve topic:
     {{studio}} approve {{topic}}
 
-# the owner's no, with what is wrong: `just reject <topic> "the subject changes in shot 3"`
-reject topic note:
-    {{studio}} reject {{topic}} "{{note}}"
+# the owner's no, as a label on the take on screen: `just reject <topic> "0:23 a third leg" -c limb_loss`;
+# the topic goes back to produced and the agent redoes that shot
+reject topic *args:
+    {{studio}} reject "$@"
+
+# the Shorts awaiting review, their notes and commands -> logs/review-queue.md
+review-queue:
+    {{studio}} review-queue

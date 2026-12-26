@@ -64,7 +64,7 @@ example, animation is `models/animation`, `domain/animation`, `application/anima
 | `explorer` | the lake explorer page and API, jobs, comparing versions of a Short |
 | `project` | the project folder on disk, call timing |
 
-`application/make_short.py` sits above the folders because it runs all the stages.
+`application/machine/produce.py` runs all the stages: `just make` and the machine's `produce` step.
 
 ## 3. The learning loop: thinker → generate → gate → judge → human → eval
 
@@ -211,8 +211,8 @@ published → measured`, one step per call of `studio machine`. State is in SQLi
 |---|---|---|
 | `research` | idea → researched | ranks the backlog (`research`) and adds its top 3 new ideas |
 | `script` | researched → scripted | the research agent writes the dossier, script, subject and upload pack |
-| `produce` | scripted → produced | `studio agent` on `projects/<topic>` |
-| `review` | produced → awaiting_review | lists it in `logs/review-queue.md`; waits for `approve` or `reject` |
+| `produce` | scripted → produced | voice, stills, the per-shot agent, render, thumbnail; the result names open shots |
+| `review` | produced → awaiting_review | produces again, then lists it in `logs/review-queue.md` once every shot finished |
 | `publish` | awaiting_review → published | the `folder` target copies the Short, thumbnail and `upload.md` to `exports/<topic>/` |
 
 - **Research agent** (`script` step, also `just new <topic> --write`): the open model picks each tool, and
@@ -224,6 +224,20 @@ published → measured`, one step per call of `studio machine`. State is in SQLi
   - A failed lint means a rewrite. After the first draft and 3 rewrites the topic fails, with the lint errors.
   - It resumes from its files, writes the script and packaging lessons into its prompts, and logs each step to
     `logs/<topic>-script.jsonl`. `eval-agent` covers it with `agent: research` cases.
+- **Production** (`application/machine/produce.py`, also `just make`): voice, then stills, then the per-shot agent,
+  render and thumbnail.
+  - Each sub-step is idempotent: it is skipped while its output is newer than its input (voice after
+    `narration.txt`, stills after `prompts.txt`, the render after stills, clips and voice). A killed run resumes.
+  - A reworded prompt moves its old still aside and draws it again.
+  - The agent runs every shot first, then only shots open in `logs/<topic>-open.md` and shots whose picked take
+    carries a fault label.
+  - Good enough = every shot finished. `review` with open shots is a failed run: the topic stays in `produced` and
+    fails after 3.
+- **Review queue:** `logs/review-queue.md`, rewritten after every change (`just review-queue` prints it): each Short
+  awaiting review, its path, the notes of earlier rejects to check again, and the commands.
+  - `just approve <topic>`: the next `machine --once` publishes it.
+  - `just reject <topic> "0:23 a third leg" -c limb_loss`: the same function as `just review` labels the take on
+    screen (`"by": "human"`), and the topic goes back to `produced`; the next `review` redoes that shot.
 - **Rules:** `domain/machine/states.py`: transitions, `next_step`, a daily budget per step, 3 failed runs per step;
   `Failed` (not built, budget spent) fails the topic at once.
   A target with no audience (`PUBLISH_TARGET=folder`, the default) skips `scheduled` and `measured`.
@@ -233,8 +247,8 @@ published → measured`, one step per call of `studio machine`. State is in SQLi
   again on the next call.
 - **Use case:** `application/machine/run_machine.py` `run_once` runs the oldest topic's next step through injected
   `Step` callables (`ports.py`).
-- **Commands:** `just machine --once`, `just machine --status`, `just machine --add <topic>`, `just approve <topic>`,
-  `just reject <topic> "note"`.
+- **Commands:** `just machine --once`, `just machine --status`, `just machine --add <topic>`, `just review-queue`,
+  `just approve <topic>`, `just reject <topic> "0:23 what is wrong" -c <category>`.
 - **Every 15 minutes:** copy `deploy/launchd/studio.machine.plist` to `~/Library/LaunchAgents/`, replace `WORKSPACE`
   with the workspace path, then `launchctl load ~/Library/LaunchAgents/studio.machine.plist`. launchd starts no
   second run while one is going, so a long `produce` blocks the next call.

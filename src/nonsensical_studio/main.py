@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -30,7 +29,6 @@ from nonsensical_studio.adapters.research.wikipedia_pageviews import WikipediaPa
 from nonsensical_studio.adapters.stills.flux_mlx import FluxSchnell
 from nonsensical_studio.application.audio.generate_music import generate_music
 from nonsensical_studio.application.audio.generate_voice import generate_voice
-from nonsensical_studio.application.make_short import make_short
 from nonsensical_studio.application.render.make_thumbnail import make_thumbnail
 from nonsensical_studio.application.render.plan_timeline import plan_timeline
 from nonsensical_studio.application.render.render_video import render_video
@@ -41,7 +39,6 @@ from nonsensical_studio.config import ANIMATE_PROFILES, LOGS, PROJECTS, RESEARCH
 from nonsensical_studio.domain.agent.policy import ShotState
 from nonsensical_studio.domain.animation.coverage import still_shots
 from nonsensical_studio.domain.animation.prompt_rules import ADVICE_ONLY, blocking, drop_risky_clauses, lint
-from nonsensical_studio.domain.animation.review import parse_time, shot_at
 from nonsensical_studio.domain.animation.takes import ASPECTS, CATEGORIES, caught, explicit, latest
 from nonsensical_studio.domain.llm.context import judge_rules, role_rules
 from nonsensical_studio.domain.render.captions import caption_overlaps
@@ -104,8 +101,16 @@ def cmd_new(a: argparse.Namespace) -> None:
           "(one per sentence), hook.txt"))  # fmt: skip
 
 
+def _voice(repo: FsProject) -> None:
+    generate_voice(repo, timed(ChatterboxVoice(), "chatterbox"), timed(WhisperTranscriber(), "whisper"))
+
+
+def _stills(repo: FsProject, hook_tries: int = 3, only: list[int] | None = None, tries: int = 2) -> list[str]:
+    return generate_shots(repo, timed(FluxSchnell(), "flux-schnell"), hook_tries, only, tries)
+
+
 def cmd_voice(a: argparse.Namespace) -> None:
-    generate_voice(_project(a.project), timed(ChatterboxVoice(), "chatterbox"), timed(WhisperTranscriber(), "whisper"))
+    _voice(_project(a.project))
     print("voice and word timings done")
 
 
@@ -327,8 +332,7 @@ def cmd_fix_stills(a: argparse.Namespace) -> None:
 
 def cmd_shots(a: argparse.Namespace) -> None:
     _require_era(repo := _project(a.project))
-    written = generate_shots(repo, timed(FluxSchnell(), "flux-schnell"), a.hook_tries, a.only, a.tries)
-    print("\n".join(written) or "nothing to generate")
+    print("\n".join(_stills(repo, a.hook_tries, a.only, a.tries)) or "nothing to generate")
 
 
 def cmd_edit(a: argparse.Namespace) -> None:
@@ -597,15 +601,9 @@ def cmd_stills_check(a: argparse.Namespace) -> None:
 
 
 def cmd_review(a: argparse.Namespace) -> None:
-    """Owner review note -> label on the take that was on screen (eval set + training data)."""
-    repo = _project(a.project)
-    when, _, note = a.note.partition(" ")
-    shot = a.shot or shot_at(parse_time(when), plan_timeline(repo, duration, animated=True))
-    if not (picked := _picked(repo, shot)):
-        raise SystemExit(f"shot {shot:02d} has no picked take in takes/manifest.jsonl")
-    event = {"event": "label", "clip": picked[-1]["clip"], "shot": shot, "category": a.category}
-    repo.append_take_event(event | ({"keep": a.keep} if a.keep else {}) | {"note": a.note, "by": "human"})
-    print(f"shot {shot:02d} ({Path(picked[-1]['clip']).name}) labelled {a.category}: {note}")
+    from nonsensical_studio.application.animation.label_take import label_take
+
+    print(label_take(_project(a.project), a.note, a.category, duration, a.shot, a.keep))
 
 
 def cmd_think(a: argparse.Namespace) -> None:
@@ -627,7 +625,13 @@ def cmd_think(a: argparse.Namespace) -> None:
 
 
 def cmd_agent(a: argparse.Namespace) -> None:
-    """Run each shot as an agent (tools chosen by the thinker, allowed by domain/agent/policy.py), then render."""
+    _agent(a)
+    cmd_render(argparse.Namespace(project=a.project, animated=True, allow_stills=True))
+    cmd_thumbnail(argparse.Namespace(project=a.project, lines=None))
+
+
+def _agent(a: argparse.Namespace) -> list[int]:
+    """Run each shot as an agent (tools chosen by the thinker, allowed by domain/agent/policy.py); the open shots."""
     from nonsensical_studio.adapters.stills.edit_blend import blend_edit, remove_marks, still_sharpness
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
     from nonsensical_studio.adapters.stills.still_identity import still_identity
@@ -656,7 +660,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     editor = timed(QwenImageEdit(steps=8), "qwen-image-edit", "8step")
     profile = argparse.Namespace(profile=a.profile, steps=40, width=704, height=1280, guidance=5.0, cache=0.0)
     animator, frames, spec = _animator(profile), _frames(repo), _json(repo.root / "animate.json")
-    log_path = ROOT / "logs" / f"{a.project}-agent.jsonl"
+    log_path = LOGS / f"{a.project}-agent.jsonl"
     blending = spec_traits.get("blend_edits", True)
 
     def log(event: dict[str, Any]) -> None:
@@ -761,7 +765,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
 
     tools: dict[str, Tool] = {"check_still": check_still, "edit_still": edit_still, "plan_motion": plan_motion,
                               "animate": animate}  # fmt: skip
-    open_shots = []
+    open_shots, left = [], []
     for shot in a.shots or range(1, len(lines) + 1):
         entry = spec.get(str(shot))
         keep = entry.get("keep", []) if isinstance(entry, dict) else []
@@ -774,12 +778,12 @@ def cmd_agent(a: argparse.Namespace) -> None:
         outcome = run_agent(state, decide, tools, lambda e, n=shot: log({"shot": n} | e))  # type: ignore[misc]
         print(f"shot {shot:02d}: {outcome}")
         if outcome != "finished":
+            left.append(shot)
             open_shots.append(f"- shot {shot:02d}: {outcome}\n" + "\n".join(f"  {h}" for h in state.history))
-    report = ROOT / "logs" / f"{a.project}-open.md"
+    report = LOGS / f"{a.project}-open.md"
     report.write_text("# Shots the agent left open\n\n" + ("\n".join(open_shots) or "None.") + "\n")
-    cmd_render(argparse.Namespace(project=a.project, animated=True, allow_stills=True))
-    cmd_thumbnail(argparse.Namespace(project=a.project, lines=None))
-    print(f"open shots: {len(open_shots)} (see {report}); every step: {log_path}")
+    print(f"open shots: {left} (see {report}); every step: {log_path}")
+    return left
 
 
 def _log(path: Path, event: dict[str, Any]) -> None:
@@ -986,22 +990,23 @@ def cmd_thumbnail(a: argparse.Namespace) -> None:
     print(f"wrote {repo.thumbnail_path()}")
 
 
+def _produce(topic: str, agent: bool = True) -> list[int]:
+    """Voice, stills, the per-shot agent, render and thumbnail, each skipped while its output is fresh."""
+    from nonsensical_studio.application.machine.produce import produce
+
+    repo, ns = _project(topic), argparse.Namespace(project=topic, lines=None, animated=agent, allow_stills=True)
+    shots = argparse.Namespace(project=topic, profile="a14b-576", candidates=2)
+    run = (lambda only: _agent(argparse.Namespace(**vars(shots), shots=only))) if agent else None
+    return produce(repo, lambda: _voice(repo), lambda: _stills(repo), lambda: cmd_render(ns), lambda: cmd_thumbnail(ns),
+                   run, LOGS / f"{topic}-open.md")  # fmt: skip
+
+
 def cmd_make(a: argparse.Namespace) -> None:
-    repo, render = _project(a.project), timed(ffmpeg_render, "ffmpeg")
-    voice, words = timed(ChatterboxVoice(), "chatterbox"), timed(WhisperTranscriber(), "whisper")
-    make_short(repo, voice, words, timed(FluxSchnell(), "flux-schnell"), duration, render, slab_thumbnail)
-    if a.mode == "image":
-        print(f"ready for review (text -> image): {repo.video_path()} and {repo.thumbnail_path()}")
-        return
-    # text -> image -> video: animate every shot in animate.json (best of N, gate + judge), then render the clips.
-    # A shot without a usable clip falls back to its still with the push-in, so the short is always complete.
-    if not repo.animation_prompts():
-        raise SystemExit(
-            f"--mode video needs motion prompts in {a.project}/animate.json (`just think {a.project} <shots>`)"
-        )
-    cmd_animate(a.parser.parse_args(["animate", a.project, *shlex.split(a.animate_args)]))
-    render_video(repo, duration, timed(ffmpeg_render, "ffmpeg"), True)
-    print(f"ready for review (text -> image -> video): {repo.animated_video_path()} and {repo.thumbnail_path()}")
+    """Voice, stills, render and thumbnail; --mode video runs the per-shot agent before the render."""
+    video, repo = a.mode == "video", _project(a.project)
+    left = _produce(a.project, agent=video)
+    out = repo.animated_video_path() if video else repo.video_path()
+    print(f"ready for review: {out} and {repo.thumbnail_path()}" + (f"; open shots {left}" if left else ""))
 
 
 def _print_topics(rows: list[dict[str, Any]]) -> None:
@@ -1094,17 +1099,20 @@ def _machine() -> Any:
     return SqliteMachine(MACHINE_DB)
 
 
-def _review_queue(store: Any) -> None:
-    """logs/review-queue.md: every Short waiting for the owner's yes or no."""
-    waiting = [r["topic"] for r in store.topics() if r["state"] == "awaiting_review" and not r["approved"]]
-    lines = [f'- {t}: {PROJECTS / t}\n  `just approve {t}` or `just reject {t} "what is wrong"`' for t in waiting]
-    (LOGS / "review-queue.md").parent.mkdir(parents=True, exist_ok=True)
-    (LOGS / "review-queue.md").write_text("# Shorts awaiting review\n\n" + ("\n".join(lines) or "None.") + "\n")
+def _review_queue(store: Any) -> str:
+    """logs/review-queue.md (application/machine/produce.py), rewritten after every change."""
+    from nonsensical_studio.application.machine.produce import review_queue
+
+    text = review_queue(store, lambda t: FsProject(PROJECTS / t).animated_video_path())
+    LOGS.mkdir(parents=True, exist_ok=True)
+    (LOGS / "review-queue.md").write_text(text)
+    return text
 
 
 def cmd_machine(a: argparse.Namespace) -> None:
     """One step per call (`--once`), the topics table (`--status`), or a new topic (`--add`); docs/architecture.md."""
     from nonsensical_studio.adapters.publish.folder import publish_to_folder
+    from nonsensical_studio.application.machine.produce import production_steps
     from nonsensical_studio.application.machine.run_machine import run_once
     from nonsensical_studio.config import EXPORTS, PUBLISH_TARGET
 
@@ -1116,12 +1124,7 @@ def cmd_machine(a: argparse.Namespace) -> None:
         names = [_slug(s.topic.name) for s in _research() if not s.rejected]
         return f"backlog ranked; new ideas: {', '.join(n for n in names[:3] if store.add(n)) or 'none'}"
 
-    def produce(topic: str) -> str:
-        cmd_agent(argparse.Namespace(project=_project(topic).root.name, shots=[], profile="a14b-576", candidates=2))
-        return f"made {PROJECTS / topic}"
-
-    steps = {"research": research, "script": _script, "produce": produce,
-             "review": lambda t: f"queued in {LOGS / 'review-queue.md'}",
+    steps = {"research": research, "script": _script, **production_steps(_produce, LOGS / "review-queue.md"),
              "publish": lambda t: publish_to_folder(PROJECTS / t, EXPORTS)}  # fmt: skip
     if a.once:
         print(run_once(store, steps, audience=PUBLISH_TARGET != "folder"))
@@ -1132,13 +1135,20 @@ def cmd_machine(a: argparse.Namespace) -> None:
             print(f"{r['topic']:40} {r['state']:16} {r['attempts']} failed runs  {approved:9} {r['updated']}")
 
 
+def cmd_review_queue(a: argparse.Namespace) -> None:
+    print(_review_queue(_machine()), end="")
+
+
 def cmd_approve(a: argparse.Namespace) -> None:
     print(f"{a.topic}: {'approved' if (store := _machine()).approve(a.topic) else 'not awaiting review'}")
     _review_queue(store)
 
 
 def cmd_reject(a: argparse.Namespace) -> None:
-    print(f"{a.topic}: {'rejected' if (store := _machine()).reject(a.topic, a.note) else 'not open'}")
+    """The owner's no: a human label on the take on screen, and the topic back to produced to redo that shot."""
+    cmd_review(a)
+    moved = (store := _machine()).reject(a.project, a.note)
+    print(f"{a.project}: {'back to produced, the agent redoes the shot' if moved else 'not awaiting review'}")
     _review_queue(store)
 
 
@@ -1148,6 +1158,12 @@ def o(*flags: str, **kw: Any) -> tuple[tuple[str, ...], dict[str, Any]]:
 
 
 SHOTS, SHOTS1 = o("shots", type=int, nargs="*"), o("shots", type=int, nargs="+")
+LABEL = [
+    o("note", help="'m:ss what is wrong' (time of the animated short)"),
+    o("-c", "--category", required=True, choices=CATEGORIES),
+    o("--shot", type=int, help="label this shot instead of the one at the time"),
+    o("--keep", nargs="+", choices=ASPECTS, help="what is good in this take and must stay"),
+]
 REF_HELP = "shot number or picture of the subject (default refs/subject.png)"
 F = "store_true"
 COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[Any]]] = [
@@ -1207,10 +1223,7 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
      [SHOTS, o("--profile", default="a14b-576", choices=sorted(ANIMATE_PROFILES)),
       o("--candidates", type=int, default=2, help="takes per animate call")]),
     ("review", cmd_review, True, "label the take on screen at a time: review <p> '0:31 nothing moves' -c frozen",
-     [o("note", help="'m:ss what is wrong' (time of the animated short)"),
-      o("-c", "--category", required=True, choices=CATEGORIES),
-      o("--shot", type=int, help="label this shot instead of the one at the time"),
-      o("--keep", nargs="+", choices=ASPECTS, help="what is good in this take and must stay")]),
+     LABEL),
     ("stills-check", cmd_stills_check, True, "same subject in every still? (identity to a reference still)",
      [o("--reference", default="", help="shot number or picture (default refs/subject.png)"),
       o("--image", help="with --label: label this picture instead of the shot's current still"),
@@ -1224,11 +1237,9 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
      [o("style", help='e.g. "1940s military march, snare and brass, light, warm"'), o("--seed", type=int, default=1)]),
     ("thumbnail", cmd_thumbnail, True, "render thumbnail.png",
      [o("lines", nargs="*", help="title lines (default: hook.txt)")]),
-    ("make", cmd_make, True, "voice + shots + render + thumbnail (+ animate with --mode video)",
+    ("make", cmd_make, True, "voice + shots + render + thumbnail, skipping fresh work (+ the agent with --mode video)",
      [o("--mode", choices=("image", "video"), default="image",
-        help="image: text -> image (stills with push-in); video: text -> image -> video (Wan 2.2)"),
-      o("--animate-args", default="--cache 0.05",
-        help='passed to animate, with =: --animate-args="--cache 0.05 --candidates 3"')]),
+        help="image: text -> image (stills with push-in); video: text -> image -> video (the per-shot agent)")]),
     ("wan-profile", cmd_wan_profile, False,
      "median seconds per phase and swap per Wan setting (logs/wan_profile.jsonl)",
      [o("--last", type=int, default=200, help="only the last N takes")]),
@@ -1247,7 +1258,8 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
      [o("--once", action=F, help="run the next step"), o("--status", action=F, help="the topics table"),
       o("--add", metavar="TOPIC", help="add a topic as an idea")]),
     ("approve", cmd_approve, False, "approve a Short awaiting review: the machine publishes it", [o("topic")]),
-    ("reject", cmd_reject, False, "reject a topic with a note", [o("topic"), o("note")]),
+    ("reject", cmd_reject, True, "label the take on screen and send the topic back to produced", LABEL),
+    ("review-queue", cmd_review_queue, False, "the Shorts awaiting review -> logs/review-queue.md", []),
     ("lake-ui", cmd_lake_ui, False, "explore the lake in the browser: SQL, BM25, ANN, media (localhost)",
      [o("--port", type=int, default=8766), o("--no-open", action=F)]),
 ]  # fmt: skip
@@ -1262,7 +1274,6 @@ def main() -> None:
             sp.add_argument(*flags, **kw)
         sp.set_defaults(fn=fn)
     args = p.parse_args()
-    args.parser = p  # make --mode video re-parses its animate step
     args.fn(args)
 
 

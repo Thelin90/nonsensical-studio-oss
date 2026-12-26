@@ -57,6 +57,13 @@ def labelled(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [t for t in latest(events).values() if t.get("label")]
 
 
+def to_redo(events: list[dict[str, Any]]) -> list[int]:
+    """Shots whose picked take carries a fault label: the agent makes them again."""
+    return sorted(
+        {t["shot"] for t in latest(events).values() if t.get("picked") and t.get("label") not in (None, "good")}
+    )
+
+
 def preference_pairs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """(good, bad) take pairs of the same shot: training data for a later DPO round on the video model."""
     by_shot: dict[Any, dict[str, list[dict[str, Any]]]] = {}

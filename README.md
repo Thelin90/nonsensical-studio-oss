@@ -93,7 +93,11 @@ just voice <topic>            # narration + word timings
 just shots <topic>            # stills; --only 3 5 --tries 4 for more tries
 just auto <topic> [shots]     # the agent runs every shot, then renders a draft and the thumbnail
 just review <topic> "0:23 a third leg" -c limb_loss
-just machine --once           # the machine: one step for the oldest open topic; --status, --add, approve, reject
+just make <topic> --mode video   # voice, stills, agent, render, thumbnail; fresh work is skipped
+just machine --once           # the machine: one step for the oldest open topic; --status, --add
+just review-queue             # Shorts awaiting review -> logs/review-queue.md
+just approve <topic>          # publish it on the next machine step
+just reject <topic> "0:23 a third leg" -c limb_loss   # label the take; the agent redoes that shot
 ```
 
 `just --list` shows every step on its own (`judge-stills`, `think`, `animate`, `render` ...). `just auto` stops

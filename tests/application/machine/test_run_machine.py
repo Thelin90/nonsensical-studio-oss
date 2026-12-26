@@ -78,13 +78,13 @@ def test_approve_then_publish_ends_at_published_for_a_folder(tmp_path: Path) -> 
     assert not store.approve("a-topic")
 
 
-def test_reject_stops_the_topic(tmp_path: Path) -> None:
+def test_reject_sends_the_topic_back_to_produced(tmp_path: Path) -> None:
     store = _store(tmp_path)
     _to_review(store)
-    assert store.reject("a-topic", "the subject changes in shot 3")
-    assert _state(store) == "rejected" and not store.reject("a-topic", "again")
-    assert store.steps()[-1]["result"] == "the subject changes in shot 3"
-    assert run_once(store, STEPS).startswith("nothing to run")
+    assert store.approve("a-topic") and store.reject("a-topic", "0:23 a third leg")
+    assert _state(store) == "produced" and not store.reject("a-topic", "again")
+    assert store.steps()[-1]["result"] == "0:23 a third leg" and not store.topics()[0]["approved"]
+    assert run_once(store, STEPS) == "a-topic review: ok -> awaiting_review"
 
 
 def test_the_budget_stops_further_steps_that_day(tmp_path: Path) -> None:

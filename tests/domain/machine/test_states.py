@@ -25,6 +25,7 @@ def test_review_waits_for_approval() -> None:
 def test_allowed_transitions() -> None:
     assert allowed("idea", "researched") and allowed("idea", "idea") and allowed("produced", "rejected")
     assert allowed("awaiting_review", "scheduled") and allowed("awaiting_review", "published")
+    assert allowed("awaiting_review", "produced") and not allowed("scheduled", "produced")
     assert not allowed("idea", "produced") and not allowed("rejected", "idea") and not allowed("failed", "failed")
 
 
