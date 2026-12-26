@@ -978,13 +978,17 @@ def _print_topics(rows: list[tuple[float, str, Any, str, list[str]]]) -> None:
         print(f"      hook: {hook}  | {', '.join(reasons[:3])}")
 
 
-def cmd_research(a: argparse.Namespace) -> None:
+def _research(niche: str = "absurd and surprising history", count: int = 15) -> list[Any]:
     from nonsensical_studio.adapters.llm.topic_ideas import TopicIdeas
 
     playbook = RESEARCH / "playbook.md"
     ideas = TopicIdeas(playbook.read_text() if playbook.exists() else "", benchmark_digest(JsonBenchmarks(RESEARCH)))
-    ranked = research_topics(ideas, WikipediaPageviews(), JsonBacklog(RESEARCH), a.niche, a.count,
-                             trends=GoogleTrends(RESEARCH))  # fmt: skip
+    return research_topics(ideas, WikipediaPageviews(), JsonBacklog(RESEARCH), niche, count,
+                           trends=GoogleTrends(RESEARCH))  # fmt: skip
+
+
+def cmd_research(a: argparse.Namespace) -> None:
+    ranked = _research(a.niche, a.count)
     _print_topics([(s.score, s.topic.title, s.rejected, s.topic.hook_line, s.reasons) for s in ranked])
 
 
@@ -1049,6 +1053,60 @@ def cmd_wan_profile(a: argparse.Namespace) -> None:
 def cmd_used(a: argparse.Namespace) -> None:
     JsonBacklog(RESEARCH).mark_used(a.name)
     print(f"marked used: {a.name}")
+
+
+def _machine() -> Any:
+    from nonsensical_studio.adapters.machine.store import SqliteMachine
+    from nonsensical_studio.config import MACHINE_DB
+
+    return SqliteMachine(MACHINE_DB)
+
+
+def _review_queue(store: Any) -> None:
+    """logs/review-queue.md: every Short waiting for the owner's yes or no."""
+    waiting = [r["topic"] for r in store.topics() if r["state"] == "awaiting_review" and not r["approved"]]
+    lines = [f'- {t}: {PROJECTS / t}\n  `just approve {t}` or `just reject {t} "what is wrong"`' for t in waiting]
+    (LOGS / "review-queue.md").parent.mkdir(parents=True, exist_ok=True)
+    (LOGS / "review-queue.md").write_text("# Shorts awaiting review\n\n" + ("\n".join(lines) or "None.") + "\n")
+
+
+def cmd_machine(a: argparse.Namespace) -> None:
+    """One step per call (`--once`), the topics table (`--status`), or a new topic (`--add`); docs/architecture.md."""
+    from nonsensical_studio.adapters.publish.folder import publish_to_folder
+    from nonsensical_studio.application.machine.run_machine import run_once
+    from nonsensical_studio.config import EXPORTS, PUBLISH_TARGET
+
+    store = _machine()
+    if a.add:
+        print(f"{a.add}: {'added as an idea' if store.add(a.add) else 'already in the machine'}")
+
+    def research(_: str) -> str:  # refreshes the ranked backlog and adds its top new ideas
+        names = [re.sub(r"[^a-z0-9]+", "-", s.topic.name.lower()).strip("-") for s in _research() if not s.rejected]
+        return f"backlog ranked; new ideas: {', '.join(n for n in names[:3] if store.add(n)) or 'none'}"
+
+    def produce(topic: str) -> str:
+        cmd_agent(argparse.Namespace(project=_project(topic).root.name, shots=[], profile="a14b-576", candidates=2))
+        return f"made {PROJECTS / topic}"
+
+    steps = {"research": research, "produce": produce, "review": lambda t: f"queued in {LOGS / 'review-queue.md'}",
+             "publish": lambda t: publish_to_folder(PROJECTS / t, EXPORTS)}  # fmt: skip
+    if a.once:
+        print(run_once(store, steps, audience=PUBLISH_TARGET != "folder"))
+    _review_queue(store)
+    if a.status or not (a.once or a.add):
+        for r in store.topics():
+            approved = "approved" if r["approved"] else ""
+            print(f"{r['topic']:40} {r['state']:16} {r['attempts']} failed runs  {approved:9} {r['updated']}")
+
+
+def cmd_approve(a: argparse.Namespace) -> None:
+    print(f"{a.topic}: {'approved' if (store := _machine()).approve(a.topic) else 'not awaiting review'}")
+    _review_queue(store)
+
+
+def cmd_reject(a: argparse.Namespace) -> None:
+    print(f"{a.topic}: {'rejected' if (store := _machine()).reject(a.topic, a.note) else 'not open'}")
+    _review_queue(store)
 
 
 def o(*flags: str, **kw: Any) -> tuple[tuple[str, ...], dict[str, Any]]:
@@ -1151,6 +1209,11 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
       o("--retire", nargs="+", metavar="MEDIA_ID", help="mark live=False and delete the stored bytes"),
       o("--reason", default="owner", help="why, kept in bronze history"),
       o("--no-embed", action=F, help="skip CLIP embeddings (e.g. while Wan is running)")]),
+    ("machine", cmd_machine, False, "move topics idea -> published, one step per --once call (machine.db)",
+     [o("--once", action=F, help="run the next step"), o("--status", action=F, help="the topics table"),
+      o("--add", metavar="TOPIC", help="add a topic as an idea")]),
+    ("approve", cmd_approve, False, "approve a Short awaiting review: the machine publishes it", [o("topic")]),
+    ("reject", cmd_reject, False, "reject a topic with a note", [o("topic"), o("note")]),
     ("lake-ui", cmd_lake_ui, False, "explore the lake in the browser: SQL, BM25, ANN, media (localhost)",
      [o("--port", type=int, default=8766), o("--no-open", action=F)]),
 ]  # fmt: skip

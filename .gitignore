@@ -35,3 +35,7 @@ site/assets/
 docs/medium/*.png
 docs/medium/gifs/
 docs/medium/samples/
+
+# the machine: state and the folder publish target
+machine.db
+exports/

@@ -165,3 +165,18 @@ used name:
 # open the finished short
 open topic:
     open projects/{{topic}}/short.mp4
+
+# ---- the machine: topics from idea to published, one step per call ---------
+
+# `just machine --once` runs the next step; `--status` shows every topic; `--add <topic>` adds an idea
+machine *args:
+    @mkdir -p logs
+    {{studio}} machine "$@" 2>&1 | tee -a logs/machine.log
+
+# the owner's yes for a Short in logs/review-queue.md: the next `machine --once` publishes it
+approve topic:
+    {{studio}} approve {{topic}}
+
+# the owner's no, with what is wrong: `just reject <topic> "the subject changes in shot 3"`
+reject topic note:
+    {{studio}} reject {{topic}} "{{note}}"
