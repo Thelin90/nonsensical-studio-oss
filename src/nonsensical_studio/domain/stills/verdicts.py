@@ -1,7 +1,11 @@
-"""When a still passes its line: a question (the hook) cannot be shown, so its caption mismatch is reported only."""
+"""When a still passes its line. A question (the hook) cannot be shown, so its caption mismatch is reported only.
+With trait questions, the traits decide the subject (checked against the reference): the judge's call is reported."""
 
 from nonsensical_studio.models.animation.verdict import Verdict
 
 
-def passes(v: Verdict, line: str) -> bool:
-    return v.passed or (line.rstrip().endswith("?") and set(v.categories) == {"caption_mismatch"})
+def passes(v: Verdict, line: str, traits: bool = False) -> bool:
+    ignored = ({"caption_mismatch"} if line.rstrip().endswith("?") else set()) | (
+        {"wrong_subject"} if traits else set()
+    )
+    return v.passed or bool(v.categories) and set(v.categories) <= ignored

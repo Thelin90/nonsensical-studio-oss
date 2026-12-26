@@ -187,6 +187,8 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   scene is new, so the judge decides again.
 - **A question line passes on a caption mismatch alone:** the hook asks; no picture shows a question, so the judge's
   caption mismatch on a line ending in `?` is reported only.
+- **Traits decide the subject:** with trait questions, the still judge's `wrong_subject` is reported only. A judge
+  called a dog with every trait right another breed on alternate checks. Escalation reads the last check's traits.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 
