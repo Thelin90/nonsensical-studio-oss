@@ -118,6 +118,7 @@ flowchart TB
 | How we know it works | [docs/evaluation.md](docs/evaluation.md) |
 | Timeline, project files, runtime | [architecture §4–6](docs/architecture.md#4-timeline-and-transitions) |
 | Data lake | [docs/data-lake.md](docs/data-lake.md) |
+| Deployment: Docker, Helm, many requests | [docs/deployment.md](docs/deployment.md) |
 | Code rules | [CLAUDE.md](CLAUDE.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Quick start
