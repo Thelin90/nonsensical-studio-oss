@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from nonsensical_studio.adapters.project.contract_files import read_jsonl
 from nonsensical_studio.domain.animation.takes import latest
 from nonsensical_studio.domain.explorer.inference import (
     STEP_OF,
@@ -22,6 +23,7 @@ from nonsensical_studio.domain.explorer.inference import (
     memory_level,
     verdict,
 )
+from nonsensical_studio.models.animation.contracts import TakeEvent
 
 Row = dict[str, Any]
 
@@ -104,8 +106,7 @@ def latest_takes(projects: Path, timings: list[Row], n: int = 20) -> list[Row]:
     rows: list[Row] = []
     wan = [t for t in timings if str(t.get("model", "")).startswith("wan")]
     for manifest in projects.glob("*/takes/manifest.jsonl"):
-        events = [json.loads(x) for x in manifest.read_text().splitlines() if x.strip()]
-        for t in latest(events).values():
+        for t in latest(read_jsonl(manifest, TakeEvent)).values():
             clip = Path(t["clip"])
             if not clip.exists() or "key" not in t:
                 continue

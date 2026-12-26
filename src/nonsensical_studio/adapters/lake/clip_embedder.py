@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import threading
 from pathlib import Path
+from typing import Any
 
 from nonsensical_studio.config import VIDEO_GEN_DIR, tool_env
 
@@ -26,7 +27,15 @@ def embed_batch(items: list[dict[str, str]]) -> list[list[float]]:
     )
     if out.returncode != 0:
         raise RuntimeError(f"clip_embed_worker failed: {out.stderr[-500:]}")
-    return [json.loads(line)["embedding"] for line in out.stdout.splitlines() if line.startswith('{"embedding"')]
+    lines = [json.loads(line) for line in out.stdout.splitlines() if line.startswith('{"embedding"')]
+    return [r["embedding"] for r in _checked(lines)]
+
+
+def _checked(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    from nonsensical_studio.domain.project.contract import checked
+    from nonsensical_studio.models.lake.contracts import EmbeddingLine
+
+    return checked(lines, EmbeddingLine, WORKER.name)
 
 
 class TextEmbedder:
@@ -67,6 +76,6 @@ class TextEmbedder:
                 line = ""
             if not line.startswith('{"embedding"'):
                 raise self._failed("failed")
-            vec: list[float] = json.loads(line)["embedding"]
+            vec: list[float] = _checked([json.loads(line)])[0]["embedding"]
         self.cache[text] = vec
         return vec

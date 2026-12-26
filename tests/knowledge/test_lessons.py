@@ -20,3 +20,10 @@ def test_every_judge_lesson_reaches_the_judge(lessons: list[dict[str, Any]]) -> 
     active = [x for x in lessons if x.get("status", "active") == "active"]
     judged = [x for x in active if {"judge", "still-judge"} & set(x["roles"])]
     assert [x["id"] for x in judged if not x.get("severity_rule")] == []
+
+
+def test_lessons_meet_their_contract(lessons: list[dict[str, Any]]) -> None:
+    from nonsensical_studio.domain.project.contract import checked
+    from nonsensical_studio.models.llm.contracts import Lesson
+
+    assert checked(lessons, Lesson, "knowledge/lessons.yaml") == lessons

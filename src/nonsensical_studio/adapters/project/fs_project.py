@@ -6,6 +6,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from nonsensical_studio.adapters.project.contract_files import append_jsonl, read_jsonl
 from nonsensical_studio.models.render.timeline import Timeline
 from nonsensical_studio.models.script.script import Script
 from nonsensical_studio.models.script.word import Word
@@ -19,6 +20,19 @@ def _plain(value: Any) -> Any:
     if isinstance(value, list):
         return [_plain(v) for v in value]
     return value
+
+
+def animate_spec(shots: dict[str, Any], where: str) -> dict[int, Any]:
+    """animate.json by shot number, once every shot meets its contract (models/animation/contracts.py)."""
+    from nonsensical_studio.domain.project.contract import ContractError, checked
+    from nonsensical_studio.models.animation.contracts import AnimateShot
+
+    if not isinstance(shots, dict) or not all(str(k).isdigit() for k in shots):
+        raise ContractError(f"{where}: expected an object keyed by shot number")
+    rows = [{"prompt": v} if isinstance(v, str) else v for v in shots.values()]
+    checked([r | {"shot": int(k)} if isinstance(r, dict) else r for k, r in zip(shots, rows, strict=True)],
+            AnimateShot, where)  # fmt: skip
+    return {int(k): v for k, v in shots.items()}
 
 
 class FsProject:
@@ -103,18 +117,18 @@ class FsProject:
 
     def append_take_event(self, event: dict[str, Any]) -> None:
         """takes/manifest.jsonl is append-only: nothing about a take is ever overwritten or deleted."""
-        path = self.root / "takes" / "manifest.jsonl"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a") as f:
-            f.write(json.dumps(_plain(event)) + "\n")
+        from nonsensical_studio.models.animation.contracts import TakeEvent
+
+        append_jsonl(self.root / "takes" / "manifest.jsonl", [_plain(event)], TakeEvent)
 
     def take_events(self) -> list[dict[str, Any]]:
-        path = self.root / "takes" / "manifest.jsonl"
-        return [json.loads(line) for line in path.read_text().splitlines() if line] if path.exists() else []
+        from nonsensical_studio.models.animation.contracts import TakeEvent
+
+        return read_jsonl(self.root / "takes" / "manifest.jsonl", TakeEvent)
 
     def _animate_json(self) -> dict[int, Any]:
         path = self.root / "animate.json"
-        return {int(k): v for k, v in json.loads(path.read_text()).items()} if path.exists() else {}
+        return animate_spec(json.loads(path.read_text()), str(path)) if path.exists() else {}
 
     def animation_prompts(self) -> dict[int, str]:
         """animate.json: {"1": "what moves in shot 1"} or {"1": {"prompt": ..., "checks": [...]}}"""

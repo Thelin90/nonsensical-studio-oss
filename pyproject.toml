@@ -21,6 +21,8 @@ dependencies = [
     "pyyaml==6.0.5",
     "duckdb==2.0.1",  # lake explorer: native Delta + Lance SQL
     "yt-dlp==2026.12.12",
+    "polars==2.2.0",  # data contracts: every file format checked as a frame
+    "pandera[polars]==0.37.1",
 ]
 
 [project.optional-dependencies]
@@ -48,6 +50,10 @@ mypy_path = "src"
 explicit_package_bases = true
 ignore_missing_imports = true
 warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = "nonsensical_studio.models.*.contracts"  # Pandera models annotate columns with Polars types
+disable_error_code = ["valid-type", "misc"]
 
 [tool.uv]
 # Lock for the two places this runs: Apple Silicon Macs and the Linux CI runner.

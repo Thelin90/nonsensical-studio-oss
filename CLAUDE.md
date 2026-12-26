@@ -143,6 +143,8 @@ Wan 2.2 animates an approved still and follows the picture far more than the tex
   `just eval-gate` and `just judge-stills <topic> --labels`).
 - **Lake layers:** raw, bronze (full history, SCD2), processed, feature store (current versions, SCD1). Retire files
   with `just lake --retire <media_id> --reason "..."`; pinned files stay.
+- **Data contracts:** give each new file format a Pandera schema in `models/<stage>/contracts.py` and read or write it
+  through `adapters/project/contract_files.py`; optional fields stay `nullable` so older files load.
 - **Saved queries:** `src/nonsensical_studio/queries/NN-name.sql`, first line `-- title`, DuckDB SQL over `bronze.*`
   and `feature_store.*` plus `bm25()`, `ann()` and `hybrid()`; shown in `just lake-ui`.
 

@@ -1,0 +1,21 @@
+"""Data contracts for stills files: the recurring subject's traits (refs/subject.yaml) and still_identity_worker.py."""
+
+import pandera.polars as pa
+import polars as pl
+
+from nonsensical_studio.domain.project.contract import TEXTS, maybe
+
+
+class SubjectTraits(pa.DataFrameModel):
+    """refs/subject.yaml: what the subject must have, must never show, and should avoid in motion."""
+
+    must: maybe(TEXTS) = pa.Field(nullable=True)
+    never: maybe(TEXTS) = pa.Field(nullable=True)
+    avoid_in_motion: maybe(TEXTS) = pa.Field(nullable=True)
+    identity_threshold: float | None = pa.Field(nullable=True, ge=0, le=1)
+
+
+class IdentityLine(pa.DataFrameModel):
+    """The JSON line still_identity_worker.py prints: {"identity": {"<still path>": similarity or null}}."""
+
+    identity: pl.List(pl.Struct({"key": pl.String, "value": pl.Float64}))

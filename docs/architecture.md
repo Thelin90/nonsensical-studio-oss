@@ -342,6 +342,10 @@ projects/<topic>/
 
 Media files are not committed; only text, prompts and scores are.
 
+**Data contracts:** each file format has a Pandera schema over a Polars frame in `models/<stage>/contracts.py`
+(manifest events, `animate.json`, `era.json`, `refs/subject.yaml`, lessons, eval logs, worker JSON lines). Readers
+and writers check it (`adapters/project/contract_files.py`); a bad row fails with its file, row and field.
+
 ## 6. Runtime on the Mac
 
 | Step | Time | Memory peak |

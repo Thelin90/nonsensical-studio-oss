@@ -17,4 +17,8 @@ def still_identity(subject: str, reference: Path, stills: list[Path]) -> dict[Pa
     lines = [line for line in result.stdout.splitlines() if line.startswith("{")]
     if result.returncode != 0 or not lines:
         raise RuntimeError(f"still identity failed: {result.stderr[-800:]}")
-    return {Path(k): v for k, v in json.loads(lines[-1])["identity"].items()}
+    from nonsensical_studio.domain.project.contract import checked_one
+    from nonsensical_studio.models.stills.contracts import IdentityLine
+
+    line = checked_one(json.loads(lines[-1]), IdentityLine, WORKER.name)
+    return {Path(k): v for k, v in line["identity"].items()}
