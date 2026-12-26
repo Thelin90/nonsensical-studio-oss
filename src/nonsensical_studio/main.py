@@ -395,13 +395,11 @@ def _animator(a: argparse.Namespace) -> Any:
         a.steps, a.guidance, a.cache = int(str(p["steps"])), float(str(p["guidance"])), float(str(p["cache"]))
         a.width, a.height = int(str(p["width"])), int(str(p["height"]))
         model, fps, anchor = str(p["model"]), int(str(p.get("fps", 24))), float(str(p.get("anchor", 0)))
-        anchor_mode = str(p.get("anchor_mode", "frame"))
+        anchor_mode, one_expert = str(p.get("anchor_mode", "frame")), bool(p.get("one_expert", False))
     else:
-        model, fps, anchor, anchor_mode = "base", 24, 0.0, "frame"
-    wan = WanAnimator(a.steps, a.width, a.height, a.guidance, a.cache, model, fps, anchor, anchor_mode)
-    tag = f"{model}-{a.steps}step-{a.width}x{a.height}" + (f"-fbc{a.cache}" if a.cache else "")
-    tag += f"-anchor{anchor:g}-{anchor_mode}" if anchor else ""
-    return timed(wan, "wan2.2-ti2v-5b" if model == "base" else f"wan2.2-ti2v-5b-{model}", tag)
+        model, fps, anchor, anchor_mode, one_expert = "base", 24, 0.0, "frame", False
+    wan = WanAnimator(a.steps, a.width, a.height, a.guidance, a.cache, model, fps, anchor, anchor_mode, one_expert)
+    return timed(wan, "wan2.2-ti2v-5b" if model == "base" else f"wan2.2-ti2v-5b-{model}", wan.tag)
 
 
 def _scorer(repo: FsProject) -> ClipScorer:
@@ -1155,6 +1153,16 @@ def cmd_bench(a: argparse.Namespace) -> None:
     print(f"bench done; see {LOGS / 'timings.jsonl'} or the lake explorer's Jobs tab")
 
 
+def cmd_wan_profile(a: argparse.Namespace) -> None:
+    """Median seconds per phase and step, and swap, per Wan setting, from logs/wan_profile.jsonl."""
+    from nonsensical_studio.adapters.animation.wan_animator import PROFILES
+    from nonsensical_studio.domain.animation.wan_profile import summarise, table
+
+    lines = PROFILES.read_text().splitlines() if PROFILES.exists() else []
+    rows = [json.loads(line) for line in lines if line.strip()][-a.last :]
+    print(table(summarise(rows)) if rows else f"no profiles yet in {PROFILES}: animate a take first")
+
+
 def cmd_used(a: argparse.Namespace) -> None:
     JsonBacklog(RESEARCH).mark_used(a.name)
     print(f"marked used: {a.name}")
@@ -1279,6 +1287,11 @@ def main() -> None:
         default="--cache 0.05",
         help='passed to animate, with =: --animate-args="--cache 0.05 --candidates 3"',
     )
+    wp = sub.add_parser(
+        "wan-profile", help="median seconds per phase and swap per Wan setting (logs/wan_profile.jsonl)"
+    )
+    wp.add_argument("--last", type=int, default=200, help="only the last N takes")
+    wp.set_defaults(fn=cmd_wan_profile)
     bench = sub.add_parser("bench", help="time each model on fixed inputs (logs/timings.jsonl)")
     bench.add_argument("models", nargs="*", default=["flux", "voice", "whisper", "music"])
     bench.add_argument("--tag", default="baseline", help="label for this run, e.g. baseline or flux-worker")

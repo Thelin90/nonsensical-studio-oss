@@ -135,6 +135,10 @@ auto topic *shots:
     @mkdir -p logs
     {{studio}} agent {{topic}} {{shots}} 2>&1 | tee logs/{{topic}}-auto.log
 
+# median seconds per phase (load, text encode, step, decode, upscale) and swap per Wan setting: `just wan-profile`
+wan-profile *args:
+    {{studio}} wan-profile "$@"
+
 # time each model on fixed inputs: `just bench` or `just bench flux --tag flux-worker`
 bench *args:
     {{studio}} bench "$@"

@@ -110,6 +110,17 @@ ANIMATE_PROFILES: dict[str, dict[str, object]] = {
     "a14b": {"model": "a14b", "steps": 4, "guidance": 1.0, "cache": 0.0, "width": 480, "height": 832, "fps": 16},
     # the same at 576x1024: sharper (+35%) and steadier hands, ~15 min a take (docs/inference-ab.md, 2026-12-25)
     "a14b-576": {"model": "a14b", "steps": 4, "guidance": 1.0, "cache": 0.0, "width": 576, "height": 1024, "fps": 16},
+    # the same with one expert in memory at a time (~10 GB of weights instead of ~19): to A/B against a14b-576
+    "a14b-576-1x": {
+        "model": "a14b",
+        "steps": 4,
+        "guidance": 1.0,
+        "cache": 0.0,
+        "width": 576,
+        "height": 1024,
+        "fps": 16,
+        "one_expert": True,
+    },
     "fastwan": {"model": "fastwan", "steps": 3, "guidance": 1.0, "cache": 0.0, "width": 704, "height": 1280},
     # FastWan started from the still noised to t=757 (2 DMD steps): keeps the painting and the subject (owner wants
     # FastWan's speed for longer videos, but plain FastWan repainted Stubby into another dog)
