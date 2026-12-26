@@ -151,7 +151,7 @@ def fake_dossier(topic: str = "") -> dict[str, Any]:
             }
             | src,
         ],  # fmt: skip
-        "characters": [{"name": "Rex", "kind": "animal", "role": "hero", "look": "short-haired terrier"} | src],
+        "characters": [{"name": "Rex", "kind": "animal", "role": "hero", "look": "short-haired spaniel"} | src],
         "places": [{"name": "Riverside", "show": ["river bank"], "never": ["cars"]} | src],
         "dress": [{"who": "ferry crew", "show": ["wool coat"], "never": ["hi-vis"]} | src],
         "mood": [{"where": "Riverside", "show": ["mist"]} | src],
@@ -160,7 +160,7 @@ def fake_dossier(topic: str = "") -> dict[str, Any]:
     }
 
 
-GOOD_LINES = ["How did a small terrier cross a wide and angry river all alone?"] + [
+GOOD_LINES = ["How did a small spaniel cross a wide and angry river all alone?"] + [
     f"Line {n}: the little dog paddled on through cold grey water, past the ferry and its crew." for n in range(2, 8)
 ]
 
@@ -180,7 +180,7 @@ class FakeWriter:
         return {"hook": ["THE DOG"], "lines": [{"text": t, "events": e, "prompt": f"p {t}"} for t, e in lines]}
 
     def subject(self, dossier: dict[str, Any]) -> dict[str, Any]:
-        return {"subject": "a small terrier", "must": ["short hair"], "never": ["long tail"], "avoid_in_motion": []}
+        return {"subject": "a small spaniel", "must": ["short hair"], "never": ["long tail"], "avoid_in_motion": []}
 
     def package(self, dossier: dict[str, Any], narration: list[str], instruction: str) -> dict[str, Any]:
         return {"title": "The Dog Nobody Could Stop", "options": ["A Dog Against a River"], "description": "Rex swam."}
