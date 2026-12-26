@@ -57,11 +57,17 @@ RULES = [
 ADVICE_ONLY = {"missing_action"}  # fine once the still is set up for the action; a reminder, never a refusal
 
 
-def lint(prompt: str, missing_part: bool = False) -> list[tuple[str, str]]:
+def missing_part(notes: str) -> str:
+    """The body part the judge notes say the subject is missing ("missing his head" -> "head"), or "" for none."""
+    found = re.search(r"\bmissing (?:(?:his|her|its|their|a|an|the) )?(\w+)", notes, re.IGNORECASE)
+    return found.group(1).lower() if found else ""
+
+
+def lint(prompt: str, part: str = "") -> list[tuple[str, str]]:
     """(category, warning) for each known risk in a motion prompt. Animal words matter only when a part is missing."""
     found = []
     for rule in RULES:
-        if rule.category == "head_regrowth" and not missing_part:
+        if rule.category == "head_regrowth" and not part:
             continue
         match = re.search(rule.pattern, prompt, re.IGNORECASE)
         if match:
@@ -69,16 +75,16 @@ def lint(prompt: str, missing_part: bool = False) -> list[tuple[str, str]]:
     return found
 
 
-def blocking(prompt: str, missing_part: bool = False) -> list[str]:
+def blocking(prompt: str, part: str = "") -> list[str]:
     """The warnings that stop `animate` (every risk except advice)."""
-    return [w for c, w in lint(prompt, missing_part) if c not in ADVICE_ONLY]
+    return [w for c, w in lint(prompt, part) if c not in ADVICE_ONLY]
 
 
-def drop_risky_clauses(prompt: str, missing_part: bool = False) -> str:
+def drop_risky_clauses(prompt: str, part: str = "") -> str:
     """The prompt without the comma or "and" clauses that trip a blocking rule ("..., and a flag ripples in the
     breeze" -> "..."), or "" when nothing safe is left."""
     clauses = re.split(r",\s*(?:and\s+|while\s+)?|;\s*", prompt.rstrip(". "))
-    kept = [c for c in clauses if c.strip() and not blocking(c, missing_part)]
+    kept = [c for c in clauses if c.strip() and not blocking(c, part)]
     return ", ".join(kept) + "." if kept and len(kept[0].split()) > 3 else ""
 
 

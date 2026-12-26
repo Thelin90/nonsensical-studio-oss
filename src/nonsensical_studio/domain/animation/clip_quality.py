@@ -45,9 +45,9 @@ def problems(score: ClipScore, limits: dict[str, float] | None = None) -> list[s
     if score.restyle > lim.get("max_restyle", MAX_RESTYLE):
         found.append(f"repainted the still in the first frames (saturation change {score.restyle:.1f})")
     if score.regrowth > max_regrowth:
-        found.append(f"head or red shapes appeared (regrowth {score.regrowth:.4f})")
+        found.append(f"the missing part or red shapes appeared (regrowth {score.regrowth:.4f})")
     if score.head > max_head:
-        found.append(f"a head appeared (CLIP head {score.head:.2f})")
+        found.append(f"the missing part appeared (CLIP {score.head:.2f})")
     if score.drift < MIN_DRIFT:
         found.append(f"drifted from the picture (similarity {score.drift:.3f})")
     if score.motion < min_motion:

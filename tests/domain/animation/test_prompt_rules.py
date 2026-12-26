@@ -8,7 +8,7 @@ def test_prompt_lint_flags_the_prompts_that_failed() -> None:
     assert [c for c, _ in lint(shot5)] == ["shape_change"]
     assert [c for c, _ in lint(shot8)] == ["frozen"]
     assert [c for c, _ in lint(shot18)] == ["limb_loss"]
-    assert lint("a bird pecks", missing_part=True)[0][0] == "head_regrowth" and lint("a bird pecks") == []
+    assert lint("a bird pecks", part="head")[0][0] == "head_regrowth" and lint("a bird pecks") == []
     assert lint("dust drifts through a warm sunbeam, slow camera push-in") == []
 
 
@@ -29,3 +29,10 @@ def test_clauses_naming_an_avoided_word_are_dropped():
         drop_avoided(prompt, ["tail"])
         == "The animal's head turns slightly right, ears stay folded, one person shifts weight."
     )
+
+
+def test_the_missing_part_is_read_from_the_judge_notes() -> None:
+    from nonsensical_studio.domain.animation.prompt_rules import missing_part
+
+    assert missing_part("A white bird, missing his head: the neck ends in a stump.") == "head"
+    assert missing_part("A dog with four legs and one tail.") == ""

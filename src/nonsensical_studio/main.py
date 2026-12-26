@@ -346,8 +346,10 @@ def cmd_edit(a: argparse.Namespace) -> None:
     print("\n".join(edit_shots(repo, editor, a.shots, instruction, a.seed, a.from_current, refs)))
 
 
-def _missing_part(repo: FsProject) -> bool:
-    return "missing" in judge_notes(repo.root).lower()
+def _missing_part(repo: FsProject) -> str:
+    from nonsensical_studio.domain.animation.prompt_rules import missing_part
+
+    return missing_part(judge_notes(repo.root))
 
 
 def cmd_animate(a: argparse.Namespace) -> None:
@@ -404,7 +406,7 @@ def _scorer(repo: FsProject) -> ClipScorer:
 
     subject_file = repo.root / "subject.txt"  # what to track for shape changes, e.g. "a white animal"
     subject = subject_file.read_text().strip() if subject_file.exists() else None
-    return timed(WorkerClipScorer(subject, _ref_png(repo)), "clip-scorer")
+    return timed(WorkerClipScorer(subject, _ref_png(repo), _missing_part(repo)), "clip-scorer")
 
 
 def _judge(repo: FsProject) -> ClipJudge:

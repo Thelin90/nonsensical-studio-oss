@@ -9,14 +9,16 @@ WORKER = Path(__file__).with_name("clip_score_worker.py")
 
 
 class WorkerClipScorer:
-    """CLIP + LAION aesthetic + OpenCV checks; `subject` is tracked, `reference` (refs/subject.png) sets identity."""
+    """CLIP + LAION aesthetic + OpenCV checks; `subject` is tracked, `reference` (refs/subject.png) sets identity,
+    `part` (a body part the subject is missing) turns on the check that it grows back."""
 
-    def __init__(self, subject: str | None = None, reference: Path | None = None) -> None:
-        self.subject, self.reference = subject, reference
+    def __init__(self, subject: str | None = None, reference: Path | None = None, part: str = "") -> None:
+        self.subject, self.reference, self.part = subject, reference, part
 
     def score(self, clip: Path, source: Path) -> ClipScore:
         from nonsensical_studio.models.animation.contracts import ClipScoreLine
 
         extra = [self.subject, *([str(self.reference)] if self.reference else [])] if self.subject else []
+        extra += [f"--part={self.part}"] if self.part else []
         return ClipScore(**run_worker(WORKER, [str(clip), str(source), *extra], f"scoring failed for {clip.name}",
                                       ClipScoreLine))  # fmt: skip

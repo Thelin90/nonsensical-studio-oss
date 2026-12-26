@@ -20,7 +20,7 @@ from diffusers.hooks import FirstBlockCacheConfig
 from worker_profile import Profiler, encode, generate, report
 
 NEGATIVE = (
-    "head, beak, comb, eyes, face, blood, gore, wound, extra limbs, three legs, extra legs, turning around, "
+    "blood, gore, wound, extra limbs, three legs, extra legs, turning around, "
     "deformed, morphing, flicker, text, watermark, signature, blurry, static, frozen"
 )
 BASE = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
