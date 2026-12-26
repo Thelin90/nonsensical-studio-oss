@@ -13,9 +13,10 @@ from pathlib import Path
 
 import torch
 from diffusers import GGUFQuantizationConfig, WanImageToVideoPipeline, WanTransformer3DModel
-from diffusers.utils import export_to_video, load_image
 from huggingface_hub import hf_hub_download
-from worker_profile import Lazy, Profiler, free_mps, report
+from worker_profile import Lazy, Profiler, encode, generate, report
+
+from nonsensical_studio.adapters.project.torch_runtime import DEVICE, free
 
 BASE = "Wan-AI/Wan2.2-I2V-A14B-Diffusers"
 GGUF = "QuantStack/Wan2.2-I2V-A14B-GGUF"
@@ -41,36 +42,26 @@ def low_noise_loader(pipe: WanImageToVideoPipeline, lora: Path, prof: Profiler) 
     def load() -> WanTransformer3DModel:
         with prof.phase("load_expert_2"):
             pipe.transformer = None
-            free_mps()
+            free()
             low = expert("LowNoise", "transformer_2")
             state = pipe.lora_state_dict(str(lora.with_name("low_noise_model.safetensors")))
             pipe.load_lora_into_transformer(state, transformer=low, adapter_name="lightning_2")
-            return low.to("mps")
+            return low.to(DEVICE)
 
     return Lazy(load)
 
 
-def main() -> None:
-    one_expert = "--one-expert" in sys.argv
+def run(prof: Profiler) -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    image, prompt, out, seed, frames, steps, width, height = args[:8]
+    image, prompt, out = args[:3]
+    seed, frames, steps, width, height = map(int, args[3:8])
     fps = int(args[8]) if len(args) > 8 else 16
-    report(lambda prof: run(prof, image, prompt, out, int(seed), int(frames), int(steps), int(width), int(height), fps,
-                            one_expert))  # fmt: skip
-
-
-def run(prof: Profiler, image: str, prompt: str, out: str, seed: int, frames: int, steps: int, width: int,
-        height: int, fps: int, one_expert: bool) -> None:  # fmt: skip
+    one_expert = "--one-expert" in sys.argv
     with prof.phase("load"):
         pipe = WanImageToVideoPipeline.from_pretrained(
             BASE, transformer=None, transformer_2=None, torch_dtype=torch.bfloat16
         )
-    with prof.phase("text_encode"):
-        pipe.text_encoder.to("mps")
-        with torch.no_grad():
-            embeds, _ = pipe.encode_prompt(prompt, NEGATIVE, do_classifier_free_guidance=False, device="mps")
-        pipe.text_encoder = None
-        free_mps()
+    embeds, _ = encode(prof, pipe, prompt, NEGATIVE, cfg=False)
     lora = Path(hf_hub_download(LORA, f"{LORA_DIR}/high_noise_model.safetensors"))
     with prof.phase("load_experts"):
         pipe.transformer = expert("HighNoise", "transformer")
@@ -79,22 +70,10 @@ def run(prof: Profiler, image: str, prompt: str, out: str, seed: int, frames: in
             pipe.transformer_2 = expert("LowNoise", "transformer_2")
             pipe.load_lora_weights(str(lora.with_name("low_noise_model.safetensors")), adapter_name="lightning_2",
                                    load_into_transformer_2=True)  # fmt: skip
-    with prof.phase("to_device"):
-        pipe.to("mps")
-        pipe.vae.enable_tiling()
-    if one_expert:
-        pipe.transformer_2 = low_noise_loader(pipe, lora, prof)
-    still = load_image(image).resize((width, height))
-
-    prof.start_steps()
-    generator = torch.Generator("cpu").manual_seed(seed)
-    video = pipe(image=still, prompt_embeds=embeds, height=height, width=width, num_frames=frames,
-                 num_inference_steps=steps, guidance_scale=1.0, guidance_scale_2=1.0, generator=generator,
-                 callback_on_step_end=prof.on_step).frames[0]  # fmt: skip
-    prof.end_steps("decode")
-    with prof.phase("export"):
-        export_to_video(video, out, fps=fps)
+    lazy = low_noise_loader(pipe, lora, prof) if one_expert else None
+    generate(prof, pipe, image, out, seed, fps, lazy, prompt_embeds=embeds, height=height, width=width,
+             num_frames=frames, num_inference_steps=steps, guidance_scale=1.0, guidance_scale_2=1.0)  # fmt: skip
 
 
 if __name__ == "__main__":
-    main()
+    report(run)

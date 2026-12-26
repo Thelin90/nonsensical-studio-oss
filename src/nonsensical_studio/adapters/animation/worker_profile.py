@@ -1,16 +1,18 @@
-"""Phase timings, memory samples and a lazy loader for the Wan workers (imported as a sibling file); torch is
-imported only when it is there."""
+"""Phase timings, memory samples, a lazy loader and the shared sampling steps for the Wan workers (imported as a
+sibling file); torch is imported only inside the functions that run in a worker."""
 
-import gc
 import json
 import re
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the package, for the shared hardware choice
 GB = 1024**3
 
 
@@ -34,17 +36,21 @@ def _run(cmd: list[str]) -> str:
         return ""
 
 
-def _mps_gb() -> float | None:
-    try:
-        import torch
+def _runtime() -> Any:
+    from nonsensical_studio.adapters.project import torch_runtime
 
-        return float(torch.mps.driver_allocated_memory()) / GB
-    except Exception:
+    return torch_runtime
+
+
+def _gpu_gb() -> float | None:
+    try:
+        return _runtime().gpu_gb()
+    except ImportError:
         return None
 
 
 class Memory:
-    """Samples swap and Mac GPU memory every `every` seconds on a daemon thread: start, peak and end."""
+    """Samples swap and GPU memory every `every` seconds on a daemon thread: start, peak and end."""
 
     def __init__(self, every: float = 2.0, sample: Callable[[], dict[str, float | None]] | None = None) -> None:
         self._every, self._sample = every, sample or self.read
@@ -59,7 +65,7 @@ class Memory:
         return {
             "swap_gb": swap_used_gb(_run(["sysctl", "-n", "vm.swapusage"])),
             "swapouts_gb": swapouts_gb(_run(["vm_stat"])),
-            "mps_gb": _mps_gb(),
+            "gpu_gb": _gpu_gb(),
         }
 
     def _take(self) -> None:
@@ -87,7 +93,7 @@ class Memory:
             "swap_peak_gb": _r(self.peak.get("swap_gb")),
             "swap_end_gb": _r(self.end.get("swap_gb")),
             "swapped_out_gb": _r(after - before) if before is not None and after is not None else None,
-            "mps_peak_gb": _r(self.peak.get("mps_gb")),
+            "gpu_peak_gb": _r(self.peak.get("gpu_gb")),
         }
 
 
@@ -128,9 +134,7 @@ class Profiler:
 
     def on_step(self, _pipe: object, i: int, t: object, kwargs: dict[str, Any]) -> dict[str, Any]:
         """diffusers' callback_on_step_end: waits for the GPU, then ends the step."""
-        import torch
-
-        torch.mps.synchronize()
+        _runtime().sync()
         self.step()
         return kwargs
 
@@ -145,13 +149,6 @@ class Profiler:
         if error:
             out["error"] = error[-300:]
         return out
-
-
-def free_mps() -> None:
-    import torch
-
-    gc.collect()
-    torch.mps.empty_cache()
 
 
 def report(run: Callable[[Profiler], None]) -> None:
@@ -190,3 +187,46 @@ class Lazy:
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         return self._get()(*args, **kwargs)
+
+
+def encode(prof: Profiler, pipe: Any, prompt: str, negative: str, cfg: bool) -> Any:
+    """Prompt embeddings on the device; the text encoder is freed before the transformers load."""
+    import torch
+
+    rt = _runtime()
+    with prof.phase("text_encode"):
+        pipe.text_encoder.to(rt.DEVICE)
+        with torch.inference_mode():
+            embeds = pipe.encode_prompt(prompt, negative, do_classifier_free_guidance=cfg, device=rt.DEVICE)
+        pipe.text_encoder = None
+        rt.free()
+    return embeds
+
+
+def generate(prof: Profiler, pipe: Any, image: str, out: str, seed: int, fps: int, lazy: Any = None,
+             **call: Any) -> None:  # fmt: skip
+    """Denoises on the device from a fixed seed, frees the transformers, then decodes in tiles and writes the mp4.
+    `lazy` (a Lazy low-noise expert) is set after the move, which would otherwise load it."""
+    import torch
+    from diffusers.utils import export_to_video, load_image
+
+    rt = _runtime()
+    with prof.phase("to_device"):
+        pipe.to(rt.DEVICE)
+        pipe.vae.enable_tiling()
+    pipe.transformer_2 = lazy or pipe.transformer_2
+    still = load_image(image).resize((call["width"], call["height"]))
+    prof.start_steps()
+    with torch.inference_mode():
+        latents = pipe(image=still, generator=torch.Generator("cpu").manual_seed(seed), output_type="latent",
+                       callback_on_step_end=prof.on_step, **call).frames  # fmt: skip
+        pipe.transformer = pipe.transformer_2 = None
+        rt.free()
+        latents = latents.to(pipe.vae.device, pipe.vae.dtype)
+        mean = torch.tensor(pipe.vae.config.latents_mean).view(1, -1, 1, 1, 1).to(latents)
+        inv_std = 1.0 / torch.tensor(pipe.vae.config.latents_std).view(1, -1, 1, 1, 1).to(latents)
+        video = pipe.vae.decode(latents / inv_std + mean, return_dict=False)[0]
+        video = pipe.video_processor.postprocess_video(video, output_type="np")[0]
+    prof.end_steps("decode")
+    with prof.phase("export"):
+        export_to_video(video, out, fps=fps)

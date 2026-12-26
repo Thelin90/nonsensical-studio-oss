@@ -26,12 +26,12 @@ def test_profiler_leaves_a_phase_inside_a_step_out_of_that_step() -> None:
 
 
 def test_memory_keeps_start_peak_end_and_swapped_out() -> None:
-    samples = iter([{"swap_gb": 1.0, "swapouts_gb": 5.0, "mps_gb": None}, {"swap_gb": 9.0, "swapouts_gb": 7.0,
-                    "mps_gb": 12.0}, {"swap_gb": 3.0, "swapouts_gb": 8.5, "mps_gb": 2.0}])  # fmt: skip
+    samples = iter([{"swap_gb": 1.0, "swapouts_gb": 5.0, "gpu_gb": None}, {"swap_gb": 9.0, "swapouts_gb": 7.0,
+                    "gpu_gb": 12.0}, {"swap_gb": 3.0, "swapouts_gb": 8.5, "gpu_gb": 2.0}])  # fmt: skip
     memory = Memory(sample=samples.__next__)
     memory._take()
     assert memory.finish() == {"swap_start_gb": 1.0, "swap_peak_gb": 9.0, "swap_end_gb": 3.0,
-                               "swapped_out_gb": 3.5, "mps_peak_gb": 12.0}  # fmt: skip
+                               "swapped_out_gb": 3.5, "gpu_peak_gb": 12.0}  # fmt: skip
 
 
 class Expert:
