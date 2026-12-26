@@ -54,11 +54,15 @@ starting them. Verify code with `just check`.
 
 - **Lean first:** the least code with the most impact. Extend before adding; a function before a class; delete what a
   change makes unused.
+- **Add one, remove three:** for every line of source added, remove three elsewhere (dead code, duplication, a
+  simpler form). Each PR body states `git diff --shortstat` for `src/`; tests and docs are counted apart.
 - **Design, minus ceremony:** follow the layers; add a layer, port or option only with a second caller or a test
   reason. A port is a `Callable` alias unless it needs several methods.
 - **Small diffs:** one change per PR, with its docs and `studio.just`.
-- **Releases:** bump `version` in `pyproject.toml`, add a `CHANGELOG.md` entry of at most 50 words (tested), and use
-  the same text as the annotated tag message.
+- **Releases:** one release per about 10 merged commits, from a green `main`; a fix the studio needs now ships as a
+  patch release at once. Semantic versions: patch for fixes, minor for features, major for breaking changes. Bump
+  `version` in `pyproject.toml`, add a `CHANGELOG.md` entry of at most 50 words (tested) covering the whole batch, and
+  use the same text as the annotated tag message.
 - **Exact versions:** every dependency pinned with `==`, `uv.lock` pins the rest, setup and CI run `uv sync --frozen`.
   Updates come as weekly Dependabot PRs, one package each: read the notes, let CI run, try a real Short where it
   matters (`just dev-engine`), merge by hand. Move one package with `just upgrade <package>`. Apple-only packages are
