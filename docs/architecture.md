@@ -296,6 +296,31 @@ human reviews the result once, before it ships. Each run leaves the studio bette
 
 - **Ground truth stays human:** agent outcomes train and propose; only human labels score the evals.
 
+### The machine: research, production, publishing and analytics agents (design)
+
+Four agents move each topic through `idea → researched → scripted → produced → awaiting_review → scheduled →
+published → measured`, one step per call of `studio machine`. State is in SQLite, so a stopped step resumes.
+
+| Agent | Does | Learns from |
+|---|---|---|
+| Research | ranks topics, builds the dossier, writes and lints the script, packages title and description | views per topic feature, retention at 3 s |
+| Production | voice, stills, the per-shot agent, render, thumbnail | owner labels, gate, judge, retention dips mapped to shots |
+| Publish | uploads private to YouTube, schedules public after the owner approves | the channel's best posting hour |
+| Analytics | pulls views, retention, likes and comments at 24 h, 72 h and 7 days | feeds `studio learn` |
+
+Principles (after IBM Technology, "AI Trends 2027", 2026-12-21):
+- **Specialised agents, one orchestrator, governance in code:** policy, budgets and the review gate are code.
+- **Agent-native interface:** the studio is exposed as MCP tools; each call carries the agent's identity and scope.
+- **Continual learning without forgetting:** trace, grade, update; every update replays old examples and passes the
+  held-out evals of every earlier set.
+- **Reliability per step:** 100 steps at 99% succeed 37% of the time, at 99.9% 90%. Checkpoint each step, compact
+  context, and fix the least reliable step first (`eval-agent` reports it).
+- **Discovery loop:** each harness change is a hypothesis, screened cheaply before full renders and publishing.
+- **Trust is earned:** scoped permissions per agent; after a track record of approved Shorts the owner may relax
+  review to a sample.
+- **Fast, then slow:** metrics first, the 8B next, a larger open model only when the 8B is unsure.
+- **Pairing:** the owner can edit any project file mid-run; the agent keeps the change.
+
 ### Context engineering: what goes into the thinker's and judge's prompt
 
 After an hour of runs, a naive prompt fills with retries, old rules and unchecked labels. Each of the four ways a
