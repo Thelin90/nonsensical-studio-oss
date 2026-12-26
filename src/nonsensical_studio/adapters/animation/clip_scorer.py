@@ -25,4 +25,7 @@ class WorkerClipScorer:
         lines = [line for line in result.stdout.splitlines() if line.startswith("{")]
         if result.returncode != 0 or not lines:
             raise RuntimeError(f"scoring failed for {clip.name}: {result.stderr[-800:]}")
-        return ClipScore(**json.loads(lines[-1]))
+        from nonsensical_studio.domain.project.contract import checked_one
+        from nonsensical_studio.models.animation.contracts import ClipScoreLine
+
+        return ClipScore(**checked_one(json.loads(lines[-1]), ClipScoreLine, WORKER.name))

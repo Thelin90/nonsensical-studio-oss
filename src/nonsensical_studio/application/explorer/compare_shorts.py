@@ -19,6 +19,8 @@ from nonsensical_studio.domain.explorer.short_versions import (
     versions,
 )
 from nonsensical_studio.domain.explorer.shot_cost import shot_costs
+from nonsensical_studio.domain.project.contract import checked, checked_one
+from nonsensical_studio.models.animation.contracts import TakeEvent
 from nonsensical_studio.ports import LakeQuery
 
 Row = dict[str, Any]
@@ -29,7 +31,8 @@ ROW_KEYS = ("shot", "seed", "uri", "sheet_uri", "claude_judge__passed", "gate_ru
 
 def _events(project: Path) -> list[Row]:
     manifest = project / "takes" / "manifest.jsonl"
-    return [json.loads(line) for line in manifest.read_text().splitlines() if line.strip()] if manifest.exists() else []
+    rows = [json.loads(line) for line in manifest.read_text().splitlines() if line.strip()] if manifest.exists() else []
+    return checked(rows, TakeEvent, str(manifest))
 
 
 def _entity(project: Path, clip: str) -> str:
@@ -162,8 +165,9 @@ def choose(project: Path, lineup: dict[int, str], source: str) -> list[int]:
             if not clip.exists() or clip.read_bytes() != take.read_bytes():
                 shutil.copyfile(take, clip)
                 changed.append(shot)
-            log.write(json.dumps({"event": "pick", "clip": str(take), "shot": shot, "by": "owner-by-eye", "ts": now,
-                                  "note": f"chosen in the lake explorer ({source})"}) + "\n")  # fmt: skip
+            pick = {"event": "pick", "clip": str(take), "shot": shot, "by": "owner-by-eye", "ts": now,
+                    "note": f"chosen in the lake explorer ({source})"}  # fmt: skip
+            log.write(json.dumps(checked_one(pick, TakeEvent, str(project / "takes" / "manifest.jsonl"))) + "\n")
     return changed
 
 
@@ -186,7 +190,9 @@ def review(project: Path, render: Path, seconds: float, shot: Row, note: str, ca
     event = {"event": "label", "clip": str(take), "shot": shot["shot"], "category": category,
              "note": f"{m}:{s:02d} {note}", "by": "human", "at": round(seconds, 2), "render": render.as_posix(),
              "ts": datetime.now().isoformat(timespec="seconds"), "source": "lake explorer"}  # fmt: skip
-    with (project / "takes" / "manifest.jsonl").open("a") as log:
+    manifest = project / "takes" / "manifest.jsonl"
+    checked_one(event, TakeEvent, str(manifest))
+    with manifest.open("a") as log:
         log.write(json.dumps(event) + "\n")
     return event | {"take": shot["take"], "how": shot["how"]}
 

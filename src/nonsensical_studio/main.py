@@ -17,7 +17,8 @@ from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
 from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
 from nonsensical_studio.adapters.llm.judges import ask_traits, judge_notes
 from nonsensical_studio.adapters.llm.llm import model as llm_model
-from nonsensical_studio.adapters.project.fs_project import FsProject
+from nonsensical_studio.adapters.project.contract_files import append_jsonl, read_era, read_jsonl, read_subject
+from nonsensical_studio.adapters.project.fs_project import FsProject, animate_spec
 from nonsensical_studio.adapters.project.timed import timed
 from nonsensical_studio.adapters.render.ffmpeg_renderer import ffmpeg_render
 from nonsensical_studio.adapters.render.ffprobe import duration
@@ -53,6 +54,14 @@ from nonsensical_studio.models.research.topic import ScoredTopic
 from nonsensical_studio.ports import ClipJudge, ClipScorer, Lake
 
 
+def _lessons() -> list[dict[str, Any]]:
+    """knowledge/lessons.yaml, checked against its contract (models/llm/contracts.py)."""
+    from nonsensical_studio.adapters.project.contract_files import read_yaml_rows
+    from nonsensical_studio.models.llm.contracts import Lesson
+
+    return read_yaml_rows(ROOT / "knowledge" / "lessons.yaml", Lesson)
+
+
 def _project(name: str) -> FsProject:
     root = PROJECTS / name
     if not root.exists():
@@ -77,7 +86,7 @@ def _require_era(repo: FsProject) -> dict[str, Any]:
     path = repo.root / "era.json"
     if not path.exists():
         sys.exit(f"no era dossier for {repo.root.name}: run `just era {repo.root.name}` first")
-    era: dict[str, Any] = json.loads(path.read_text())
+    era = read_era(path)
     lines = len(split_sentences(repo.load_script().narration))
     for p in problems(era, lines):
         print(f"era: {p}", file=sys.stderr)
@@ -94,7 +103,7 @@ def cmd_era(a: argparse.Namespace) -> None:
     if a.lines:
         from nonsensical_studio.adapters.llm.era import link_lines
 
-        dossier = json.loads(path.read_text())
+        dossier = read_era(path)
         dossier["lines"] = link_lines(dossier, narration)
         path.write_text(json.dumps(dossier, indent=1))
     elif not a.check:
@@ -106,7 +115,7 @@ def cmd_era(a: argparse.Namespace) -> None:
         sources = fetch(a.wikipedia or topic)
         print(f"researching the era of {topic!r} from {len(sources)} Wikipedia/Wikidata pages (several minutes)")
         path.write_text(json.dumps(Era(prompt_file("era.md")).research(topic, sources, narration), indent=1))
-    dossier = json.loads(path.read_text())
+    dossier = read_era(path)
     found = problems(dossier, len(narration)) + unhedged(dossier, narration)
     print("\n".join(f"era: {p}" for p in found) or f"era dossier ok: {path}")
     if narration:  # script length at the narrator's measured pace, before any voice is made
@@ -175,23 +184,21 @@ def _reference(repo: Any, value: str = "") -> Path:
 
 def _subject_rules(repo: Any) -> str:
     """refs/subject.yaml (must / never traits) as judge rule lines; empty without the file."""
-    import yaml
 
     from nonsensical_studio.domain.stills.subject import traits_text
 
     path = repo.root / "refs" / "subject.yaml"
-    return traits_text(yaml.safe_load(path.read_text()) or {}) if path.exists() else ""
+    return traits_text(read_subject(path))
 
 
 def _still_judge(repo: Any) -> Any:
     """The still judge built from prompts/still_judge.md + still-judge lessons, with the owner-approved reference
     picture of the subject (projects/<p>/refs/subject.png) when there is one: identity is judged against the
     picture the owner approved, not the written description (Stubby v2: FLUX's dog was approved as Stubby)."""
-    import yaml
 
     from nonsensical_studio.domain.llm.context import judge_rules
 
-    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    lessons = _lessons()
     template = prompt_file("still_judge.md").read_text()
     rules = judge_rules(lessons, "still-judge")
     ref = repo.root / "refs" / "subject.png"
@@ -413,12 +420,10 @@ def _scorer(repo: FsProject) -> ClipScorer:
 
 
 def _judge(repo: FsProject) -> ClipJudge:
-    import yaml
-
     from nonsensical_studio.adapters.llm.judges import ClipJudge
     from nonsensical_studio.domain.llm.context import judge_rules
 
-    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    lessons = _lessons()
     template = prompt_file("judge.md").read_text()
     notes = "\n".join(n for n in (judge_notes(repo.root), _subject_rules(repo)) if n)
     args = (repo.work_dir() / "judge", notes, template, judge_rules(lessons))
@@ -428,6 +433,8 @@ def _judge(repo: FsProject) -> ClipJudge:
 def _eval(projects: list[FsProject], judge: bool = True) -> None:
     """Every labelled take must still be called right by today's gate + judge, or we stop before spending GPU."""
     from nonsensical_studio.application.animation.eval_gate import eval_gate, report
+    from nonsensical_studio.domain.project.contract import checked
+    from nonsensical_studio.models.lake.contracts import PreferencePair
 
     results, pairs = eval_gate(projects, _scorer, _judge if judge else lambda _: None)  # type: ignore[arg-type]
     text, green = report(results)
@@ -436,7 +443,7 @@ def _eval(projects: list[FsProject], judge: bool = True) -> None:
     out.write_text(f"# Gate + judge on every labelled take (`just eval-gate`)\n\n{text}\n")
     data = ROOT / "datasets" / "preference_pairs.jsonl"
     data.parent.mkdir(exist_ok=True)
-    data.write_text("".join(json.dumps(p) + "\n" for p in pairs))
+    data.write_text("".join(json.dumps(p) + "\n" for p in checked(pairs, PreferencePair, str(data))))
     if judge:
         from nonsensical_studio.domain.animation.takes import caught, explicit
 
@@ -462,7 +469,9 @@ OPPORTUNITIES = ROOT / "datasets" / "finetune_opportunities.jsonl"  # every disa
 def _track(kind: str, version: str, score: dict[str, int], misses: list[dict[str, Any]]) -> None:
     """Log the judge's score on the owner's labels and keep each disagreement (once per judge version) as a
     fine-tuning opportunity: the examples to train the open judge on later."""
-    read = lambda p: [json.loads(x) for x in p.read_text().splitlines() if x] if p.exists() else []  # noqa: E731
+    from nonsensical_studio.models.lake.contracts import JudgeScore
+
+    read = lambda p: read_jsonl(p, JudgeScore)  # noqa: E731
     for r in [r for r in read(SCORES) if r["kind"] == kind][-3:]:
         print(f"  earlier {r['ts'][:10]} {r['version']}: caught {r['caught']}/{r['faults']}, "
               f"false alarms {r['false_alarms']}/{r['goods']}")  # fmt: skip
@@ -470,9 +479,7 @@ def _track(kind: str, version: str, score: dict[str, int], misses: list[dict[str
     seen = {(r["kind"], r["id"], r["version"]) for r in read(OPPORTUNITIES)}
     new = [{"ts": ts, "kind": kind, "version": version, **m} for m in misses if (kind, m["id"], version) not in seen]
     for path, rows in ((SCORES, [{"ts": ts, "kind": kind, "version": version, **score}]), (OPPORTUNITIES, new)):
-        path.parent.mkdir(exist_ok=True)
-        with path.open("a") as f:
-            f.writelines(json.dumps(r) + "\n" for r in rows)
+        append_jsonl(path, rows, JudgeScore)
     print(f"  logged to {SCORES.name}; {len(new)} new fine-tuning opportunities in {OPPORTUNITIES.name}")
 
 
@@ -502,8 +509,6 @@ def cmd_lake(a: argparse.Namespace) -> None:
     """raw files -> bronze (SCD2) -> processed files -> feature store (SCD1). See docs/data-lake.md."""
     import time
 
-    import yaml
-
     from nonsensical_studio.adapters.lake.feature_groups import opencv_version, registry
     from nonsensical_studio.adapters.lake.media_codec import FfmpegPillowCodec
     from nonsensical_studio.application.lake.build_lake import build_lake, retire_and_purge
@@ -513,7 +518,7 @@ def cmd_lake(a: argparse.Namespace) -> None:
         for line in retire_and_purge(lake, a.retire, a.reason, now):
             print(line)
         return
-    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    lessons = _lessons()
     judge_lessons = [x["id"] for x in lessons if "judge" in x["roles"]]
     template = prompt_file("judge.md").read_text()
     from nonsensical_studio.domain.llm.context import version
@@ -690,7 +695,6 @@ def cmd_agent(a: argparse.Namespace) -> None:
     """The thinker runs each shot as an agent (owner, 2026-12-24): it checks and edits the still, plans the motion,
     animates and gates, choosing its next tool from the results, until the shot passes or the budget is spent.
     domain/agent/policy.py decides which tools it may call. Then render and thumbnail; the owner reviews once."""
-    import yaml
 
     from nonsensical_studio.adapters.stills.edit_blend import blend_edit, still_sharpness
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
@@ -714,8 +718,7 @@ def cmd_agent(a: argparse.Namespace) -> None:
     thinker, still_judge, scorer = _thinker(repo), _still_judge(repo), _scorer(repo)
     reference, traits = _reference(repo), _subject_rules(repo)
     subject = (repo.root / "subject.txt").read_text().strip()
-    yml = repo.root / "refs" / "subject.yaml"
-    spec_traits = (yaml.safe_load(yml.read_text()) or {}) if yml.exists() else {}
+    spec_traits = read_subject(repo.root / "refs" / "subject.yaml")
     threshold = float(spec_traits.get("identity_threshold", DEFAULT_THRESHOLD))
     questions = trait_questions(spec_traits)
     wrong_now: dict[int, list[str]] = {}
@@ -882,20 +885,18 @@ def cmd_eval_agent(a: argparse.Namespace) -> None:
         print(f"{'ok  ' if r['ok'] else 'MISS'} {r['id']}: picked {r['picked']} (expect {'/'.join(r['expect'])})"
               f" {r['instruction'][:120]}")  # fmt: skip
     print(f"agent: {sum(r['ok'] for r in rows)}/{len(rows)} right ({score:.0%})")
-    (ROOT / "logs").mkdir(exist_ok=True)
-    with (ROOT / "logs" / "agent_scores.jsonl").open("a") as f:
-        f.write(json.dumps({"model": model(), "score": score, "cases": len(rows),
-                            "misses": [r["id"] for r in rows if not r["ok"]],
-                            "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}) + "\n")  # fmt: skip
+    from nonsensical_studio.models.lake.contracts import AgentScore
+
+    line = {"model": model(), "score": score, "cases": len(rows), "misses": [r["id"] for r in rows if not r["ok"]],
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}  # fmt: skip
+    append_jsonl(ROOT / "logs" / "agent_scores.jsonl", [line], AgentScore)
 
 
 def _thinker(repo: FsProject) -> Any:
-    import yaml
-
     from nonsensical_studio.adapters.llm.thinker import Thinker
     from nonsensical_studio.domain.llm.context import role_rules
 
-    lessons = yaml.safe_load((ROOT / "knowledge" / "lessons.yaml").read_text())
+    lessons = _lessons()
     return Thinker(ROOT / "CLAUDE.md", judge_notes(repo.root), role_rules(lessons, "thinker"))
 
 
@@ -924,6 +925,7 @@ def _apply_plan(path: Path, shot: int, plan: dict[str, Any]) -> None:
     entry: dict[str, Any] = old if isinstance(old, dict) else {}
     entry.update({k: plan[k] for k in ("prompt", "checks") if plan.get(k)})
     shots[str(shot)] = entry
+    animate_spec(shots, str(path))
     path.write_text(json.dumps(shots, indent=1) + "\n")
     if plan.get("still_edit"):
         print(f"  shot {shot:02d}: the thinker suggests a still edit, not applied: {plan['still_edit']}")
@@ -972,7 +974,7 @@ def _warn_packaging(repo: FsProject, t: Any) -> None:
     animated = 1 in repo.animation_prompts() and 1 not in repo.intentional_stills()
     found = packaging.opening(starts, animated) + packaging.length(t.duration)
     upload, era_file = repo.root / "upload.md", repo.root / "era.json"
-    era = json.loads(era_file.read_text()) if era_file.exists() else {}
+    era = read_era(era_file) if era_file.exists() else {}
     if upload.exists():
         text = upload.read_text()
         m = re.search(r"## Title\n+(.+)", text)
