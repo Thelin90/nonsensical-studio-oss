@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from nonsensical_studio.config import LLM_API, LLM_CONTEXT, LLM_ENDPOINT, LLM_MODEL
+from nonsensical_studio.domain.llm.judge_schema import salvage_issues
 
 MAX_ANSWER = 3000  # tokens
 
@@ -102,10 +103,20 @@ def _ask(prompt: str, images: list[Path], timeout: int, schema: dict[str, Any] |
         raise RuntimeError(f"LLM server {url} refused the request ({e.code}): {e.read()[:300]!r}") from e
     except urllib.error.URLError as e:
         raise RuntimeError(f"no LLM server at {url} ({e}); start it with `ollama serve`") from e
+    return parse_answer(text)
+
+
+def parse_answer(text: str) -> Any:
+    """The JSON in the model's answer; a judge answer cut off mid-JSON keeps its complete issues."""
     match = re.search(r"(\[.*\]|\{.*\})", text, re.DOTALL)
-    if not match:
-        raise ValueError(f"no JSON in the model's answer: {text[:300]}")
-    return loads_lenient(match.group(1))
+    try:
+        if not match:
+            raise ValueError(f"no JSON in the model's answer: {text[:300]}")
+        return loads_lenient(match.group(1))
+    except ValueError:  # json.JSONDecodeError is a ValueError
+        if '"issues"' in text:
+            return salvage_issues(text)
+        raise
 
 
 def loads_lenient(raw: str) -> Any:

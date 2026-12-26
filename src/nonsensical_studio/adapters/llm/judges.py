@@ -14,7 +14,7 @@ from nonsensical_studio.adapters.llm.llm import ask_json, model
 from nonsensical_studio.adapters.llm.trace import file_sha
 from nonsensical_studio.domain.animation.takes import CATEGORIES
 from nonsensical_studio.domain.llm.context import version
-from nonsensical_studio.domain.llm.judge_schema import issues_schema
+from nonsensical_studio.domain.llm.judge_schema import SHORT_WHAT, issues_schema
 from nonsensical_studio.domain.stills.still_judge import STILL_CATEGORIES, verdict
 from nonsensical_studio.models.animation.verdict import Verdict
 
@@ -58,6 +58,7 @@ def contact_sheets(clip: Path, source: Path, folder: Path) -> tuple[Path, Path]:
     return sheet, ends
 
 
+STILL_ANSWER_TOKENS = 800  # a full compact answer (one issue per category) fits in about 500
 SEVERE = 3  # fail only what a casual viewer would notice; calibrated on the labelled takes (just eval-gate)
 
 
@@ -82,8 +83,12 @@ class StillJudge:
 
     def judge(self, still: Path, line: str, era: str) -> Verdict:
         images = [still, self.reference] if self.reference else [still]
-        schema = issues_schema(list(STILL_CATEGORIES[1:]))
-        return verdict(ask_json(self.prompt(line, era), images, kind="still_judge", schema=schema))
+        categories = list(STILL_CATEGORIES[1:])
+        schema = issues_schema(categories, max_issues=len(categories), max_what=SHORT_WHAT)
+        answer = ask_json(
+            self.prompt(line, era), images, kind="still_judge", schema=schema, answer_tokens=STILL_ANSWER_TOKENS
+        )
+        return verdict(answer)
 
 
 class ClipJudge:
