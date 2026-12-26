@@ -56,3 +56,13 @@ def test_a_killed_step_resumes_from_its_files(tmp_path: Path) -> None:
     (tmp_path / "upload.md").unlink()
     s = script_state(tmp_path, "a-topic")
     assert (s.dossier, s.written, s.subject, s.packaged) == (True, True, True, False)
+
+
+def test_a_failed_dossier_fails_the_topic_with_its_error(tmp_path: Path) -> None:
+    def no_article(topic: str) -> dict:  # type: ignore[type-arg]
+        raise ValueError(f"no Wikipedia article for {topic!r}")
+
+    writer = FakeWriter([GOOD])
+    tools = script_tools(tmp_path, writer, no_article, 2.92)
+    with pytest.raises(Failed, match="no Wikipedia article for 'a-topic'"):
+        run_script(script_state(tmp_path, "a-topic"), writer.step, tools, lambda e: None)

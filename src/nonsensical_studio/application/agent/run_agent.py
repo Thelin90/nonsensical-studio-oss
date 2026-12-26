@@ -41,7 +41,7 @@ def run_agent(state: Any, decide: Decide, tools: dict[str, Tool], log: Callable[
         record(state, tool, instruction, result)
         log({"tool": tool, "instruction": instruction, "why": choice.get("why", ""), "result": result})
     if not state.done:
-        state.done = "gave up: step budget spent"
+        state.done = "gave up: step budget spent" + (f"; last: {state.history[-1]}" if state.history else "")
     return str(state.done)
 
 

@@ -69,8 +69,11 @@ def fetch(title: str, linked: int = MAX_LINKED) -> list[Source]:
         WIKIPEDIA, query | {"titles": title, "prop": "extracts|links|pageprops", "plnamespace": 0, "pllimit": "max"}
     )
     page = main["query"]["pages"][0]
-    if page.get("missing"):
-        raise ValueError(f"no Wikipedia article titled {title!r}: pass the exact title with --wikipedia")
+    if page.get("missing"):  # a topic slug ("some-ship-cat") is no title: take Wikipedia's best search hit
+        hits = _get(WIKIPEDIA, {"action": "query", "list": "search", "srsearch": title.replace("-", " "), "srlimit": 1})
+        if not (found := hits["query"]["search"]) or found[0]["title"] == title:
+            raise ValueError(f"no Wikipedia article for {title!r}: pass the exact title with --wikipedia")
+        return fetch(found[0]["title"], linked)
     text = page.get("extract", "")
     picked = most_mentioned(text, [x["title"] for x in page.get("links") or []], linked)
     pages = [page]
