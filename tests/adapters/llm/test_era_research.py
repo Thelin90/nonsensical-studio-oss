@@ -38,3 +38,17 @@ def test_linked_articles_are_picked_by_mentions_and_dates_by_precision() -> None
     decade = {"mainsnak": {"datavalue": {"value": {"time": "+1910-00-00T00:00:00Z", "precision": 8}}}}
     assert wikidata_dates({"P570": [claim], "P569": [year]}) == ["born 1900", "died 1928-03-16"]
     assert wikidata_dates({"P569": [decade], "P571": [claim]}) == ["born 1910s"]
+
+
+def test_a_topic_slug_resolves_to_the_best_search_hit(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from nonsensical_studio.adapters.research import wikipedia_sources as w
+
+    def get(api: str, params: dict) -> dict:  # type: ignore[type-arg]
+        if params.get("list") == "search":
+            return {"query": {"search": [{"title": "Some Cat"}]}}
+        if params.get("titles") == "some-cat":
+            return {"query": {"pages": [{"missing": True}]}}
+        return {"query": {"pages": [{"title": params["titles"], "extract": "A cat.", "pageprops": {}}]}}
+
+    monkeypatch.setattr(w, "_get", get)
+    assert [s.title for s in w.fetch("some-cat")] == ["Some Cat"]
