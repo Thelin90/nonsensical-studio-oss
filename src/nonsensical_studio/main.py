@@ -629,7 +629,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     blending = spec_traits.get("blend_edits", True)
     look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
-    redrawn = set[int]()
+    redrawn, wrong_last = set[int](), dict[int, list[str]]()  # traits wrong at the last check
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -675,7 +675,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         kept = bool(st.keep) and not any(repo.root.glob(f"edits/{st.shot:02d}-redraw-*.png"))
         off = off_look(palette(still), looks) if looks and still not in look_shots else ""
         rungs[st.shot] = strategy(look_tries.get(st.shot, 0)) if off else ""  # every rung spent: reported only
-        ok = passes(v, st.line)
+        ok, wrong_last[st.shot] = passes(v, st.line, bool(questions)), wrong
         st.still_ok = (ok or kept) and same and not rungs[st.shot]
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
@@ -699,7 +699,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
                 _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
                 faults[out] = (
                     len(wrong),
-                    not passes(v, st.line),
+                    not passes(v, st.line, bool(questions)),
                     bool(off_look(palette(out), looks)),
                 )  # subject, line, look
                 if faults[out] == (0, False, False):
@@ -720,7 +720,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     def edit_still(st: ShotState, instruction: str) -> str:
         if rung := rungs.get(st.shot):
             return restyle(st, rung)
-        stuck = wrong_now.get(st.shot) and st.spent.get("edit_still", 0) >= SUBJECT_EDITS and st.shot not in redrawn
+        stuck = wrong_last.get(st.shot) and st.spent.get("edit_still", 0) >= SUBJECT_EDITS and st.shot not in redrawn
         if stuck and look_shots:  # edits keep failing on the subject: a new scene, best of the redraw seeds
             redrawn.add(st.shot)
             return restyle(st, "redraw")
