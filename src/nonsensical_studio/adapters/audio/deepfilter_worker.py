@@ -26,7 +26,8 @@ def main() -> None:
         capture_output=True, check=True,
     ).stdout  # fmt: skip
     x = torch.from_numpy(np.frombuffer(raw, np.float32).copy()).unsqueeze(0)
-    y = enhance(model, state, x)[0, : x.shape[1]].numpy().astype(np.float32)
+    with torch.inference_mode():
+        y = enhance(model, state, x)[0, : x.shape[1]].numpy().astype(np.float32)
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(state.sr()), "-ac", "1", "-i", "-",
          "-ar", rate, "-c:a", "pcm_f32le", out],

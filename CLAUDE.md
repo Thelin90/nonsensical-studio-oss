@@ -70,6 +70,17 @@ starting them. Verify code with `just check`.
   Updates come as weekly Dependabot PRs, one package each: read the notes, let CI run, try a real Short where it
   matters (`just dev-engine`), merge by hand. Move one package with `just upgrade <package>`. Apple-only packages are
   marked `sys_platform == 'darwin'`; optional tools go in an extra (`explorer`).
+- **Inference** (in workers):
+  - `model.eval()` and `torch.inference_mode()` around every forward.
+  - Load the model once per process; repeat callers use a `--serve` mode.
+  - Many items (batch inference, training): a `Dataset` + `DataLoader`, batched, input order kept. Measure
+    `num_workers`: on macOS each loader process re-imports the worker. Single-input workers stay plain.
+  - The lowest precision that keeps outputs equal: fp16/bf16 on MPS, checked against fp32.
+  - SDPA attention (`attn_implementation="sdpa"`).
+  - Move results to the CPU once per batch: no `.item()` or `.cpu()` inside the loop.
+  - Free MPS memory between heavy stages (`torch.mps.empty_cache()`).
+  - A fixed seed for anything sampled.
+  - Time the old and new worker on real inputs and compare outputs; put both in the PR.
 
 ## Code layout (hexagonal)
 

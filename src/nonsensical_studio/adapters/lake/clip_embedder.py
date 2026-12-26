@@ -35,7 +35,7 @@ def embed_batch(items: list[dict[str, str]]) -> list[list[float]]:
 
 
 class TextEmbedder:
-    """embed('text') for SQL: starts the worker on first use and keeps it (about 1.7 GB while it lives)."""
+    """embed('text') for SQL: starts the worker on first use and keeps it (about 0.9 GB in fp16 while it lives)."""
 
     def __init__(self) -> None:
         self.proc: subprocess.Popen[str] | None = None
