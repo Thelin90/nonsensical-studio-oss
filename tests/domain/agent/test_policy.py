@@ -47,3 +47,16 @@ def test_a_fresh_plan_is_animated_before_planning_again():
     s = ShotState(1, "line", still_ok=True, planned=True)
     record(s, "plan_motion", "", "new prompt: the animal blinks")
     assert allowed(s) == ["animate", "give_up"]
+
+
+def test_the_research_agent_lints_each_script_and_stops_after_three_rewrites():
+    from nonsensical_studio.domain.agent.policy import ScriptState, script_allowed
+
+    s = ScriptState("t", dossier=True, written=True)
+    assert script_allowed(s) == ["lint_script", "give_up"]
+    s.lint = ["line 3 is tied to no event"]
+    assert script_allowed(s) == ["write_script", "give_up"]
+    s.spent["write_script"] = 4  # the first draft and 3 rewrites
+    assert script_allowed(s) == []
+    s.lint, s.subject, s.packaged = [], True, True
+    assert script_allowed(s) == ["finish", "give_up"]

@@ -210,12 +210,22 @@ published → measured`, one step per call of `studio machine`. State is in SQLi
 | Step | Moves | Does |
 |---|---|---|
 | `research` | idea → researched | ranks the backlog (`research`) and adds its top 3 new ideas |
-| `script` | researched → scripted | not built yet: the topic is failed and the machine moves on |
+| `script` | researched → scripted | the research agent writes the dossier, script, subject and upload pack |
 | `produce` | scripted → produced | `studio agent` on `projects/<topic>` |
 | `review` | produced → awaiting_review | lists it in `logs/review-queue.md`; waits for `approve` or `reject` |
 | `publish` | awaiting_review → published | the `folder` target copies the Short, thumbnail and `upload.md` to `exports/<topic>/` |
 
-- **Rules:** `domain/machine/states.py`: transitions, `next_step`, a daily budget per step, 3 failed runs per step.
+- **Research agent** (`script` step, also `just new <topic> --write`): the open model picks each tool, and
+  `domain/agent/policy.py` (`script_allowed`) allows them in order: `build_dossier` (era), `write_script`
+  (`narration.txt`, `hook.txt`, `prompts.txt`, each line tied to dossier events in `era.json`), `lint_script`,
+  `write_subject` (`refs/subject.yaml`, `subject.txt`), `package` (`upload.md`), `finish`.
+  - `lint_script` = `era --check` (a sourced event per line, legends hedged), one prompt per line, and the packaging
+    length and opening.
+  - A failed lint means a rewrite. After the first draft and 3 rewrites the topic fails, with the lint errors.
+  - It resumes from its files, writes the script and packaging lessons into its prompts, and logs each step to
+    `logs/<topic>-script.jsonl`. `eval-agent` covers it with `agent: research` cases.
+- **Rules:** `domain/machine/states.py`: transitions, `next_step`, a daily budget per step, 3 failed runs per step;
+  `Failed` (not built, budget spent) fails the topic at once.
   A target with no audience (`PUBLISH_TARGET=folder`, the default) skips `scheduled` and `measured`.
 - **State:** `machine.db` in the workspace (`adapters/machine/store.py`). `topics` holds state, failed runs and
   approval. `steps` is append-only: one row per run, its end, result and error written once. Each move is one

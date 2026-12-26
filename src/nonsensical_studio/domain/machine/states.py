@@ -17,6 +17,10 @@ DAILY_BUDGET = {"research": 1, "script": 3, "produce": 2, "review": 20, "publish
 MAX_ATTEMPTS = 3  # failed runs of one step before the topic is failed
 
 
+class Failed(Exception):
+    """A step that running again cannot fix (not built yet, budget spent): its topic fails at once, with this error."""
+
+
 def advance(state: str, audience: bool) -> tuple[str, str] | None:
     """The step that moves the topic on and the state it reaches; None at the end of the flow."""
     if state == "published" and not audience:

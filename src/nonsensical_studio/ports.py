@@ -92,7 +92,7 @@ class MediaCodec(Protocol):
 # --- machine ---
 
 
-Step = Callable[[str], str]  # topic -> what happened, in one line; raises NotImplementedError when not built yet
+Step = Callable[[str], str]  # topic -> what happened, in one line; raises domain.machine.states.Failed to fail it
 
 
 class MachineStore(Protocol):
@@ -102,6 +102,15 @@ class MachineStore(Protocol):
     def started_today(self) -> dict[str, int]: ...  # step -> runs started today
     def start(self, topic: str, step: str) -> int: ...
     def finish(self, run: int, topic: str, old: str, new: str, result: str = "", error: str = "") -> bool: ...
+
+
+class ScriptWriter(Protocol):
+    """The research agent's open model (adapters/llm/script_writer.py): its next tool, and what each tool writes."""
+
+    def step(self, state: Any, tools: dict[str, str]) -> Row: ...
+    def script(self, dossier: Row, brief: str, instruction: str) -> Row: ...  # {"hook", "lines": [{text, events,...}]}
+    def subject(self, dossier: Row) -> Row: ...  # {"subject", "must", "never", "avoid_in_motion"}
+    def package(self, dossier: Row, narration: list[str], instruction: str) -> Row: ...  # {"title", "options", ...}
 
 
 # --- project ---

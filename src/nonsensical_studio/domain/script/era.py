@@ -23,6 +23,8 @@ Shape (keys the pipeline reads):
 import re
 from typing import Any
 
+from nonsensical_studio.domain.script.packaging import spoken
+
 SECTIONS = ("events", "characters", "places", "dress", "mood", "myths")
 CERTAINTY = ("documented", "reported", "legend")
 
@@ -112,3 +114,11 @@ def unhedged(era: dict[str, Any], narration: list[str]) -> list[str]:
         if legend and not line.rstrip().endswith("?") and not HEDGES.search(line):
             out.append(f"line {n} states a legend as fact, add 'the story goes' or 'they say': {line[:60]!r}")
     return out
+
+
+def script_lint(era: dict[str, Any], narration: list[str], prompts: list[str], words_per_second: float) -> list[str]:
+    """The research agent's lint: `era --check` (a sourced event per line, legends hedged), one picture prompt per
+    line, and the packaging length and opening."""
+    count = [f"prompts: {len(prompts)} for {len(narration)} lines; write one per line"]
+    count *= len(prompts) != len(narration)
+    return problems(era, len(narration)) + unhedged(era, narration) + count + spoken(narration, words_per_second)

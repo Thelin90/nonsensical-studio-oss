@@ -61,7 +61,7 @@ so tests run on fakes. Each layer uses the same stage folders (`research`, `scri
 | [`models/`](src/nonsensical_studio/models) | dataclasses: `Shot`, `Timeline`, `ClipScore`, `Verdict` ... | data only |
 | [`domain/`](src/nonsensical_studio/domain) | gate thresholds, agent policy, timing, captions, prompt lint | pure, unit tested |
 | [`ports.py`](src/nonsensical_studio/ports.py) | what the application needs from outside | interfaces |
-| [`application/`](src/nonsensical_studio/application) | use cases: `run_shot`, `animate_shots`, `render_video` ... | ports and domain only |
+| [`application/`](src/nonsensical_studio/application) | use cases: `run_agent`, `animate_shots`, `render_video` ... | ports and domain only |
 | [`adapters/`](src/nonsensical_studio/adapters) | FLUX, Wan, Chatterbox, ffmpeg, Ollama, the lake, workers | all I/O lives here |
 | [`main.py`](src/nonsensical_studio/main.py), [`studio.just`](src/nonsensical_studio/studio.just) | the CLI and its recipes | heavy imports inside each command |
 | [`config.py`](src/nonsensical_studio/config.py) | paths, model settings, animate profiles | the one place for machine paths |

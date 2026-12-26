@@ -4,6 +4,7 @@ from typing import Any
 
 from nonsensical_studio.adapters.llm.llm import ask_json
 from nonsensical_studio.config import CHANNEL_PROFILE
+from nonsensical_studio.domain.llm.plan_schema import object_schema
 from nonsensical_studio.models.research.topic import Topic
 
 TEXTS = ("name", "wikipedia_title", "angle", "hook_line", "title", "fit_reason")
@@ -14,9 +15,7 @@ def topics_schema(count: int) -> dict[str, Any]:
     """{"topics": [...]}: the Topic fields, so every idea parses."""
     props: dict[str, Any] = {k: {"type": "string", "maxLength": 200} for k in TEXTS}
     props |= {k: {"type": "boolean"} for k in FLAGS}
-    item = {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
-    topics = {"type": "array", "items": item, "maxItems": count}
-    return {"type": "object", "properties": {"topics": topics}, "required": ["topics"], "additionalProperties": False}
+    return object_schema({"topics": {"type": "array", "items": object_schema(props), "maxItems": count}})
 
 
 class TopicIdeas:

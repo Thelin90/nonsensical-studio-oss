@@ -5,9 +5,9 @@ studio := "PYTHONUNBUFFERED=1 " + py + " -m nonsensical_studio"  # unbuffered: l
 
 # ---- making a short --------------------------------------------------------
 
-# scaffold projects/<topic>
-new topic:
-    {{studio}} new {{topic}}
+# scaffold projects/<topic>; --write: the research agent writes the dossier, script, subject and upload pack
+new topic *args:
+    {{studio}} new {{topic}} {{args}}
 
 # narration + word timings
 voice topic:

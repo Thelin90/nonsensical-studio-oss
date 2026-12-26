@@ -49,3 +49,12 @@ def test_a_legend_needs_a_hedge() -> None:
              "Caught by an officer, Rex, the story goes, saluted."]  # fmt: skip
     found = unhedged(ERA, lines)
     assert len(found) == 1 and found[0].startswith("line 2")
+
+
+def test_the_script_lint_wants_a_prompt_per_line_and_the_length() -> None:
+    from nonsensical_studio.domain.script.era import script_lint
+
+    era = {"events": [{"id": "e1", "certainty": "documented", "sources": ["u"]}], "lines": {"1": ["e1"]}}
+    found = script_lint(era, ["Why did it happen?"], [], 2.9)
+    assert "prompts: 0 for 1 lines; write one per line" in found
+    assert any(f.startswith("length: ") for f in found)

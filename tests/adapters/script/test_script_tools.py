@@ -1,0 +1,58 @@
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from nonsensical_studio.adapters.script.script_tools import script_state, script_tools
+from nonsensical_studio.application.agent.run_agent import run_script
+from nonsensical_studio.domain.machine.states import Failed
+from tests.fakes import GOOD_LINES, FakeWriter, fake_dossier
+
+GOOD = [(line, ["e1"]) for line in GOOD_LINES]
+UNSOURCED = GOOD[:2] + [(GOOD_LINES[2], [])] + GOOD[3:]
+
+
+def _run(root: Path, scripts: list[list[tuple[str, list[str]]]]) -> tuple[str, list[dict]]:
+    events: list[dict] = []
+    writer = FakeWriter(scripts)
+    tools = script_tools(root, writer, fake_dossier, 2.92)
+    return run_script(script_state(root, "a-topic"), writer.step, tools, events.append), events
+
+
+def test_happy_path_writes_script_subject_and_upload_pack(tmp_path: Path) -> None:
+    result, events = _run(tmp_path, [GOOD])
+    assert result.startswith("script, subject and upload pack written")
+    tools = [e["tool"] for e in events]
+    assert tools == ["build_dossier", "write_script", "lint_script", "write_subject", "package", "finish"]
+    assert (tmp_path / "narration.txt").read_text().splitlines() == GOOD_LINES
+    assert len((tmp_path / "prompts.txt").read_text().splitlines()) == len(GOOD_LINES)
+    assert json.loads((tmp_path / "era.json").read_text())["lines"]["1"] == ["e1"]
+    assert yaml.safe_load((tmp_path / "refs" / "subject.yaml").read_text())["must"] == ["short hair"]
+    assert "## Title\nThe Dog Nobody Could Stop" in (tmp_path / "upload.md").read_text()
+
+
+def test_an_unsourced_line_is_rejected_then_the_rewrite_passes(tmp_path: Path) -> None:
+    _, events = _run(tmp_path, [UNSOURCED, GOOD])
+    lints = [e["result"] for e in events if e["tool"] == "lint_script"]
+    assert lints == ["line 3 is tied to no event (every line needs a sourced fact)", "passes"]
+    assert [e["tool"] for e in events].count("write_script") == 2
+
+
+def test_an_unhedged_legend_fails_the_lint(tmp_path: Path) -> None:
+    legend = GOOD[:1] + [("Rex was made captain of the ferry.", ["e2"])] + GOOD[2:]
+    _, events = _run(tmp_path, [legend, GOOD])
+    assert "line 2 states a legend as fact" in next(e["result"] for e in events if e["tool"] == "lint_script")
+
+
+def test_spent_rewrites_fail_the_topic_with_the_lint_errors(tmp_path: Path) -> None:
+    with pytest.raises(Failed, match="lint: line 3 is tied to no event"):
+        _run(tmp_path, [UNSOURCED] * 4)
+    assert not (tmp_path / "upload.md").exists()
+
+
+def test_a_killed_step_resumes_from_its_files(tmp_path: Path) -> None:
+    _run(tmp_path, [GOOD])
+    (tmp_path / "upload.md").unlink()
+    s = script_state(tmp_path, "a-topic")
+    assert (s.dossier, s.written, s.subject, s.packaged) == (True, True, True, False)

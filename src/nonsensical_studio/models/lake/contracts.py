@@ -14,6 +14,17 @@ class AgentScore(pa.DataFrameModel):
     ts: str
 
 
+class AgentStep(pa.DataFrameModel):
+    """One line of logs/<topic>-agent.jsonl (a shot) or logs/<topic>-script.jsonl: a tool called and its result."""
+
+    tool: str
+    instruction: str
+    why: str
+    result: str
+    ts: str
+    shot: int | None = pa.Field(nullable=True)
+
+
 class JudgeScore(pa.DataFrameModel):
     """One line of logs/judge_scores.jsonl (the counts vary by judge kind) or datasets/finetune_opportunities.jsonl."""
 

@@ -29,7 +29,7 @@ just fmt                       # format and autofix
 Making a Short:
 
 ```bash
-just new <topic>               # scaffold projects/<topic>
+just new <topic> [--write]     # scaffold projects/<topic>; --write: the research agent writes script and pack
 just era <topic>               # sourced era dossier; shots and think need it
 just voice <topic>             # narration and word timings
 just shots <topic>             # stills
