@@ -3,6 +3,11 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.6.0
+The machine writes and produces: a research agent turns a topic into a sourced script, subject and upload pack, then
+produce and the review queue follow. The agent keeps one look and one model across a Short, and the head check is
+generic.
+
 ## v0.5.1
 Comment and recipe examples name no past project.
 
