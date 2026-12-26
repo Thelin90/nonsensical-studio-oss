@@ -56,3 +56,21 @@ jobs:
         run: .venv/bin/mypy src
       - name: Tests
         run: .venv/bin/python -m pytest -q
+
+  compaction:
+    name: compaction (add one, remove three)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Lines added and removed in src/
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          read added removed < <(git diff --numstat "$BASE"...HEAD -- src/ | awk '{a+=$1; r+=$2} END {print a+0, r+0}')
+          echo "src/: +$added / -$removed (target: removed >= 3 x added)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$removed" -lt $((added * 3)) ]; then
+            echo "::warning::src/ +$added / -$removed: compact $((added * 3 - removed)) more lines to reach 3:1"
+          fi
