@@ -605,7 +605,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.animation.clip_quality import problems
     from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_avoided
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
-    from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, off_look, strategy
+    from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, SUBJECT_EDITS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
 
     os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
@@ -628,6 +628,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     blending = spec_traits.get("blend_edits", True)
     look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
+    redrawn = set[int]()
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -712,6 +713,10 @@ def _agent(a: argparse.Namespace) -> list[int]:
     def edit_still(st: ShotState, instruction: str) -> str:
         if rung := rungs.get(st.shot):
             return restyle(st, rung)
+        stuck = wrong_now.get(st.shot) and st.spent.get("edit_still", 0) >= SUBJECT_EDITS and st.shot not in redrawn
+        if stuck and look_shots:  # edits keep failing on the subject: a new scene, best of the redraw seeds
+            redrawn.add(st.shot)
+            return restyle(st, "redraw")
         if wrong_now.get(st.shot):  # a subject fix is built from the traits, not from free text
             instruction = subject_edit(spec_traits, wrong_now[st.shot])
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
