@@ -49,3 +49,16 @@ Profiles live in `config.ANIMATE_PROFILES`; run one with `just animate <topic> 5
   the manifest). The judge was too strict on perspective (lesson approach-is-not-shape-change). With the owner's
   OK on its motion and 5.3x the speed, A14B + Lightning is the candidate default for v3; its softness at 480p is the
   next thing to fix (native 704x1280 test).
+
+## Next to measure
+
+Each A/B: same shot, still, prompt and seeds 1-3, on a quiet machine (no other model loaded). Compare
+`just wan-profile` (median seconds per step and phase, peak swap, GB swapped out), the gate scores, the judge and the
+owner's eye. Every take logs its profile to `logs/wan_profile.jsonl`, failed ones too.
+
+1. **One expert in memory** (`--profile a14b-576-1x` vs `a14b-576`): ~10 GB of weights instead of ~19 GB. Expect
+   less swap and faster steps with frames that match the baseline closely (same weights, seeds and schedule).
+2. **Fewer frames + interpolation:** generate at 12 fps and interpolate to 24; check motion smoothness by eye.
+3. **CFG only on early steps, or another distilled LoRA:** fewer model calls per step; watch identity and motion.
+4. **Step caching** (TeaCache, PAB, FasterCache): skip near-identical transformer work between steps; watch detail.
+5. **A long-lived worker:** load the weights once per shot's takes; compare `load` seconds per take.
