@@ -10,12 +10,12 @@ from typing import Any
 
 def traits_text(traits: dict[str, Any]) -> str:
     """subject.yaml -> the rule lines the still and take judges read. Keys: must (list), never (list)."""
-    lines = []
-    if must := traits.get("must"):
-        lines.append("The recurring subject must have, in every picture: " + "; ".join(must) + ".")
-    if never := traits.get("never"):
-        lines.append("The recurring subject must never show: " + "; ".join(never) + " (wrong_subject, severity 3).")
-    return "\n".join(lines)
+    must, never = traits.get("must"), traits.get("never")
+    lines = [
+        f"The recurring subject must have, in every picture: {'; '.join(must)}." if must else "",
+        f"The recurring subject must never show: {'; '.join(never)} (wrong_subject, severity 3)." if never else "",
+    ]
+    return "\n".join(x for x in lines if x)  # fmt: skip
 
 
 def trait_questions(traits: dict[str, Any]) -> dict[str, str]:

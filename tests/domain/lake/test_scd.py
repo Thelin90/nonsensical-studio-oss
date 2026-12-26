@@ -1,4 +1,4 @@
-from nonsensical_studio.domain.lake.scd import as_of, current, history, scd1, scd2
+from nonsensical_studio.domain.lake.scd import current, history, scd1, scd2
 
 KEY = ("media_id",)
 
@@ -13,7 +13,6 @@ def test_scd2_opens_closes_and_skips_unchanged() -> None:
         ("good", True, None),
     ]
     assert current(t2) == [{"media_id": "a", "label": "good"}]
-    assert [r["label"] for r in as_of(t2, "t2")] == ["shape_change"]  # point in time: the label before the fix
 
 
 def test_scd2_close_missing() -> None:

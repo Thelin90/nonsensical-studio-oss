@@ -31,21 +31,19 @@ def problems(era: dict[str, Any], line_count: int = 0) -> list[str]:
     """What is missing or unsourced in a dossier; empty means usable. With line_count, every narration line must
     point at a sourced event (the fact eval)."""
     out = [f"no {s}" for s in SECTIONS if not era.get(s)]
-    for section in SECTIONS:
-        for item in era.get(section) or []:
-            if not item.get("sources"):
-                label = item.get("id") or item.get("name") or item.get("who") or item.get("claim") or item.get("where")
-                out.append(f"{section}: {label!r} has no source")
-    if read := set(era.get("read") or []):  # a source the model was never given is made up
-        for section in SECTIONS:
-            for item in era.get(section) or []:
-                label = item.get("id") or item.get("name") or item.get("who") or item.get("claim") or item.get("where")
-                out += [f"{section}: {label!r} cites a page that was not read: {u}" for u in item.get("sources") or []
-                        if u not in read]  # fmt: skip
+    read = set(era.get("read") or [])  # a source the model was never given is made up
+    items = [(s, item) for s in SECTIONS for item in era.get(s) or []]
+    for section, item in items:
+        label = item.get("id") or item.get("name") or item.get("who") or item.get("claim") or item.get("where")
+        if not item.get("sources"):
+            out.append(f"{section}: {label!r} has no source")
+    for section, item in items if read else []:
+        label = item.get("id") or item.get("name") or item.get("who") or item.get("claim") or item.get("where")
+        out += [f"{section}: {label!r} cites a page that was not read: {u}" for u in item.get("sources") or []
+                if u not in read]  # fmt: skip
     ids = {e.get("id") for e in era.get("events") or []}
-    for e in era.get("events") or []:
-        if e.get("certainty") not in CERTAINTY:
-            out.append(f"events: {e.get('id')!r} certainty must be one of {CERTAINTY}")
+    out += [f"events: {e.get('id')!r} certainty must be one of {CERTAINTY}" for e in era.get("events") or []
+            if e.get("certainty") not in CERTAINTY]  # fmt: skip
     lines = era.get("lines") or {}
     for n in range(1, line_count + 1):
         linked = lines.get(str(n)) or []
@@ -81,10 +79,8 @@ def line_brief(era: dict[str, Any], line: int) -> dict[str, list[str]]:
 
 def brief_text(brief: dict[str, list[str]]) -> str:
     """A line's era brief as plain text for a judge or thinker prompt."""
-    parts = []
-    for key, title in (("facts", "Facts"), ("show", "Period-correct details"), ("never", "Never show")):
-        if brief.get(key):
-            parts.append(f"{title}:\n" + "\n".join(f"- {x}" for x in brief[key]))
+    titles = (("facts", "Facts"), ("show", "Period-correct details"), ("never", "Never show"))
+    parts = [f"{title}:\n" + "\n".join(f"- {x}" for x in brief[key]) for key, title in titles if brief.get(key)]
     return "\n".join(parts) or "-"
 
 

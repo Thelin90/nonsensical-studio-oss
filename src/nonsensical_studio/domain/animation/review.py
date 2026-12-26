@@ -10,9 +10,8 @@ def parse_time(text: str) -> float:
     match = re.fullmatch(r"(\d+)[:.](\d{1,2}(?:\.\d+)?)|(\d+(?:\.\d+)?)", text.strip())
     if not match:
         raise ValueError(f"not a time: {text!r}")
-    if match.group(3):
-        return float(match.group(3))
-    return int(match.group(1)) * 60 + float(match.group(2))
+    m, s, plain = match.groups()
+    return float(plain) if plain else int(m) * 60 + float(s)
 
 
 def shot_at(seconds: float, timeline: Timeline) -> int:

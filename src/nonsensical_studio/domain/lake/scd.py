@@ -57,11 +57,6 @@ def current(table: list[Row]) -> list[Row]:
     return [{k: v for k, v in r.items() if k not in SCD2_COLUMNS} for r in table if r["is_current"]]
 
 
-def as_of(table: list[Row], when: str) -> list[Row]:
-    """Rows as they were at `when` (point-in-time reads for evals)."""
-    return [r for r in table if r["valid_from"] <= when and (r["valid_to"] is None or r["valid_to"] > when)]
-
-
 def scd1(table: list[Row], incoming: list[Row], key: tuple[str, ...]) -> tuple[list[Row], bool]:
     """(the new table, whether anything changed). SCD1: incoming is the full current truth; keys not in it are gone."""
     new = sorted(incoming, key=lambda r: json.dumps(_key(r, key), default=str))

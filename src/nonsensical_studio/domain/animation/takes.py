@@ -11,21 +11,10 @@ Later events about a clip win over earlier ones.
 import hashlib
 from typing import Any
 
-CATEGORIES = (
-    "good",
-    "head_regrowth",
-    "shape_change",
-    "frozen",
-    "missing_action",
-    "limb_loss",
-    "intruder",
-    "steam",
-    "blur",
-    "chaos",
-    "caption",
-    "wrong_subject",  # the recurring subject does not look like its reference (Stubby, owner 2026-12-24)
-    "unnatural_hands",  # hands or arms move in ways a person cannot (Stubby gas run, base take, owner 2026-12-13)
-)
+CATEGORIES = ("good", "head_regrowth", "shape_change", "frozen", "missing_action", "limb_loss", "intruder", "steam",
+              "blur", "chaos", "caption",
+              "wrong_subject",  # the subject does not look like its reference (Stubby, owner 2026-12-24)
+              "unnatural_hands")  # hands or arms move as a person's cannot (Stubby, 2026-12-13)  # fmt: skip
 
 
 def take_key(prompt: str, still: bytes, frames: int, profile: str = "") -> str:
@@ -76,18 +65,10 @@ def preference_pairs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue  # pending a human: never training data
         side = "good" if t["label"] == "good" else "bad"
         by_shot.setdefault(t["shot"], {"good": [], "bad": []})[side].append(t)
-    return [
-        {
-            "shot": shot,
-            "chosen": g["clip"],
-            "rejected": b["clip"],
-            "why": b["label"],
-            "rejected_keeps": b.get("keep", []),
-        }  # rejected_keeps: the bad take's kept aspects, not negative examples
-        for shot, sides in by_shot.items()
-        for g in sides["good"]
-        for b in sides["bad"]
-    ]
+    # rejected_keeps: the bad take's kept aspects, not negative examples
+    return [{"shot": shot, "chosen": g["clip"], "rejected": b["clip"], "why": b["label"],
+             "rejected_keeps": b.get("keep", [])}
+            for shot, sides in by_shot.items() for g in sides["good"] for b in sides["bad"]]  # fmt: skip
 
 
 def caught(take: dict[str, Any]) -> bool:

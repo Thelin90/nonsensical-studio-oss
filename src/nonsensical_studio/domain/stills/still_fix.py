@@ -13,9 +13,7 @@ def severe_issues(reasons: str, at_least: int = 3) -> list[tuple[str, str]]:
 
 def instruction(reasons: str, keep: str = "") -> str:
     """One edit instruction from the severe issues: each says where, what and what it should be."""
-    fixes = [what for cat, what in severe_issues(reasons) if cat != "caption_mismatch"] + [
-        what for cat, what in severe_issues(reasons) if cat == "caption_mismatch"
-    ]
+    fixes = [w for c, w in sorted(severe_issues(reasons), key=lambda i: i[0] == "caption_mismatch")]
     numbered = " ".join(f"{n}) {w}" for n, w in enumerate(fixes, start=1))
     return f"Fix these problems in picture 1: {numbered} Keep everything else exactly the same{keep}."
 

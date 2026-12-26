@@ -14,11 +14,7 @@ def plan_shots(images: list[str], sentences: list[str], words: list[Word], audio
         raise ValueError(f"{len(images)} images but {len(sentences)} sentences")
     idx = sentence_starts(sentences, words)
     bounds = [0.0] + [words[i].start for i in idx[1:]] + [round(audio_duration + END_PADDING, 2)]
-    shots = []
-    for k, image in enumerate(images):
-        motion, zoom = motion_for(k)
-        shots.append(Shot(image, bounds[k], bounds[k + 1], motion, zoom))
-    return shots
+    return [Shot(image, bounds[k], bounds[k + 1], *motion_for(k)) for k, image in enumerate(images)]
 
 
 def reorder_map(order: list[int], count: int) -> dict[int, int]:

@@ -8,6 +8,8 @@ needed as little as possible, but with guardrails in code, not in the prompt).
 from dataclasses import dataclass, field
 from typing import Any
 
+from nonsensical_studio.domain.llm.plan_schema import object_schema
+
 TOOLS = {
     "check_still": "judge the still (narration, era, subject traits) and its likeness to the reference picture",
     "edit_still": "edit the still with an instruction (keeps the original; the reference picture is attached)",
@@ -81,9 +83,4 @@ def step_schema(tools: list[str]) -> dict[str, Any]:
     """The thinker's next action, forced by JSON Schema: one of the allowed tools, an instruction, a reason.
     Forced structured output instead of free tool calling: an 8B model keeps to an enum far better."""
     text = {"type": "string", "maxLength": 400}
-    return {
-        "type": "object",
-        "properties": {"tool": {"type": "string", "enum": tools}, "instruction": text, "why": text},
-        "required": ["tool", "instruction", "why"],
-        "additionalProperties": False,
-    }
+    return object_schema({"tool": {"type": "string", "enum": tools}, "instruction": text, "why": text})

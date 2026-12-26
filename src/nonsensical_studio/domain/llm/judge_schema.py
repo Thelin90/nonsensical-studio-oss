@@ -4,6 +4,8 @@ import json
 import re
 from typing import Any
 
+from nonsensical_studio.domain.llm.plan_schema import object_schema
+
 # A small model can run on inside one "what" until it hits its token limit, which leaves cut-off JSON (Qwen3-VL-8B,
 # still 02, 2026-12-22). Caps keep every answer short enough to finish; real judge answers need a sentence or two.
 MAX_ISSUES = 8
@@ -13,22 +15,14 @@ SHORT_WHAT = 80  # characters: the compact answer, one short reason per issue
 
 def issues_schema(categories: list[str], max_issues: int = MAX_ISSUES, max_what: int = MAX_WHAT) -> dict[str, Any]:
     """{"issues": [{"category": one of categories, "severity": 1|2|3, "what": text}]}; an empty list passes."""
-    issue = {
-        "type": "object",
-        "properties": {
+    issue = object_schema(
+        {
             "category": {"type": "string", "enum": list(categories)},
             "severity": {"type": "integer", "enum": [1, 2, 3]},
             "what": {"type": "string", "maxLength": max_what},
-        },
-        "required": ["category", "severity", "what"],
-        "additionalProperties": False,
-    }
-    return {
-        "type": "object",
-        "properties": {"issues": {"type": "array", "items": issue, "maxItems": max_issues}},
-        "required": ["issues"],
-        "additionalProperties": False,
-    }
+        }
+    )
+    return object_schema({"issues": {"type": "array", "items": issue, "maxItems": max_issues}})  # fmt: skip
 
 
 _ISSUE = re.compile(r'\{[^{}]*"category"[^{}]*\}', re.DOTALL)

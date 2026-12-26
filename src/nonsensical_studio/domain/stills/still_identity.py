@@ -6,8 +6,6 @@ owner's notes on stills (projects/<p>/still_labels.jsonl, category "wrong_subjec
 learned from the labels of every project, so each review note moves it.
 """
 
-from typing import Any
-
 DEFAULT_THRESHOLD = 0.65  # before any labels: from Stubby, where the owner's "another dog" scored 0.54
 
 
@@ -26,13 +24,3 @@ def learn_threshold(scored_labels: list[tuple[float, str]]) -> float:
 def flagged(identity: dict[int, float | None], threshold: float, reference: int) -> list[int]:
     """Stills whose subject is missing or looks like a different animal, except the reference itself."""
     return sorted(k for k, v in identity.items() if k != reference and (v is None or v < threshold))
-
-
-def eval_rows(identity: dict[int, float | None], labels: dict[int, str], threshold: float) -> list[dict[str, Any]]:
-    """Each labelled still: was it called right at this threshold?"""
-    rows = []
-    for shot, label in sorted(labels.items()):
-        score = identity.get(shot)
-        caught = score is None or score < threshold
-        rows.append({"shot": shot, "label": label, "identity": score, "ok": caught == (label == "wrong_subject")})
-    return rows
