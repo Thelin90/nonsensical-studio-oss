@@ -644,7 +644,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.application.stills.edit_shots import edit_shots
     from nonsensical_studio.application.stills.judge_stills import judge_stills
     from nonsensical_studio.domain.animation.clip_quality import problems
-    from nonsensical_studio.domain.animation.prompt_rules import drop_avoided
+    from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_avoided
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
     from nonsensical_studio.domain.stills.style import MIN_LOOK, likeness, look
     from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
@@ -793,7 +793,10 @@ def _agent(a: argparse.Namespace) -> list[int]:
     for shot in a.shots or range(1, len(lines) + 1):
         entry = spec.get(str(shot))
         keep = entry.get("keep", []) if isinstance(entry, dict) else []
-        planned = shot in repo.animation_prompts()
+        prompt = repo.animation_prompts().get(shot, "")
+        if risky := blocking(prompt, _missing_part(repo)) if prompt else []:  # a rule learned after the take was made
+            print(f"shot {shot:02d}: its motion prompt trips a rule learned since ({risky[0][:120]}): plan it again")
+        planned = bool(prompt) and not risky
         state = ShotState(shot, lines[shot - 1], keep, planned=planned, clip_ok=planned and clip_ok(shot))
         picked = _picked(repo, shot)
         if picked and "motion" in picked[-1].get("keep", []):  # owner: keep this take's motion, fix the rest
