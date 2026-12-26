@@ -3,6 +3,11 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.5.0
+The `machine` command moves topics from idea to export, with `approve` and `reject`. Workers run on any GPU or CPU,
+batch through DataLoader, and score takes 2.4x faster. Stills lose stray signatures. The engine is generic: a
+missing body part is guarded when `judge.txt` says "missing". About 1,400 lines compacted.
+
 ## v0.4.4
 Still edits blend into the shot's original still, so only the subject changes. `check_still` restores the scene of
 a still whose sharpness drifted 1.5x from its original. The agent animates with `a14b-576`, a sharper profile with
