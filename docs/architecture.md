@@ -272,6 +272,27 @@ flowchart TD
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 
+### Runs on its own, better with every run (goal)
+
+A user starts a Short; the agent runs every step until its checks say the Short is good enough, without asking. The
+human reviews the result once, before it ships. Each run leaves the studio better for the next one.
+
+- **No questions mid-run:** budgets end a shot as open (`logs/<topic>-open.md`), never as a prompt. A stopped run
+  resumes at its last step (the saga in [deployment.md](deployment.md#many-requests-transactional-outbox)).
+- **Good enough:** every shot passes the gate, the judge and its trait questions, within budget; the Short then
+  renders.
+- **Learning after each run** (`studio learn <topic>`, run by the agent at the end):
+
+| From the run | Becomes | Kept when |
+|---|---|---|
+| Each shot's tool path and outcome | agent cases (`knowledge/agent_cases.yaml`, marked `by: agent`) | `eval-agent` holds |
+| Every human label so far | re-learned gate and likeness thresholds (`learn_threshold`) | `eval-gate` recall holds, false alarms do not rise |
+| A fault seen on 2+ shots | a lesson drafted by the thinker, `status: proposed` | both evals hold; then `active` |
+| Picked vs rejected takes, kept aspects | preference pairs, training sets | label counts reach the fine-tune bar |
+| Label counts per category | a fine-tune run (subject LoRA, judges) | the adapter beats the base on held-out shots |
+
+- **Ground truth stays human:** agent outcomes train and propose; only human labels score the evals.
+
 ### Context engineering: what goes into the thinker's and judge's prompt
 
 After an hour of runs, a naive prompt fills with retries, old rules and unchecked labels. Each of the four ways a
