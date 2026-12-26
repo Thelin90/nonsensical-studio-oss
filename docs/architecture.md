@@ -170,7 +170,8 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
 - **One look per Short:** `style_shots` in `refs/subject.yaml` names the owner's look shots. `check_still` compares
   each still's saturation, warmth and line density with theirs (10% margin; fewer lines are fine). An off-look still
   climbs a ladder: colours matched to the look shots, then redrawn from a look shot with the shot's scene and colours
-  matched, keeping the best of 3 seeds by trait questions and look. The ladder has its own limit, so the
+  matched, keeping the best of 3 seeds by trait questions, then the still judge (the scene shows its line), then
+  the look. The ladder has its own limit, so the
   edit budget stays for the subject. Once every rung is spent the look is reported only. Fitted on 9 owner-judged stills: all 9 right.
   CLIP and VGG style features scored the two look shots as far apart as off-look ones.
 - **The agent animates at 576x1024** (`a14b-576`): the 480p profile morphed free hands between frames.
@@ -181,7 +182,8 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   no motion prompt can fix.
 - **The owner's keep outranks the judge:** on a shot with a `keep` list the owner has reviewed the scene, so the
   still judge's verdict is reported and the traits decide. A wrong trait gets an edit built in code from
-  `refs/subject.yaml` (`subject_edit`); a free-form edit once moved a kept scene to another place.
+  `refs/subject.yaml` (`subject_edit`); a free-form edit once moved a kept scene to another place. After a look redraw the
+  scene is new, so the judge decides again.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 
