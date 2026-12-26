@@ -1,7 +1,6 @@
-"""Asynchronous request-reply for the lake explorer (docs/data-lake.md, "Jobs"): submit work, get a job id back at
-once (202 Accepted), the work runs on a small thread pool, and status is read by polling GET /api/jobs/{id} or pushed
-to subscribers as server-sent events (publish/subscribe per job). In memory: jobs are lost on restart, and the log
-of finished jobs goes to ~/.cache/nonsensical-lake/jobs.jsonl."""
+"""Asynchronous request-reply for the lake explorer (docs/data-lake.md, "Jobs"): submit returns a job id at once, the
+work runs on a small thread pool, and status is polled or pushed to subscribers as server-sent events. Jobs live in
+memory; finished ones are logged to ~/.cache/nonsensical-lake/jobs.jsonl."""
 
 import json
 import queue
@@ -16,6 +15,15 @@ from typing import Any
 Job = dict[str, Any]
 LOG = Path.home() / ".cache" / "nonsensical-lake" / "jobs.jsonl"
 DONE = ("done", "failed")
+LOGGED = ("id", "kind", "status", "submitted", "finished", "error")
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _snapshot(job: Job) -> Job:
+    return {k: v for k, v in job.items() if k != "result"} | {"has_result": job.get("result") is not None}
 
 
 class Jobs:
@@ -25,28 +33,16 @@ class Jobs:
         self.subscribers: dict[str, list[queue.Queue[Job]]] = {}
         self.lock = threading.Lock()
 
-    def _publish(self, job: Job) -> None:
-        snapshot = {k: v for k, v in job.items() if k != "result"} | {"has_result": job.get("result") is not None}
-        for q in self.subscribers.get(job["id"], []):
-            q.put(snapshot)
-
     def _set(self, job: Job, **changes: Any) -> None:
         with self.lock:
             job.update(changes)
-        self._publish(job)
+        for q in self.subscribers.get(job["id"], []):
+            q.put(_snapshot(job))
 
     def submit(self, kind: str, params: dict[str, Any], work: Callable[[Callable[[str], None]], Any]) -> Job:
         """work(progress) runs in the background; progress(line) publishes a progress line to subscribers."""
-        job: Job = {
-            "id": uuid.uuid4().hex[:12],
-            "kind": kind,
-            "params": params,
-            "status": "queued",
-            "submitted": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "progress": [],
-            "result": None,
-            "error": None,
-        }
+        job: Job = {"id": uuid.uuid4().hex[:12], "kind": kind, "params": params, "status": "queued",
+                    "submitted": _now(), "progress": [], "result": None, "error": None}  # fmt: skip
         with self.lock:
             self.jobs[job["id"]] = job
 
@@ -54,18 +50,15 @@ class Jobs:
             self._set(job, progress=(job["progress"] + [line])[-50:])
 
         def run() -> None:
-            self._set(job, status="running", started=time.strftime("%Y-%m-%dT%H:%M:%S"))
+            self._set(job, status="running", started=_now())
             try:
-                result = work(progress)
-                self._set(job, status="done", result=result)
+                self._set(job, status="done", result=work(progress))
             except Exception as e:  # a failed job reports why, it never takes the server down
                 self._set(job, status="failed", error=f"{type(e).__name__}: {e}")
-            self._set(job, finished=time.strftime("%Y-%m-%dT%H:%M:%S"))
+            self._set(job, finished=_now())
             LOG.parent.mkdir(parents=True, exist_ok=True)
             with LOG.open("a") as f:
-                f.write(
-                    json.dumps({k: job[k] for k in ("id", "kind", "status", "submitted", "finished", "error")}) + "\n"
-                )
+                f.write(json.dumps({k: job[k] for k in LOGGED}) + "\n")
 
         self.pool.submit(run)
         return job
@@ -80,8 +73,7 @@ class Jobs:
         q: queue.Queue[Job] = queue.Queue()
         with self.lock:
             self.subscribers.setdefault(job_id, []).append(q)
-        job = self.jobs[job_id]
-        q.put({k: v for k, v in job.items() if k != "result"} | {"has_result": job.get("result") is not None})
+        q.put(_snapshot(self.jobs[job_id]))
         return q
 
     def unsubscribe(self, job_id: str, q: "queue.Queue[Job]") -> None:

@@ -11,10 +11,7 @@ NEUTRAL = 1.0  # reported when Google refuses, so research continues
 
 
 class GoogleTrends:
-    """Google search momentum via pytrends (unofficial, can break or be rate-limited).
-
-    Results are cached per query per day in research/trends-cache.json.
-    """
+    """Google search momentum via pytrends (unofficial, rate-limited), cached per query per day."""
 
     def __init__(self, cache_dir: Path) -> None:
         self.cache_path = cache_dir / "trends-cache.json"

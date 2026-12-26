@@ -18,8 +18,7 @@ def record(entry: dict[str, Any], path: Path = TIMINGS) -> None:
 
 
 class Timed:
-    """Wraps any adapter, object or function, and logs how long each call takes to logs/timings.jsonl (for the Jobs
-    tab and benches)."""
+    """Wraps an adapter, object or function and logs how long each call takes."""
 
     def __init__(self, inner: Any, model: str, path: Path = TIMINGS, tag: str = "") -> None:
         self._inner, self._model, self._path, self._tag = inner, model, path, tag
@@ -34,26 +33,23 @@ class Timed:
         return self._call(self._inner, self._inner.__name__, *args, **kwargs)
 
     def _call(self, fn: Any, name: str, *args: Any, **kwargs: Any) -> Any:
-        start = time.perf_counter()
-        ok = False
+        start, ok = time.perf_counter(), False
         try:
             result = fn(*args, **kwargs)
             ok = True
             return result
         finally:
             settings = {k: getattr(self._inner, k) for k in SETTINGS if hasattr(self._inner, k)}
-            record(
-                {
-                    "ts": time.time(),
-                    "model": self._model,
-                    "call": name,
-                    "seconds": round(time.perf_counter() - start, 2),
-                    "ok": ok,
-                    "tag": self._tag,
-                    **settings,
-                },
-                self._path,
-            )
+            seconds = round(time.perf_counter() - start, 2)
+            entry = {
+                "ts": time.time(),
+                "model": self._model,
+                "call": name,
+                "seconds": seconds,
+                "ok": ok,
+                "tag": self._tag,
+            }
+            record(entry | settings, self._path)
 
 
 def timed(inner: Any, model: str, tag: str = "") -> Any:
@@ -64,11 +60,9 @@ def summarise(lines: list[str], last: int = 15) -> dict[str, Any]:
     """Recent calls, and the median seconds per (model, call, tag)."""
     rows = [json.loads(line) for line in lines if line.strip()]
     groups: dict[str, list[float]] = {}
-    for r in rows:
-        if r.get("ok", True):
-            groups.setdefault(f"{r['model']} · {r['call']}" + (f" · {r['tag']}" if r.get("tag") else ""), []).append(
-                r["seconds"]
-            )
+    for r in (r for r in rows if r.get("ok", True)):
+        name = f"{r['model']} · {r['call']}" + (f" · {r['tag']}" if r.get("tag") else "")
+        groups.setdefault(name, []).append(r["seconds"])
     medians = [
         {"name": k, "runs": len(v), "median": sorted(v)[len(v) // 2], "best": min(v)} for k, v in sorted(groups.items())
     ]

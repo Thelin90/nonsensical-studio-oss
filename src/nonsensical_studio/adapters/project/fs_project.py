@@ -36,12 +36,7 @@ def animate_spec(shots: dict[str, Any], where: str) -> dict[int, Any]:
 
 
 class FsProject:
-    """One short as a folder: projects/<name>/ with plain text inputs and media outputs.
-
-    Inputs:  narration.txt, prompts.txt (one prompt per sentence), hook.txt (title lines), fixes.json
-    Outputs: shots/NN.png, tries/NN-SEED.png, voice/narration.wav, music/bed.wav, words.json, timeline.json,
-             build/, short.mp4, thumbnail.png
-    """
+    """One short as a folder: text inputs (narration.txt, prompts.txt, hook.txt, fixes.json) and media outputs."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -62,11 +57,8 @@ class FsProject:
         return [line.strip() for line in path.read_text().splitlines() if line.strip()] if path.exists() else []
 
     def load_script(self) -> Script:
-        return Script(
-            narration=(self.root / "narration.txt").read_text().strip(),
-            prompts=self._lines("prompts.txt"),
-            hook_lines=self._lines("hook.txt"),
-        )
+        narration = (self.root / "narration.txt").read_text().strip()
+        return Script(narration=narration, prompts=self._lines("prompts.txt"), hook_lines=self._lines("hook.txt"))
 
     def caption_fixes(self) -> dict[str, str]:
         path = self.root / "fixes.json"
@@ -143,8 +135,7 @@ class FsProject:
         return {k for k, v in self._animate_json().items() if isinstance(v, dict) and v.get("intentional_still")}
 
     def animation_gates(self) -> dict[int, dict[str, float]]:
-        """Per-shot gate limits ("gate" in animate.json) for small, precise actions (see
-        domain/animation/clip_quality.py)."""
+        """Per-shot gate limits ("gate" in animate.json) for small, precise actions."""
         return {k: v["gate"] for k, v in self._animate_json().items() if isinstance(v, dict) and v.get("gate")}
 
     def thumbnail_path(self) -> Path:

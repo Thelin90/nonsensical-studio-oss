@@ -1,7 +1,7 @@
-"""Live view of inference on this machine (docs/data-lake.md, "Jobs tab"): our model workers and studio jobs from
-`ps`, each running job's latest log lines and takes, estimates from logs/timings.jsonl, and swap in use (the real
-speed limit here, see CLAUDE.md)."""
+"""Live view of inference on this machine (docs/data-lake.md, "Jobs tab"): workers and studio jobs from `ps`, their
+latest log lines and takes, estimates from logs/timings.jsonl, and swap in use."""
 
+import contextlib
 import json
 import re
 import subprocess
@@ -28,43 +28,34 @@ from nonsensical_studio.models.animation.contracts import TakeEvent
 Row = dict[str, Any]
 
 
+def _out(*cmd: str) -> str:
+    return subprocess.run(cmd, capture_output=True, text=True).stdout
+
+
 def _ps() -> list[tuple[int, int, str, float, str]]:
-    out = subprocess.run(["ps", "-axo", "pid=,ppid=,etime=,%cpu=,command="], capture_output=True, text=True).stdout
-    rows = []
-    for line in out.splitlines():
-        parts = line.split(None, 4)
-        if len(parts) == 5:
-            rows.append((int(parts[0]), int(parts[1]), parts[2], float(parts[3]), parts[4]))
-    return rows
+    rows = [line.split(None, 4) for line in _out("ps", "-axo", "pid=,ppid=,etime=,%cpu=,command=").splitlines()]
+    return [(int(p[0]), int(p[1]), p[2], float(p[3]), p[4]) for p in rows if len(p) == 5]
+
+
+def _end(path: Path, size: int) -> str:
+    with path.open("rb") as f:
+        f.seek(max(0, path.stat().st_size - size))
+        return f.read().decode(errors="replace")
 
 
 def _tail(path: Path, n: int) -> list[str]:
-    if not path.exists():
-        return []
-    with path.open("rb") as f:
-        f.seek(max(0, path.stat().st_size - 20000))
-        lines = f.read().decode(errors="replace").replace("\r", "\n").splitlines()
+    lines = _end(path, 20000).replace("\r", "\n").splitlines() if path.exists() else []
     return [ln.strip() for ln in lines if ln.strip() and "it/s]" not in ln and "s/it]" not in ln][-n:]
 
 
 def _progress(path: Path) -> str | None:
     """The newest tqdm bar in a log, e.g. ' 45%|████▌     | 18/40 [12:01<14:40, 40.0s/it]'."""
-    if not path.exists():
-        return None
-    with path.open("rb") as f:
-        f.seek(max(0, path.stat().st_size - 4000))
-        bars = re.findall(r"\d+%\|[^\r\n]*?\]", f.read().decode(errors="replace"))
+    bars = re.findall(r"\d+%\|[^\r\n]*?\]", _end(path, 4000)) if path.exists() else []
     return bars[-1] if bars else None
 
 
-def _swap() -> str | None:
-    out = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout
-    used, total = re.search(r"used = ([\d.]+)M", out), re.search(r"total = ([\d.]+)M", out)
-    return f"{float(used.group(1)) / 1024:.1f} of {float(total.group(1)) / 1024:.1f} GB" if used and total else None
-
-
 def _swap_gb() -> tuple[float | None, float | None]:
-    out = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True).stdout
+    out = _out("sysctl", "-n", "vm.swapusage")
     used, total = re.search(r"used = ([\d.]+)M", out), re.search(r"total = ([\d.]+)M", out)
     return (
         (round(float(used.group(1)) / 1024, 1), round(float(total.group(1)) / 1024, 1))
@@ -74,9 +65,8 @@ def _swap_gb() -> tuple[float | None, float | None]:
 
 
 def _gpu() -> Row | None:
-    ioreg = subprocess.run(["ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"], capture_output=True, text=True)
-    total = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout.strip()
-    return gpu_stats(ioreg.stdout, int(total or 0))
+    ioreg = _out("ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator")
+    return gpu_stats(ioreg, int(_out("sysctl", "-n", "hw.memsize").strip() or 0))
 
 
 def _in_clips(take: Path, shot: int | None) -> bool:
@@ -130,27 +120,18 @@ def latest_takes(projects: Path, timings: list[Row], n: int = 20) -> list[Row]:
 def status(studio: Path, projects: Path) -> Row:
     logs = studio / "logs"
     timings = []
-    if (logs / "timings.jsonl").exists():
-        for line in (logs / "timings.jsonl").read_text().splitlines()[-2000:]:
-            try:
-                timings.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue
+    for line in (logs / "timings.jsonl").read_text().splitlines()[-2000:] if (logs / "timings.jsonl").exists() else []:
+        with contextlib.suppress(json.JSONDecodeError):
+            timings.append(json.loads(line))
     procs = _ps()
-    ours = []
+    ours: list[Row] = []
     for pid, ppid, etime, cpu, command in procs:
         row = classify(command)
         if row is None or command.startswith(("bash ", "/bin/zsh", "caffeinate")):
             continue
         secs = elapsed_seconds(etime)
-        row |= {
-            "pid": pid,
-            "ppid": ppid,
-            "elapsed": secs,
-            "cpu": cpu,
-            "estimate": estimate(timings, row["timing_model"], secs),
-        }
-        ours.append(row)
+        est = estimate(timings, row["timing_model"], secs)
+        ours.append(row | {"pid": pid, "ppid": ppid, "elapsed": secs, "cpu": cpu, "estimate": est})
     jobs = [r for r in ours if r["what"].startswith("studio:")]
     for job in jobs:
         step = job["what"].split(": ")[1]
@@ -177,22 +158,19 @@ def status(studio: Path, projects: Path) -> Row:
         mine = [t for t in takes if t["project"] == job["project"] and t["finished"] >= started][::-1]
         worker = next((w for w in job["workers"] if w.get("timing_model") in STEP_OF), None)
         step = STEP_OF.get(worker["timing_model"]) if worker else ("Judge" if job["workers"] else None)
-        job["started"] = started
-        job["step"] = step
-        job["estimate"] = worker.get("estimate") if worker else None
+        job |= {"started": started, "step": step, "estimate": worker.get("estimate") if worker else None}
         job["plan"] = job_progress(job.get("args", ""), mine, step) if job["what"] == "studio: animate" else None
         if job["what"] == "studio: animate":
             kinds = {"wan2.2-ti2v-5b": "wan", "clip-scorer": "score"}
             w = job["workers"][0] if job["workers"] else None
-            running = None
-            if w:
-                kind = kinds.get(w.get("timing_model") or "", "claude" if "Claude" in w["what"] else "other")
-                running = {"kind": kind, "shot": w.get("shot")}
+            kind = kinds.get(w.get("timing_model") or "", "claude" if "Claude" in w["what"] else "other") if w else ""
+            running = {"kind": kind, "shot": w.get("shot")} if w else None
             wan_since = any(str(t.get("model", "")).startswith("wan") and t["ts"] >= started for t in timings)
             eval_done = bool(mine) or wan_since or bool(running and running["kind"] in ("wan", "score"))
             picked = _picks_since(projects / job["project"], started)
             job["dag"] = job_dag(job.get("args", ""), mine, picked, running, eval_done)
     swap = _swap_gb()
+    used, total = swap
     line = headline(jobs[0] if jobs else None, takes[0] if takes else None, now)
     first = jobs[0] if jobs else None
     if first and first.get("dag") and first["dag"][0]["steps"][1]["state"] == "running":
@@ -205,9 +183,9 @@ def status(studio: Path, projects: Path) -> Row:
         "jobs": jobs,
         "workers": loose,
         "waiting": waiting,
-        "swap": _swap(),
+        "swap": f"{used:.1f} of {total:.1f} GB" if used is not None and total is not None else None,
         "gpu": _gpu(),
         "recent": recent,
-        "takes": latest_takes(projects, timings),
+        "takes": takes[:20],
         "now": time.time(),
     }

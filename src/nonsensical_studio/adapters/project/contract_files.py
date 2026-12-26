@@ -1,6 +1,5 @@
-"""Read and write JSON, JSON lines and YAML files through their data contracts (domain/project/contract.py).
-
-Pandera loads on first use, so the CLI stays quick to start."""
+"""Read and write JSON, JSON lines and YAML files through their data contracts (domain/project/contract.py); Pandera
+loads on first use, so the CLI starts quickly."""
 
 import json
 from pathlib import Path

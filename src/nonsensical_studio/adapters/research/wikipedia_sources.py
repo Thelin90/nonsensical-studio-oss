@@ -31,8 +31,7 @@ def _get(api: str, params: dict[str, Any]) -> dict[str, Any]:
     query = urllib.parse.urlencode(params | {"format": "json", "formatversion": 2})
     req = urllib.request.Request(f"{api}?{query}", headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=30) as r:
-        data: dict[str, Any] = json.load(r)
-        return data
+        return dict(json.load(r))
 
 
 def page_url(title: str) -> str:
@@ -65,18 +64,9 @@ def wikidata_dates(claims: dict[str, Any]) -> list[str]:
 
 def fetch(title: str, linked: int = MAX_LINKED) -> list[Source]:
     """The article, then up to `linked` of its most-mentioned linked articles (opening only), then Wikidata dates."""
+    query = {"action": "query", "redirects": 1, "explaintext": 1, "ppprop": "wikibase_item"}
     main = _get(
-        WIKIPEDIA,
-        {
-            "action": "query",
-            "titles": title,
-            "redirects": 1,
-            "prop": "extracts|links|pageprops",
-            "explaintext": 1,
-            "plnamespace": 0,
-            "pllimit": "max",
-            "ppprop": "wikibase_item",
-        },
+        WIKIPEDIA, query | {"titles": title, "prop": "extracts|links|pageprops", "plnamespace": 0, "pllimit": "max"}
     )
     page = main["query"]["pages"][0]
     if page.get("missing"):
@@ -85,19 +75,8 @@ def fetch(title: str, linked: int = MAX_LINKED) -> list[Source]:
     picked = most_mentioned(text, [x["title"] for x in page.get("links") or []], linked)
     pages = [page]
     if picked:
-        more = _get(
-            WIKIPEDIA,
-            {
-                "action": "query",
-                "titles": "|".join(picked),
-                "redirects": 1,
-                "prop": "extracts|pageprops",
-                "exintro": 1,
-                "explaintext": 1,
-                "exlimit": "max",
-                "ppprop": "wikibase_item",
-            },
-        )
+        more = _get(WIKIPEDIA, query | {"titles": "|".join(picked), "prop": "extracts|pageprops", "exintro": 1,
+                                        "exlimit": "max"})  # fmt: skip
         order = {t: i for i, t in enumerate(picked)}
         pages += sorted(
             (p for p in more["query"]["pages"] if not p.get("missing")), key=lambda p: order.get(p["title"], len(order))
