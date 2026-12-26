@@ -25,7 +25,7 @@ def test_gate_fails_a_take_that_repaints_the_still() -> None:
 def test_gate_limits_let_a_subject_go_partly_behind_someone() -> None:
     # the animal tugs a person's trousers and its body goes behind his leg
     tug = ClipScore(
-        regrowth=0.0, head=0.15, motion=0.45, drift=0.91, aesthetic=5.7, sharpness=0.5, peak_motion=2.0, shrink=0.59
+        regrowth=0.0, head=0.05, motion=0.45, drift=0.91, aesthetic=5.7, sharpness=0.5, peak_motion=2.0, shrink=0.59
     )
     assert problems(tug) == ["the subject changed shape (shrank to 0.59x)"]
     assert problems(tug, {"min_shrink": 0.5}) == []

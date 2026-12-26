@@ -37,9 +37,9 @@ def registry(judge_model: str, judge_template: str, judge_lessons: list[str], op
     worker, judges = blob_sha(WORKER), blob_sha(PACKAGE / "adapters" / "llm" / "judges.py")
     models = lambda *repos: {r: hf_revision(r) for r in repos}  # noqa: E731
     rows: list[tuple[str, str, Any, str, dict[str, Any], list[str]]] = [
-        ("red_regrowth", "red-pixel share", [], worker, {"opencv": opencv}, ["regrowth"]),
+        ("red_regrowth", "red-pixel share", [], worker, {"opencv": opencv, "only": "--part"}, ["regrowth"]),
         ("clip_head", "CLIP zero-shot", models(CLIP), worker,
-         {"prompts": ["a chicken's head with an eye and a beak", "a headless chicken"]}, ["head"]),
+         {"prompts": ["SUBJECT with its PART", "SUBJECT missing its PART"], "only": "--part"}, ["head"]),
         ("clip_drift", "CLIP similarity to the still", models(CLIP), worker, {}, ["drift"]),
         ("laion_aesthetic", "LAION improved aesthetic predictor on CLIP ViT-L/14", models(AESTHETIC, CLIP), worker,
          {"weights": "sac+logos+ava1-l14-linearMSE.pth"}, ["aesthetic"]),

@@ -86,7 +86,9 @@ def gpu_stats(ioreg: str, total_bytes: int) -> Row | None:
 # gate problem texts (domain/animation/clip_quality.py) by their opening words, and judge / owner categories
 # (domain/animation/takes.py)
 GATE_WORDS: tuple[tuple[str, str], ...] = (
-    ("head or red shapes appeared", "a head or red shapes appear"),
+    ("the missing part or red", "the missing part or red shapes appear"),
+    ("the missing part appeared", "the missing part grows back"),
+    ("head or red shapes appeared", "a head or red shapes appear"),  # older logs
     ("a head appeared", "the head grows back"),
     ("drifted from the picture", "it drifts away from the picture"),
     ("barely moves", "almost nothing moves"),

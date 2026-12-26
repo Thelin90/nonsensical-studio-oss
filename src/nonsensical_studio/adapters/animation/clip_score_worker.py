@@ -1,11 +1,13 @@
 """Runs inside ~/code/video-gen/.venv (torch, transformers, opencv), never imported by the studio.
 
-usage: python clip_score_worker.py CLIP.mp4 SOURCE.png [SUBJECT [REFERENCE.png]]  -> prints one JSON line of scores
+usage: python clip_score_worker.py CLIP.mp4 SOURCE.png [SUBJECT [REFERENCE.png]] [--part=PART]
+  -> prints one JSON line of scores
 
-- regrowth: largest increase in strongly red pixels (comb, wattles) versus the first frame, as a share of the frame
+Only with --part (a body part the subject is missing; 0 otherwise):
+- regrowth: largest increase in strongly red pixels versus the first frame, as a share of the frame
+- head: rise in CLIP zero-shot "SUBJECT with its PART" vs "SUBJECT missing its PART" over the clip
+
 - motion: mean optical-flow magnitude in pixels per frame at 256 px wide (0 = frozen)
-- head: rise in CLIP zero-shot "a chicken's head with an eye and a beak" vs "a headless chicken" over the clip
-  (measured: heads growing back 0.55-0.70, headless clips 0.06-0.14)
 - drift: lowest CLIP similarity of any frame to the source still (1 = identical)
 - aesthetic: LAION improved aesthetic predictor (Apache 2.0) on CLIP ViT-L/14, mean over sampled frames (1-10)
 - sharpness: mean Laplacian variance of sampled frames, relative to the source still (1 = as sharp)
@@ -20,7 +22,7 @@ usage: python clip_score_worker.py CLIP.mp4 SOURCE.png [SUBJECT [REFERENCE.png]]
 - identity / identity_drop: only with REFERENCE (a project's refs/subject.png): DINOv2-small (Apache 2.0) cosine of
   the subject's crop (mask box) in the first, middle and last frame to the reference's subject; identity is the
   lowest, identity_drop the fall from frame 1 to the lowest: the subject turning into another animal during the take.
-  Without a reference it is not measured: a headless chicken's crop is not stable enough (good takes fell 0.3-0.5)
+  Without a reference it is not measured: a subject missing a part crops too unevenly (good takes fell 0.3-0.5)
 """
 
 import json
@@ -49,7 +51,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the package, for
 from nonsensical_studio.adapters.project.torch_runtime import DEVICE, HALF, free  # noqa: E402
 
 EMBEDDER = "facebook/dinov2-small"
-HEAD_LABELS = ["a chicken's head with an eye and a beak", "a headless chicken"]
+
+
+def part_labels(subject: str, part: str) -> list[str]:
+    return [f"{subject} with its {part}", f"{subject} missing its {part}"]
 
 
 def frames_of(path: str) -> list[np.ndarray]:
@@ -200,9 +205,11 @@ def aesthetic_head() -> torch.nn.Module:
 
 
 def main() -> None:
-    clip_path, source_path = sys.argv[1:3]
-    subject = sys.argv[3] if len(sys.argv) > 3 else None
-    reference_path = sys.argv[4] if len(sys.argv) > 4 else None
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    part = next((a.removeprefix("--part=") for a in sys.argv if a.startswith("--part=")), "")
+    clip_path, source_path = args[:2]
+    subject = args[2] if len(args) > 2 else None
+    reference_path = args[3] if len(args) > 3 else None
     frames = frames_of(clip_path)
     source = cv2.imread(source_path)
     if source is None:
@@ -215,7 +222,8 @@ def main() -> None:
     with torch.inference_mode():  # pooled output -> projection: get_*_features changed return type across versions
         inputs = processor(images=pictures, return_tensors="pt").to(DEVICE)
         emb = norm(model.visual_projection(model.vision_model(**inputs).pooler_output), dim=-1)
-        text = processor(text=HEAD_LABELS, return_tensors="pt", padding=True).to(DEVICE)
+        text = processor(text=part_labels(subject or "the subject", part or "head"), return_tensors="pt",
+                         padding=True).to(DEVICE)  # fmt: skip
         words = norm(model.text_projection(model.text_model(**text).pooler_output), dim=-1)
         heads = (model.logit_scale.exp() * emb[1:] @ words.T).softmax(-1)[:, 0]
         aesthetic, head_rise, drift = torch.stack([
@@ -226,8 +234,8 @@ def main() -> None:
     mags = flows(frames)
     mean_motion, peak_motion = motion(mags)
     scores = {
-        "regrowth": round(max(red_share(f) for f in frames) - red_share(frames[0]), 5),
-        "head": round(head_rise, 3),
+        "regrowth": round(max(red_share(f) for f in frames) - red_share(frames[0]), 5) if part else 0.0,
+        "head": round(head_rise, 3) if part else 0.0,
         "motion": round(mean_motion, 3),
         "peak_motion": round(peak_motion, 3),
         "drift": round(drift, 4),

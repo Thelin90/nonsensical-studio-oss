@@ -19,7 +19,7 @@ from nonsensical_studio.domain.stills.still_judge import STILL_CATEGORIES, verdi
 from nonsensical_studio.models.animation.verdict import Verdict
 
 CHECKLIST = """\
-1. head_regrowth: is there any head, beak, comb, wattle or eye on a subject that must be headless?
+1. head_regrowth: does a body part the notes say is missing appear again (any part of it, or its outline)?
 2. shape_change: compare FIRST and LAST: did the subject's body swell, stretch, grow taller, shrink or sink?
 3. limb_loss: does any person or animal lose, gain or melt a limb, hand or face (look at people near the camera)?
 4. intruder: do hands, people, objects or text appear that are not in the still?
