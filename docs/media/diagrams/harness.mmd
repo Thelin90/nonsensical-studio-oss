@@ -1,0 +1,14 @@
+flowchart TB
+  subgraph shots["Shot loop, per shot"]
+    C[check still] --> E{still ok?}
+    E -- no --> L[strategy ladder: edit, redraw from a look shot, best of seeds]
+    L --> C
+    E -- yes --> P[plan motion] --> A[animate + gate]
+  end
+  A --> R[render]
+  R --> S[review_short: one model, one look, one subject]
+  S -- finding re-opens a shot --> C
+  S -- passes --> O[owner review]
+  O -- "0:05 the ground explodes" --> D[diagnose: shot, clause, proposed rule]
+  D --> C
+  D --> K[learn: fitted checks, cases, lessons]

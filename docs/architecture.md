@@ -200,6 +200,28 @@ human reviews the result once, before it ships. Each run leaves the studio bette
 
 - **Ground truth stays human:** agent outcomes train and propose; only human labels score the evals.
 
+### The harness: work that moves into the loop
+
+A review of one Short (2026-12-26) found that the developer, not the agent, did the work that made the Short
+better: watching the render, tracing a defect to its cause, comparing shots, setting thresholds and choosing the next
+strategy. Each becomes part of the loop.
+
+![Two loops: shots, then the Short](media/diagrams/harness.png)
+
+| Done by hand | In the loop | Decided by |
+|---|---|---|
+| Watching the rendered Short, comparing shots | **The Short loop.** After render, `review_short` checks across shots: one model profile, one look, one subject; each finding re-opens its shot with the reason. Two passes at most. | measured, per shot |
+| Tracing "something explodes" to "a puff of dust" in the motion prompt | **Diagnose.** A defect at a time maps to its shot (timeline) and the clause that caused it; the clause becomes a proposed rule, checked against every past prompt and take. | rule vs past takes |
+| Choosing a strategy when a tool fails ("repaint did not change the look") | **Strategy ladder.** Each fault type has ordered strategies (look: edit, redraw from a look shot, best of seeds); a tool that does not move its measure moves the shot to the next rung. The owner is not asked. | the measure moved or not |
+| Setting a threshold from nine stills | **Checks are fitted, or report only.** Each check records the owner labels it was fitted on and its agreement with them; below the bar it reports and never blocks. A CLIP look check shipped with a hand-set threshold scored 0.77 between two stills in the same look. | owner labels |
+| Re-applying a rule learned later to old takes | **Provenance.** Each take records its model profile, still, prompt and rule version; a take made under older ones is stale. | code |
+| Owner notes by timestamp in chat | **Review by time.** `studio reject <topic> "0:05 the ground explodes" -c chaos` maps the time to the shot, writes the owner's label and starts the diagnosis. | owner |
+| Fixing research failures from dry runs | **Traces become cases.** A failed step's state becomes an `agent_cases.yaml` case (`by: agent`), so the fix is kept by `eval-agent`. | evals |
+| Fetching a model the measurements call for (VGG19 style features) | **Allowed.** Open, commercial-safe models only; the run reports what it fetched and why. | the facts |
+
+Build order: provenance and the strategy ladder (look first), then `review_short`, then diagnose and review by time,
+then fitted checks and traces to cases inside `studio learn`.
+
 ### The machine: research, production, publishing and analytics agents
 
 Four agents move each topic through `idea → researched → scripted → produced → awaiting_review → scheduled →

@@ -60,7 +60,7 @@ def allowed(s: ShotState) -> list[str]:
 
 # Gate reasons about how the subject looks (domain/animation/clip_quality.problems): a still edit can help. Motion
 # reasons (barely moves, too chaotic) come from the prompt, so only a new plan or another take can.
-LOOK_FAILURES = ("another look", "changed shape", "head appeared", "red shapes", "repainted", "drifted")
+LOOK_FAILURES = ("another look", "changed shape", "missing part", "head appeared", "red shapes", "repainted", "drifted")
 
 
 def look_failed(s: ShotState) -> bool:

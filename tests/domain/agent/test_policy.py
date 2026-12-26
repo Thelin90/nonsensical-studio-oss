@@ -62,3 +62,10 @@ def test_the_research_agent_lints_each_script_and_stops_after_three_rewrites():
     assert script_allowed(s) == ["finish"]
     s.history.append("5. package() -> error: OSError: disk full")
     assert script_allowed(s) == ["finish", "give_up"]
+
+
+def test_a_missing_part_coming_back_is_a_look_failure():
+    from nonsensical_studio.domain.agent.policy import ShotState, look_failed
+
+    s = ShotState(1, "line", history=["1. animate() -> the missing part appeared (CLIP 0.20)"])
+    assert look_failed(s)
