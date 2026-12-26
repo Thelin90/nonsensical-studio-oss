@@ -31,10 +31,6 @@ judge-stills topic *args:
     {{studio}} judge-stills "$@" 2>&1 | tee logs/{{topic}}-judge-stills.log
 
 # judge -> Qwen edit built from the judge's severe findings -> judge again; keeps an edit only if it helped
-fix-stills topic *args:
-    @mkdir -p logs
-    {{studio}} fix-stills "$@" 2>&1 | tee logs/{{topic}}-fix-stills.log
-
 shots topic *args:
     @mkdir -p logs
     {{studio}} shots {{topic}} {{args}} 2>&1 | tee logs/{{topic}}-shots.log

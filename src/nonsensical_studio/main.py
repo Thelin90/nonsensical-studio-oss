@@ -48,7 +48,6 @@ from nonsensical_studio.domain.render.transitions import frames_for, segment_sec
 from nonsensical_studio.domain.script.era import problems, unhedged
 from nonsensical_studio.domain.script.packaging import estimate_seconds, spoken
 from nonsensical_studio.domain.script.sentences import split_sentences
-from nonsensical_studio.domain.stills.still_fix import better, instruction, needs_reference
 from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD, flagged, learn_threshold
 from nonsensical_studio.domain.stills.still_judge import eval_still_judge
 from nonsensical_studio.domain.stills.subject import reference_shot, traits_text
@@ -288,50 +287,6 @@ def cmd_models(a: argparse.Namespace) -> None:
     for repo_id in a.repo_ids:
         snapshot = Path(snapshot_download(repo_id, local_files_only=True))
         print("\n".join(store_model(lake, repo_id, snapshot.name, snapshot, a.licence)))
-
-
-def _revert(still: Path, before: Path, shot: int, kind: str) -> Path:
-    """Keep the edited still aside in edits/ (never lose a generated picture) and put the one before it back."""
-    kept = before.with_name(f"{shot:02d}-{kind}-fix-{_now(STAMP)}.png")
-    shutil.copy(still, kept)
-    shutil.copy(before, still)
-    return kept
-
-
-def cmd_fix_stills(a: argparse.Namespace) -> None:
-    """Judge, edit the blocked still from the findings, judge again; keep an edit only when it removes problems."""
-    from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
-    from nonsensical_studio.application.stills.edit_shots import edit_shots
-    from nonsensical_studio.application.stills.judge_stills import judge_stills
-
-    repo = _project(a.project)
-    era, lines, judge = _require_era(repo), _lines(repo), _still_judge(repo)
-    editor = timed(QwenImageEdit(steps=a.steps), "qwen-image-edit", f"{a.steps}step")
-    cache = repo.root / "still_verdicts.json"
-    for shot in a.shots:
-        for round_ in range(1, a.rounds + 1):
-            still = repo.shot_path(shot)
-            _, v = judge_stills({shot: still}, lines, era, judge, cache)[shot]
-            if v.passed:
-                print(f"still {shot:02d}: passes the judge")
-                break
-            ref = _reference(repo, a.reference)
-            refs = (ref,) if needs_reference(v.reasons) and ref != repo.shot_path(shot) else ()
-            text = instruction(v.reasons, " (picture 2 shows how the subject must look)" if refs else "")
-            print(f"still {shot:02d} round {round_}: {','.join(v.categories)} -> edit: {text[:300]}")
-            before = repo.root / "edits" / f"{shot:02d}-before-fix.png"
-            shutil.copy(still, before)
-            edit_shots(repo, editor, [shot], text, a.seed + round_ - 1, True, refs)
-            try:
-                _, after = judge_stills({shot: still}, lines, era, judge, cache)[shot]
-            except Exception:  # an unjudged edit never stays in place
-                _revert(still, before, shot, "unjudged")
-                raise
-            if better(v.categories, after.categories):
-                print(f"  kept: {','.join(after.categories) or 'passes'}")
-            else:
-                kept = _revert(still, before, shot, "rejected")
-                print(f"  reverted (edit gave {','.join(after.categories) or 'nothing'}; kept as {kept.name})")
 
 
 def cmd_shots(a: argparse.Namespace) -> None:
@@ -1241,9 +1196,6 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
     ("models", cmd_models, False, "model weights in our S3 bucket (VersityGW): store from the HF cache, list",
      [o("action", choices=("store", "list")), o("repo_ids", nargs="*"),
       o("--licence", default="", help="the model card's licence id, e.g. apache-2.0")]),
-    ("fix-stills", cmd_fix_stills, True, "judge -> Qwen edit from the judge's findings -> judge again",
-     [SHOTS1, o("--rounds", type=int, default=2), o("--reference", default="", help=REF_HELP),
-      o("--steps", type=int, default=8), o("--seed", type=int, default=1)]),
     ("shots", cmd_shots, True, "generate pictures",
      [o("--hook-tries", type=int, default=3, help="versions of the opening shot to pick from"),
       o("--only", type=int, nargs="+", help="shot numbers to make alternatives for"),

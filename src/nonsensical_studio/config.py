@@ -39,10 +39,6 @@ Shows well as still paintings: clear scenes, animals, crowds, ships, buildings, 
 Does not fit: gore or atrocities, modern politics or living people, conspiracy theories, sexual content,
 anything that needs real footage or photos to make sense, topics too complex for 30 seconds."""
 
-VOICE_MODEL = "mlx-community/Kokoro-82M-bf16"
-VOICE_NAME = "bm_lewis"
-VOICE_LANG = "b"
-VOICE_SPEED = 1.05
 # Narrator: Chatterbox cloned from a clean recording of YOUR OWN voice (or one you have consent to clone),
 # saved as research/voices/owner_ref.wav (git-ignored).
 # Picked by ear on 2026-12-13 over the bm_lewis clone: "makes it very unique". Real human voice also helps authenticity.
