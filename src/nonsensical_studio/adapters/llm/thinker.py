@@ -20,7 +20,7 @@ def lessons(claude_md: Path) -> str:
 class Thinker:
     def __init__(self, claude_md: Path, notes: str = "", rules: list[str] | None = None) -> None:
         self.claude_md = claude_md
-        self.notes = notes  # project rules (judge.txt), e.g. "Mike is HEADLESS"
+        self.notes = notes  # project rules (judge.txt)
         self.rules = rules or []  # role "thinker" lessons from knowledge/lessons.yaml (domain.llm.context.role_rules)
 
     def plan(self, still: Path, line: str, current: str, complaint: str = "") -> dict[str, Any]:

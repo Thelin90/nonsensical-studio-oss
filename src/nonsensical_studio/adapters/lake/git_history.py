@@ -8,13 +8,11 @@ from pathlib import Path
 
 def file_versions(repo: Path, rel: str) -> list[tuple[str, str]]:
     """(commit time ISO, file text) for every commit that changed `rel`, oldest first."""
-    log = subprocess.run(
-        ["git", "-C", str(repo), "log", "--format=%H %cI", "--", rel], capture_output=True, text=True, check=False
-    ).stdout.split("\n")
+    git = ["git", "-C", str(repo)]
+    log = subprocess.run([*git, "log", "--format=%H %cI", "--", rel], capture_output=True, text=True).stdout.split()
     out = []
-    for line in reversed([x for x in log if x.strip()]):
-        sha, when = line.split(" ", 1)
-        show = subprocess.run(["git", "-C", str(repo), "show", f"{sha}:{rel}"], capture_output=True, text=True)
+    for sha, when in reversed(list(zip(log[::2], log[1::2], strict=True))):
+        show = subprocess.run([*git, "show", f"{sha}:{rel}"], capture_output=True, text=True)
         if show.returncode == 0:
             out.append((when[:19], show.stdout))
     return out

@@ -1,11 +1,5 @@
-"""The one LLM client: an open-weight model on a local or hosted server.
-
-On the Mac that is Ollama (`ollama serve`, default http://localhost:11434) with Qwen3-VL-8B, through its own
-/api/chat: only that API takes a context size, and Ollama's default of 4,096 tokens cut the judge's answer off
-mid-JSON (the prompt alone is about 3,700). On a GPU host it is vLLM's OpenAI-compatible API: set LLM_API=openai,
-LLM_ENDPOINT, LLM_MODEL and (if the server needs one) LLM_API_KEY. A JSON Schema, when given, forces the answer's
-shape.
-"""
+"""The one LLM client: an open-weight model through Ollama's /api/chat (the only API that takes a context size) or
+an OpenAI-compatible server (LLM_API=openai, LLM_ENDPOINT, LLM_MODEL, LLM_API_KEY). A JSON Schema forces the shape."""
 
 import base64
 import json
@@ -20,20 +14,15 @@ from nonsensical_studio.config import LLM_API, LLM_CONTEXT, LLM_ENDPOINT, LLM_MO
 from nonsensical_studio.domain.llm.judge_schema import salvage_issues
 
 MAX_ANSWER = 3000  # tokens
+Schema = dict[str, Any]
 
 
 def model() -> str:
     return os.environ.get("LLM_MODEL", LLM_MODEL)
 
 
-def ask_json(
-    prompt: str,
-    images: list[Path] | tuple[Path, ...] = (),
-    kind: str = "",
-    schema: dict[str, Any] | None = None,
-    timeout: int = 900,
-    answer_tokens: int = MAX_ANSWER,
-) -> Any:
+def ask_json(prompt: str, images: list[Path] | tuple[Path, ...] = (), kind: str = "", schema: Schema | None = None,
+             timeout: int = 900, answer_tokens: int = MAX_ANSWER) -> Any:  # fmt: skip
     """One request; the images are attached in order ("attached image 1", "2", ...). Traced (adapters/llm/trace.py)."""
     from nonsensical_studio.adapters.llm.trace import traced
 
@@ -45,17 +34,10 @@ def chat_payload(
     name: str, prompt: str, images: list[bytes], schema: dict[str, Any] | None, answer_tokens: int = MAX_ANSWER
 ) -> dict[str, Any]:
     """An OpenAI-style chat request: the images first, then the prompt; a schema forces the JSON shape."""
-    content: list[dict[str, Any]] = [
-        {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(b).decode()}}
-        for b in images
-    ]
-    content.append({"type": "text", "text": prompt})
-    payload: dict[str, Any] = {
-        "model": name,
-        "messages": [{"role": "user", "content": content}],
-        "temperature": 0.0,
-        "max_tokens": answer_tokens,
-    }
+    urls = ["data:image/png;base64," + base64.b64encode(b).decode() for b in images]
+    content = [{"type": "image_url", "image_url": {"url": u}} for u in urls] + [{"type": "text", "text": prompt}]
+    payload: dict[str, Any] = {"model": name, "messages": [{"role": "user", "content": content}], "temperature": 0.0,
+                               "max_tokens": answer_tokens}  # fmt: skip
     if schema is not None:
         payload["response_format"] = {
             "type": "json_schema",
@@ -120,8 +102,7 @@ def parse_answer(text: str) -> Any:
 
 
 def loads_lenient(raw: str) -> Any:
-    """Qwen sometimes drops the comma between two fields (Stubby, 2026-12-14: the still-judge eval crashed on
-    'Expecting , delimiter'). Add missing commas between a value and the next key, then parse."""
+    """JSON, adding a comma the model dropped between a value and the next key."""
     try:
         return json.loads(raw)
     except json.JSONDecodeError:

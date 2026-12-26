@@ -16,11 +16,7 @@ RETRIES = 4
 
 
 class WikipediaPageviews:
-    """Free, official Wikimedia page-view counts as a measure of public interest.
-
-    Rate limits are handled by backing off; if a page still can't be read, the topic's
-    interest is reported as unknown (0 views, flat trend) rather than stopping the research.
-    """
+    """Wikimedia page views as public interest; backs off on rate limits, unknown interest is (0 views, flat)."""
 
     def __init__(self) -> None:
         self._last_call = 0.0

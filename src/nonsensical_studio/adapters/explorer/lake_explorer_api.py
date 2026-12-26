@@ -8,6 +8,8 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +29,7 @@ from nonsensical_studio.application.explorer.compare_shorts import (
 from nonsensical_studio.application.explorer.compare_shorts import projects as short_projects
 from nonsensical_studio.application.explorer.explore_corpus import embedding_map, facets, grains
 from nonsensical_studio.application.explorer.inspect_entity import inspect, resolve
+from nonsensical_studio.domain.animation.takes import CATEGORIES
 from nonsensical_studio.ports import LakeQuery
 
 PAGE = Path(__file__).with_name("lake_explorer.html")
@@ -60,6 +63,19 @@ class Corpus(BaseModel):
     search: str | None = None
 
 
+def _plain(value: Any) -> Any:
+    """JSON-safe: dates, paths and numpy values as strings."""
+    return json.loads(json.dumps(value, default=str))
+
+
+@contextmanager
+def _bad_request(code: int = 400) -> Iterator[None]:
+    try:
+        yield
+    except ValueError as e:
+        raise HTTPException(code, str(e)) from e
+
+
 def saved_queries(files: list[Path]) -> list[dict[str, str]]:
     """queries/*.sql; the first line '-- title' names it."""
     out = []
@@ -74,21 +90,15 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
     app = FastAPI(title="Lake explorer")
     jobs = Jobs()
 
-    # ---------- asynchronous request-reply: submit -> 202 + job id; poll GET or subscribe to events ----------
     def accepted(job: dict[str, Any]) -> JSONResponse:
+        """Asynchronous request-reply: 202 + job id; poll the status URL or subscribe to its events."""
         url = f"/api/jobs/{job['id']}"
-        return JSONResponse(
-            {"id": job["id"], "status": job["status"], "status_url": url, "events_url": url + "/events"},
-            status_code=202,
-            headers={"Location": url},
-        )
+        body = {"id": job["id"], "status": job["status"], "status_url": url, "events_url": url + "/events"}
+        return JSONResponse(body, status_code=202, headers={"Location": url})
 
     @app.post("/api/jobs/query", status_code=202)
     def submit_query(body: Sql) -> JSONResponse:
-        def work(progress: Any) -> Any:
-            return json.loads(json.dumps(q.query(body.sql), default=str))
-
-        return accepted(jobs.submit("query", {"sql": body.sql}, work))
+        return accepted(jobs.submit("query", {"sql": body.sql}, lambda progress: _plain(q.query(body.sql))))
 
     @app.post("/api/jobs/lake", status_code=202)
     def submit_lake() -> JSONResponse:
@@ -97,15 +107,9 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
             raise HTTPException(409, "a lake build is already running")
 
         def work(progress: Any) -> Any:
-            proc = subprocess.Popen(
-                [sys.executable, "-m", "nonsensical_studio", "lake"],
-                cwd=root or Path.cwd(),
-                env=os.environ.copy(),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                preexec_fn=lambda: os.nice(19),
-            )
+            proc = subprocess.Popen([sys.executable, "-m", "nonsensical_studio", "lake"], cwd=root or Path.cwd(),
+                                    env=os.environ.copy(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                    preexec_fn=lambda: os.nice(19))  # fmt: skip
             assert proc.stdout is not None
             lines = []
             for line in proc.stdout:
@@ -149,8 +153,7 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
     @app.get("/api/jobs/{job_id}")
     def job_status(job_id: str) -> dict[str, Any]:
-        job = jobs.get(job_id)
-        if job is None:
+        if (job := jobs.get(job_id)) is None:
             raise HTTPException(404, "unknown job")
         return job
 
@@ -192,8 +195,7 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
     @app.get("/api/table/{schema}/{table}")
     def table(schema: str, table: str) -> dict[str, Any]:
-        names = {(t["schema"], t["table"]) for t in q.catalog()}
-        if (schema, table) not in names:
+        if (schema, table) not in {(t["schema"], t["table"]) for t in q.catalog()}:
             raise HTTPException(404, "no such table")
         count = q.query(f"SELECT count(*) FROM {schema}.{table}")["rows"][0][0]
         sample = q.query(f"SELECT * FROM {schema}.{table} LIMIT 50")
@@ -205,22 +207,18 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
     @app.post("/api/query")
     def run(body: Sql) -> dict[str, Any]:
-        try:
+        with _bad_request():
             result = q.query(body.sql)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
         HISTORY.parent.mkdir(parents=True, exist_ok=True)
         with HISTORY.open("a") as f:
             f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "sql": body.sql, "rows": len(result["rows"]),
                                 "ms": result["ms"]}) + "\n")  # fmt: skip
-        return json.loads(json.dumps(result, default=str))
+        return _plain(result)
 
     @app.post("/api/corpus")
     def corpus(body: Corpus) -> dict[str, Any]:
-        try:
-            return json.loads(json.dumps(facets(q, body.level, body.filters), default=str))
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
+        with _bad_request():
+            return _plain(facets(q, body.level, body.filters))
 
     @app.get("/api/grains")
     def list_grains() -> list[str]:
@@ -228,18 +226,15 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
     @app.post("/api/map")
     def map_(body: Corpus) -> dict[str, Any]:
-        try:
-            return json.loads(json.dumps(embedding_map(q, body.level, body.filters, body.search), default=str))
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
+        with _bad_request():
+            return _plain(embedding_map(q, body.level, body.filters, body.search))
 
     def _project(name: str) -> Path:
         if projects is None or "/" in name or name.startswith("."):
             raise HTTPException(404, "unknown project")
-        path = projects / name
-        if not (path / "takes" / "manifest.jsonl").exists():
+        if not (projects / name / "takes" / "manifest.jsonl").exists():
             raise HTTPException(404, "unknown project")
-        return path
+        return projects / name
 
     @app.get("/api/shorts")
     def list_shorts() -> list[str]:
@@ -247,15 +242,13 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
     @app.get("/api/shorts/{project}")
     def shorts(project: str) -> dict[str, Any]:
-        return json.loads(json.dumps(compare(q, _project(project)), default=str))
+        return _plain(compare(q, _project(project)))
 
     render_lock = threading.Lock()
 
     def _version(path: Path, version: str) -> tuple[dict[int, str], Path]:
-        try:
+        with _bad_request(404):
             lineup = lineup_of(path, version)
-        except ValueError as e:
-            raise HTTPException(404, str(e)) from e
         return lineup, version_file(path, version, lineup)
 
     def _timeline(path: Path, lineup: dict[int, str], out: Path) -> list[dict[str, Any]]:
@@ -290,8 +283,6 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
     @app.get("/api/shorts/{project}/review")
     def review_state(project: str, version: str = "current") -> dict[str, Any]:
-        from nonsensical_studio.domain.animation.takes import CATEGORIES
-
         path = _project(project)
         lineup, out = _version(path, version)
         state = {"version": version, "render": f"versions/{out.name}", "notes": notes(path),
@@ -311,8 +302,6 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
     @app.post("/api/shorts/{project}/review")
     def add_note(project: str, body: Note) -> dict[str, Any]:
         """The owner's timed note: labels the take on screen at that time in this version (as `just review`)."""
-        from nonsensical_studio.domain.animation.takes import CATEGORIES
-
         if body.category not in CATEGORIES:
             raise HTTPException(400, f"unknown category {body.category}")
         path = _project(project)
@@ -321,18 +310,14 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
             raise HTTPException(400, "render this version first")
         shots = _timeline(path, lineup, out)
         shot = next((s for s in shots if s["start"] <= body.at < s["end"]), shots[-1])
-        try:
+        with _bad_request():
             return review(path, Path("versions") / out.name, body.at, shot, body.note.strip(), body.category)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
 
     @app.post("/api/shorts/{project}/choose")
     def choose_short(project: str, body: Choice) -> dict[str, Any]:
         """The only write: the owner's choice goes to the project's clips/ and manifest, never to the lake."""
-        try:
+        with _bad_request():
             changed = choose(_project(project), body.lineup, body.source)
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from e
         return {"changed": changed, "note": "Run `just lake` to bring the lake up to date."}
 
     @app.get("/api/history")
@@ -346,15 +331,14 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
     @app.get("/api/entity/{ident:path}")
     def entity(ident: str) -> dict[str, Any]:
-        return json.loads(json.dumps(inspect(q, ident), default=str))
+        return _plain(inspect(q, ident))
 
     @app.get("/media/{ident:path}")
     def media(ident: str) -> FileResponse:
         """A lake file by key (raw/..., processed/...) or by media id; Range requests work, so video can seek."""
         key = ident
         if not ident.startswith(("raw/", "processed/")):
-            row = resolve(q, ident)
-            if not row:
+            if not (row := resolve(q, ident)):
                 raise HTTPException(404, "unknown media")
             key = row["object_key"]
         try:

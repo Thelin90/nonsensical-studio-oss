@@ -1,11 +1,5 @@
-"""CLIP ViT-L/14 embeddings for the lake's search table (docs/data-lake.md, "Explore and query").
-
-Runs in the video-gen venv (the studio never imports torch). Text and images share one 768-dim space, so text finds
-images. Two modes, both JSON lines on stdin/stdout:
-  batch:  {"text": "..."} or {"image": "/path.webp"} per line in, {"embedding": [...]} per line out, then exit
-  serve:  `--serve`, text only, one request per line, stays up (the explorer's embed() SQL function)
-Vectors are L2-normalised, so cosine distance is 1 - dot product.
-"""
+"""CLIP ViT-L/14 embeddings for the lake's search table; runs in the video-gen venv. JSON lines in and out:
+{"text"} or {"image"} -> {"embedding"} (L2-normalised), then exit; `--serve` stays up for text (the explorer)."""
 
 import json
 import sys
