@@ -5,17 +5,8 @@ from typing import Any
 
 from nonsensical_studio.models.animation.verdict import Verdict
 
-STILL_CATEGORIES = (
-    "good",
-    "caption_mismatch",
-    "period_wrong",
-    "wrong_place",
-    "wrong_person",
-    "wrong_subject",
-    "too_clean",
-    "fused_figures",
-    "fake_signature",
-)
+STILL_CATEGORIES = ("good", "caption_mismatch", "period_wrong", "wrong_place", "wrong_person", "wrong_subject",
+                    "too_clean", "fused_figures", "fake_signature")  # fmt: skip
 SEVERE = 3
 
 
@@ -41,10 +32,5 @@ def eval_still_judge(labels: list[dict[str, Any]], verdicts: dict[str, Verdict])
         rows.append({**label, "blocked": not v.passed, "ok": (not v.passed) == bad, "judge": v.reasons})
     faults = [r for r in rows if r["category"] != "good"]
     goods = [r for r in rows if r["category"] == "good"]
-    return {
-        "rows": rows,
-        "caught": sum(r["blocked"] for r in faults),
-        "faults": len(faults),
-        "false_alarms": sum(r["blocked"] for r in goods),
-        "goods": len(goods),
-    }
+    return {"rows": rows, "caught": sum(r["blocked"] for r in faults), "faults": len(faults),
+            "false_alarms": sum(r["blocked"] for r in goods), "goods": len(goods)}  # fmt: skip

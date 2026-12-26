@@ -83,12 +83,10 @@ def load_hf_token() -> str | None:
     if token := os.environ.get("HF_TOKEN"):
         return token
     zshrc = Path.home() / ".zshrc"
-    if zshrc.exists():
-        for line in zshrc.read_text().splitlines():
-            m = re.match(r"\s*(?:export\s+)?HF_TOKEN=['\"]?([^'\"\s]+)", line)
-            if m:
-                return m.group(1)
-    return None
+    found = re.search(
+        r"^\s*(?:export\s+)?HF_TOKEN=['\"]?([^'\"\s]+)", zshrc.read_text() if zshrc.exists() else "", re.M
+    )
+    return found.group(1) if found else None
 
 
 def tool_env() -> dict[str, str]:
@@ -104,55 +102,22 @@ ACE_STEP_DIR = Path.home() / "code" / "ace-step"
 
 # Wan animation profiles (`animate --profile`); chosen by the inference A/B (docs/inference-ab.md).
 # base = today's quality reference; fastwan = FastVideo's DMD-distilled TI2V-5B (Apache 2.0), 3 steps, no CFG.
+_FAST: dict[str, object] = {"guidance": 1.0, "cache": 0.0, "width": 704, "height": 1280}
+# A14B Q4 GGUF + Lightning 4-step I2V LoRA at 480x832, 16 fps -> upscaled to 704x1280 and interpolated to 24
+_A14B: dict[str, object] = {"model": "a14b", "steps": 4, **_FAST, "width": 480, "height": 832, "fps": 16}
+# 576x1024: sharper (+35%) and steadier hands, ~15 min a take (docs/inference-ab.md, 2026-12-25)
+_A14B_576 = {**_A14B, "width": 576, "height": 1024}
+# FastWan started from the still noised to t=757 (2 DMD steps): keeps the painting and the subject
+_ANCHOR: dict[str, object] = {"model": "fastwan", "steps": 2, **_FAST, "anchor": 757}
 ANIMATE_PROFILES: dict[str, dict[str, object]] = {
     "base": {"model": "base", "steps": 40, "guidance": 5.0, "cache": 0.05, "width": 704, "height": 1280},
-    # A14B Q4 GGUF + Lightning 4-step I2V LoRA at 480x832, 16 fps -> upscaled to 704x1280 and interpolated to 24
-    "a14b": {"model": "a14b", "steps": 4, "guidance": 1.0, "cache": 0.0, "width": 480, "height": 832, "fps": 16},
-    # the same at 576x1024: sharper (+35%) and steadier hands, ~15 min a take (docs/inference-ab.md, 2026-12-25)
-    "a14b-576": {"model": "a14b", "steps": 4, "guidance": 1.0, "cache": 0.0, "width": 576, "height": 1024, "fps": 16},
-    # the same with one expert in memory at a time (~10 GB of weights instead of ~19): to A/B against a14b-576
-    "a14b-576-1x": {
-        "model": "a14b",
-        "steps": 4,
-        "guidance": 1.0,
-        "cache": 0.0,
-        "width": 576,
-        "height": 1024,
-        "fps": 16,
-        "one_expert": True,
-    },
-    "fastwan": {"model": "fastwan", "steps": 3, "guidance": 1.0, "cache": 0.0, "width": 704, "height": 1280},
-    # FastWan started from the still noised to t=757 (2 DMD steps): keeps the painting and the subject (owner wants
-    # FastWan's speed for longer videos, but plain FastWan repainted Stubby into another dog)
-    "fastwan-anchor": {
-        "model": "fastwan",
-        "steps": 2,
-        "guidance": 1.0,
-        "cache": 0.0,
-        "width": 704,
-        "height": 1280,
-        "anchor": 757,
-    },
-    # same, but the start latent is the still VAE-encoded as a frozen clip ("frame" repeat still repainted: restyle 22)
-    "fastwan-anchor-video": {
-        "model": "fastwan",
-        "steps": 2,
-        "guidance": 1.0,
-        "cache": 0.0,
-        "width": 704,
-        "height": 1280,
-        "anchor": 757,
-        "anchor_mode": "video",
-    },
+    "a14b": _A14B,
+    "a14b-576": _A14B_576,
+    "a14b-576-1x": {**_A14B_576, "one_expert": True},  # one expert in memory (~10 GB of weights instead of ~19)
+    "fastwan": {"model": "fastwan", "steps": 3, **_FAST},
+    "fastwan-anchor": _ANCHOR,
+    # start latent = the still VAE-encoded as a frozen clip ("frame" repeat still repainted: restyle 22)
+    "fastwan-anchor-video": {**_ANCHOR, "anchor_mode": "video"},
     # one DMD step from the frozen-clip latent noised only to t=522: the least the model can repaint
-    "fastwan-anchor-low": {
-        "model": "fastwan",
-        "steps": 1,
-        "guidance": 1.0,
-        "cache": 0.0,
-        "width": 704,
-        "height": 1280,
-        "anchor": 522,
-        "anchor_mode": "video",
-    },
+    "fastwan-anchor-low": {**_ANCHOR, "steps": 1, "anchor": 522, "anchor_mode": "video"},
 }

@@ -9,8 +9,7 @@ import numpy as np
 
 Row = dict[str, Any]
 SEED = 7
-PERPLEXITY, ITERATIONS, K_MAX = 30.0, 750, 12
-K_MIN = 3
+PERPLEXITY, ITERATIONS, K_MIN, K_MAX = 30.0, 750, 3, 12
 PARAMS = {"method": "tsne", "perplexity": PERPLEXITY, "iterations": ITERATIONS, "cluster_on": "layout",
           "k_min": K_MIN, "k_max": K_MAX, "seed": SEED}  # fmt: skip
 
@@ -148,18 +147,8 @@ def build_map(rows: list[Row], names: list[Row]) -> list[Row]:
                 label = part[int(members[(x[members] @ centre).argmax()])]["text"]
             for i in members:
                 r = part[int(i)]
-                out.append(
-                    {
-                        "ref_id": r["ref_id"],
-                        "ref_kind": r["ref_kind"],
-                        "uri": r.get("uri"),
-                        "text": r.get("text"),
-                        "modality": modality,
-                        "x": round(float(xy[i, 0]), 5),
-                        "y": round(float(xy[i, 1]), 5),
-                        "cluster": int(j),
-                        "cluster_size": len(members),
-                        "cluster_label": (label or "")[:120],
-                    }
-                )
+                out.append({"ref_id": r["ref_id"], "ref_kind": r["ref_kind"], "uri": r.get("uri"),
+                            "text": r.get("text"), "modality": modality, "x": round(float(xy[i, 0]), 5),
+                            "y": round(float(xy[i, 1]), 5), "cluster": int(j), "cluster_size": len(members),
+                            "cluster_label": (label or "")[:120]})  # fmt: skip
     return out

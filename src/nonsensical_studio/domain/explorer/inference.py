@@ -2,6 +2,7 @@
 for which project and shot; elapsed time parsing; and an estimate from past timings."""
 
 import re
+from datetime import datetime
 from statistics import median
 from typing import Any
 
@@ -121,11 +122,9 @@ def _gate_words(problems: list[str]) -> list[str]:
 
 def verdict(take: Row) -> Row:
     """One plain verdict per take: the owner's label first, then the judge, then the gate."""
-    label = take.get("label")
-    if label and label != "good":
-        return {"ok": False, "by": "you", "text": CATEGORY_WORDS.get(label, label)}
-    if label == "good":
-        return {"ok": True, "by": "you", "text": "you marked it good"}
+    if label := take.get("label"):
+        good = label == "good"
+        return {"ok": good, "by": "you", "text": "you marked it good" if good else CATEGORY_WORDS.get(label, label)}
     if take.get("judge") is False:
         cats = [CATEGORY_WORDS.get(c, c.replace("_", " ")) for c in take.get("judge_categories") or []]
         return {"ok": False, "by": "judge", "text": "; ".join(cats) or "the judge failed it"}
@@ -139,17 +138,18 @@ def verdict(take: Row) -> Row:
     return {"ok": None, "by": None, "text": "not checked yet"}
 
 
-def job_progress(args: str, takes: list[Row], step: str | None) -> Row:
-    """`animate <project> 9 --candidates 3` + the takes made since the job started -> shots, take n of N, chips."""
+def _plan(args: str) -> tuple[list[int], int]:
+    """(shots, takes per shot) from `animate <project> 9 --candidates 3`; shots come before the options."""
     words = args.split()
-    shots = []
-    for w in words[1:]:
-        if w.startswith("--"):
-            break  # shots come before the options
-        if w.isdigit():
-            shots.append(int(w))
+    opts = next((i for i, w in enumerate(words[1:], 1) if w.startswith("--")), len(words))
     flag = words.index("--candidates") if "--candidates" in words else -1
     per_shot = int(words[flag + 1]) if 0 <= flag < len(words) - 1 and words[flag + 1].isdigit() else 3
+    return [int(w) for w in words[1:opts] if w.isdigit()], per_shot
+
+
+def job_progress(args: str, takes: list[Row], step: str | None) -> Row:
+    """`animate <project> 9 --candidates 3` + the takes made since the job started -> shots, take n of N, chips."""
+    shots, per_shot = _plan(args)
     total = per_shot * max(1, len(shots))
     chips = [{"state": "done", **verdict(t)} for t in takes]
     if step and len(chips) < total:
@@ -159,15 +159,11 @@ def job_progress(args: str, takes: list[Row], step: str | None) -> Row:
 
 
 def memory_level(used_gb: float | None, total_gb: float | None) -> str:
-    if not used_gb or not total_gb:
-        return "ok"
-    share = used_gb / total_gb
+    share = used_gb / total_gb if used_gb and total_gb else 0
     return "full" if share > 0.95 else "tight" if share > 0.8 else "ok"
 
 
 def _clock(ts: float) -> str:
-    from datetime import datetime
-
     return datetime.fromtimestamp(ts).strftime("%H:%M")
 
 
@@ -179,9 +175,9 @@ def _minutes(seconds: int) -> str:
 def headline(job: Row | None, last_take: Row | None, now: float) -> str:
     """The one sentence at the top of the Jobs tab."""
     if job is None:
-        if last_take is None:
-            return "Nothing is running."
-        return f"Nothing is running. The last take finished at {_clock(last_take['finished'])}."
+        return "Nothing is running." + (
+            f" The last take finished at {_clock(last_take['finished'])}." if last_take else ""
+        )
     what = job["what"].replace("studio: ", "")
     verb = {"animate": "Animating", "make": "Making", "lake": "Building the lake", "render": "Rendering"}.get(
         what, what
@@ -192,15 +188,10 @@ def headline(job: Row | None, last_take: Row | None, now: float) -> str:
         f" of {job['project'].replace('-', ' ')}" if job.get("project") else ""
     )
     take = f": take {p['take']} of {p['of']}" if p.get("of") else ""
-    est = job.get("estimate")
-    when = ""
-    if est:
-        left = est["left"]
-        when = (
-            f", about {_minutes(left)} left (done around {_clock(now + left)})"
-            if left
-            else ", taking longer than usual"
-        )
+    est = job.get("estimate") or {}
+    left = est.get("left")
+    when = f", about {_minutes(left)} left (done around {_clock(now + left)})" if left else ""
+    when = when or (", taking longer than usual" if est else "")
     return f"{verb}{target}{take}{when}."
 
 
@@ -210,9 +201,7 @@ def job_dag(args: str, takes: list[Row], picks: list[int], running: Row | None, 
     "claude", "shot": int | None} for the worker running now. Each step: {label, state, gpu, note}, state one of
     done, failed, running, waiting, skipped."""
     plan = job_progress(args, [], None)
-    words = args.split()
-    flag = words.index("--candidates") if "--candidates" in words else -1
-    per_shot = int(words[flag + 1]) if 0 <= flag < len(words) - 1 and words[flag + 1].isdigit() else 3
+    per_shot = _plan(args)[1]
     kind = (running or {}).get("kind")
     check = "done" if eval_done else "running" if kind == "claude" else "waiting"
     pre = [

@@ -5,6 +5,7 @@ the manifest's pick events in order rebuilds every short we effectively had. The
 picks (gate + judge, no eyes). The owner's choices are the reference; agreement per version, over time, shows
 whether the harness is getting closer to the owner."""
 
+from datetime import datetime
 from typing import Any
 
 Row = dict[str, Any]
@@ -14,8 +15,6 @@ OWNER = "owner-by-eye"
 
 
 def _seconds(iso: str | None) -> float | None:
-    from datetime import datetime
-
     return datetime.fromisoformat(iso).timestamp() if iso else None
 
 
@@ -32,15 +31,8 @@ def versions(picks: list[Row]) -> list[Row]:
             return
         for p in group:
             lineup[p["shot"]] = p["clip"]
-        out.append(
-            {
-                "id": f"v{len(out) + 1}",
-                "by": group[0]["by"],
-                "when": group[-1]["when"],
-                "changed": sorted({p["shot"] for p in group}),
-                "lineup": dict(lineup),
-            }
-        )
+        out.append({"id": f"v{len(out) + 1}", "by": group[0]["by"], "when": group[-1]["when"],
+                    "changed": sorted({p["shot"] for p in group}), "lineup": dict(lineup)})  # fmt: skip
 
     for p in picks:
         last = group[-1] if group else None
@@ -60,20 +52,12 @@ def versions(picks: list[Row]) -> list[Row]:
 
 def harness_lineup(picks: list[Row]) -> dict[int, str]:
     """What the harness alone would ship: each shot's latest pick made by the job itself."""
-    lineup: dict[int, str] = {}
-    for p in picks:
-        if p["by"] == HARNESS:
-            lineup[p["shot"]] = p["clip"]
-    return lineup
+    return {p["shot"]: p["clip"] for p in picks if p["by"] == HARNESS}
 
 
 def owner_choices(picks: list[Row]) -> dict[int, str]:
     """The owner's reference: each shot's latest pick made by the owner."""
-    lineup: dict[int, str] = {}
-    for p in picks:
-        if p["by"] == OWNER:
-            lineup[p["shot"]] = p["clip"]
-    return lineup
+    return {p["shot"]: p["clip"] for p in picks if p["by"] == OWNER}
 
 
 def agreement(lineup: dict[int, str], reference: dict[int, str]) -> Row:
@@ -85,8 +69,4 @@ def agreement(lineup: dict[int, str], reference: dict[int, str]) -> Row:
 
 def preference_pairs(lineup: dict[int, str], chosen: dict[int, str]) -> list[Row]:
     """One pair per shot where the owner chose differently from the lineup: preferred take vs the rejected one."""
-    return [
-        {"shot": s, "chosen": chosen[s], "rejected": lineup[s]}
-        for s in sorted(chosen)
-        if s in lineup and lineup[s] != chosen[s]
-    ]
+    return [{"shot": s, "chosen": c, "rejected": lineup[s]} for s, c in sorted(chosen.items()) if lineup.get(s, c) != c]

@@ -19,28 +19,8 @@ def merge_split_numbers(words: list[Word]) -> list[Word]:
     return out
 
 
-_ONES = [
-    "zero",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-    "thirteen",
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "seventeen",
-    "eighteen",
-    "nineteen",
-]
+_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]  # fmt: skip
 _TENS = ["_", "_", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
 
 
@@ -57,9 +37,7 @@ def year_words(year: int) -> str:
     The voice model reads digits ambiguously (the owner heard "1917" as "1970"), so years are spoken as words.
     """
     high, low = divmod(year, 100)
-    if low == 0:
-        return f"{_two_digits(high)} hundred"
-    return f"{_two_digits(high)} {'oh ' + _ONES[low] if low < 10 else _two_digits(low)}"
+    return f"{_two_digits(high)} {'hundred' if low == 0 else 'oh ' + _ONES[low] if low < 10 else _two_digits(low)}"
 
 
 _YEAR = re.compile(r"\b(1[0-9]{3})\b")

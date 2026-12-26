@@ -1,11 +1,6 @@
 """Context windows for the thinker and the judge (docs/data-lake.md, "A context window is built").
 
-Four ways a long context fails, and the fix each function here applies:
-  poisoning   -> validate: only confirmed (owner) labels become examples
-  distraction -> compact: a shot's history is one summary line, not every retry
-  confusion   -> curate: only lessons whose tags match the shot, capped
-  clash       -> prune: only current versions reach the window (the feature store is SCD1)
-"""
+Only active lessons for the role reach a window, and a shot's history is one summary line, not every retry."""
 
 import hashlib
 import json
@@ -14,10 +9,6 @@ from collections import Counter
 from typing import Any
 
 Row = dict[str, Any]
-
-MAX_LESSONS = 8
-MAX_LESSON_CHARS = 1500
-MAX_BAD, MAX_GOOD = 2, 1
 
 # tag -> words in the narration line, the motion prompt, the checks or the project rules that signal it
 TAG_WORDS = {
@@ -38,50 +29,20 @@ def shot_tags(*texts: str) -> list[str]:
     return sorted(tag for tag, pattern in TAG_WORDS.items() if re.search(pattern, blob))
 
 
-def select_lessons(lessons: list[Row], tags: list[str], role: str) -> list[Row]:
-    """Curate: active lessons for this role; untagged (global) lessons first, then by tag overlap; capped."""
-    mine = [x for x in lessons if x.get("status", "active") == "active" and role in x.get("roles", [])]
-    scored = [(len(set(x.get("tags", [])) & set(tags)), x) for x in mine]
-    picked = [x for n, x in scored if not x.get("tags")] + [
-        x for n, x in sorted(scored, key=lambda p: -p[0]) if x.get("tags") and n > 0
-    ]
-    out: list[Row] = []
-    chars = 0
-    for lesson in picked:
-        size = len(lesson["rule"])
-        if len(out) >= MAX_LESSONS or chars + size > MAX_LESSON_CHARS:
-            break
-        out.append(lesson)
-        chars += size
-    return out
+def _active(lessons: list[Row], role: str) -> list[Row]:
+    return [x for x in lessons if x.get("status", "active") == "active" and role in x.get("roles", [])]
 
 
 def judge_rules(lessons: list[Row], role: str = "judge") -> list[str]:
     """Every active lesson's severity rule for a judge role ("judge" for takes, "still-judge" for stills), from
     every run: the judge gets all of them (they are short)."""
-    return [
-        x["severity_rule"].strip()
-        for x in lessons
-        if x.get("status", "active") == "active" and role in x.get("roles", []) and x.get("severity_rule")
-    ]
+    return [x["severity_rule"].strip() for x in _active(lessons, role) if x.get("severity_rule")]
 
 
 def role_rules(lessons: list[Row], role: str) -> list[str]:
     """Every active lesson's rule for a planning role ("thinker", "script"): the thinker got only CLAUDE.md's
     animation section until 2026-12-13, so 33 thinker lessons (FLUX looks, era, openings) never reached it."""
-    return [x["rule"].strip() for x in lessons if x.get("status", "active") == "active" and role in x.get("roles", [])]
-
-
-def select_exemplars(labels: list[Row], shot_id: str, exclude: str = "") -> list[Row]:
-    """Validate + curate: confirmed labels of this shot only, never the video being judged (leave-one-out).
-
-    labels: rows {entity_id, shot_id, label, note, status, sheet_uri}. Returns up to 2 bad and 1 good.
-    """
-    mine = [r for r in labels if r["shot_id"] == shot_id and r["status"] == "confirmed" and r["entity_id"] != exclude]
-    mine = [r for r in mine if r.get("sheet_uri")]
-    bad = [r for r in mine if r["label"] != "good"][:MAX_BAD]
-    good = [r for r in mine if r["label"] == "good"][:MAX_GOOD]
-    return bad + good
+    return [x["rule"].strip() for x in _active(lessons, role)]
 
 
 def shot_summary(takes: list[Row]) -> str:

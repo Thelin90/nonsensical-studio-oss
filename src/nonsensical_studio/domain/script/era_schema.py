@@ -3,12 +3,10 @@ URLs that were fetched, so the model cannot cite a page nobody read; lengths are
 
 from typing import Any
 
+from nonsensical_studio.domain.llm.plan_schema import object_schema as _obj
+
 TEXT = 300  # characters per text field
 ITEMS = {"events": 12, "characters": 6, "places": 4, "dress": 4, "mood": 3, "world": 5, "myths": 4}
-
-
-def _obj(props: dict[str, Any]) -> dict[str, Any]:
-    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
 def _list(item: dict[str, Any], most: int) -> dict[str, Any]:

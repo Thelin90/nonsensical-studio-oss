@@ -1,7 +1,5 @@
 from nonsensical_studio.domain.llm.context import (
     role_rules,
-    select_exemplars,
-    select_lessons,
     shot_summary,
     shot_tags,
     version,
@@ -13,38 +11,6 @@ def test_shot_tags() -> None:
     assert {"tool_to_target", "person_near_camera", "fragile_subject"} <= set(tags)
     assert "crowd" not in tags
     assert shot_tags("a chicken lost his head", "slow camera push-in") == []  # "his" and "camera" are not signals
-
-
-LESSONS = [
-    {"id": "global", "rule": "x" * 10, "roles": ["thinker"], "tags": []},
-    {"id": "tool", "rule": "tool at target", "roles": ["thinker"], "tags": ["tool_to_target"]},
-    {"id": "crowd", "rule": "few people", "roles": ["thinker"], "tags": ["crowd"]},
-    {"id": "judge", "rule": "legs", "roles": ["judge"], "tags": []},
-    {"id": "old", "rule": "retired", "roles": ["thinker"], "tags": [], "status": "retired"},
-]
-
-
-def test_select_lessons_curates_by_role_tags_and_status() -> None:
-    assert [x["id"] for x in select_lessons(LESSONS, ["tool_to_target"], "thinker")] == ["global", "tool"]
-    assert [x["id"] for x in select_lessons(LESSONS, [], "judge")] == ["judge"]
-
-
-def test_select_lessons_cap() -> None:
-    many = [{"id": str(i), "rule": "r" * 300, "roles": ["judge"], "tags": []} for i in range(20)]
-    assert len(select_lessons(many, [], "judge")) == 5  # 1,500 characters / 300
-
-
-LABELS = [
-    {"entity_id": "v1", "shot_id": "m/01", "label": "shape_change", "status": "confirmed", "sheet_uri": "s1"},
-    {"entity_id": "v2", "shot_id": "m/01", "label": "head_regrowth", "status": "pending", "sheet_uri": "s2"},
-    {"entity_id": "v3", "shot_id": "m/01", "label": "good", "status": "confirmed", "sheet_uri": "s3"},
-    {"entity_id": "v4", "shot_id": "m/02", "label": "frozen", "status": "confirmed", "sheet_uri": "s4"},
-]
-
-
-def test_exemplars_confirmed_only_same_shot_never_self() -> None:
-    assert [r["entity_id"] for r in select_exemplars(LABELS, "m/01")] == ["v1", "v3"]  # v2 is pending: never shown
-    assert [r["entity_id"] for r in select_exemplars(LABELS, "m/01", exclude="v1")] == ["v3"]  # leave-one-out
 
 
 def test_shot_summary_compacts_history() -> None:

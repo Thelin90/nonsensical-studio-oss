@@ -32,12 +32,6 @@ class EraCharacter(Sourced):
     look: str | None = pa.Field(nullable=True)
 
 
-SECTIONS: dict[str, type[pa.DataFrameModel]] = {
-    "events": EraEvent,
-    "characters": EraCharacter,
-    "places": Sourced,
-    "dress": Sourced,
-    "mood": Sourced,
-    "world": Sourced,
-    "myths": Sourced,
-}
+SECTIONS: dict[str, type[pa.DataFrameModel]] = {"events": EraEvent, "characters": EraCharacter} | dict.fromkeys(
+    ("places", "dress", "mood", "world", "myths"), Sourced
+)

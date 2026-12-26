@@ -8,14 +8,6 @@ from typing import Any
 
 Row = dict[str, Any]
 
-# cheapest loss first; tier 4 breaks "never delete a take" and needs the owner's OK each time
-TIERS = {
-    1: "processed files that can be rebuilt from raw (contact sheets, frames)",
-    2: "old render versions",
-    3: "FLUX tries that were never picked",
-    4: "unlabelled takes that failed the gate and were never picked (owner OK required)",
-}
-
 
 def retire(media: list[Row], ids: list[str], reason: str) -> tuple[list[Row], list[str]]:
     """(media rows with live=False on the ids and their processed children, ids refused because pinned)."""

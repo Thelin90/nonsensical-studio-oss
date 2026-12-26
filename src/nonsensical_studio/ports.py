@@ -34,9 +34,7 @@ class VideoAnimator(Protocol):
 # --- audio ---
 
 
-class MusicGenerator(Protocol):
-    """Instrumental background music from a style description."""
-
+class MusicGenerator(Protocol):  # instrumental background music from a style description
     def generate(self, style: str, seconds: float, seed: int, out: Path) -> None: ...
 
 
@@ -118,7 +116,6 @@ class ProjectRepository(Protocol):
     def take_events(self) -> list[dict[str, Any]]: ...
     def animation_prompts(self) -> dict[int, str]: ...
     def animation_checks(self) -> dict[int, list[str]]: ...
-
     def animation_gates(self) -> dict[int, dict[str, float]]: ...
     def thumbnail_path(self) -> Path: ...
 
@@ -127,20 +124,14 @@ class ProjectRepository(Protocol):
 
 
 MediaProbe = Callable[[Path], float]  # seconds of a media file
-
-
 ThumbnailRenderer = Callable[[Path, list[str], Path], None]  # (picture, title lines, out)
-
-
 VideoRenderer = Callable[[Timeline, Path, Path], None]  # (timeline, workdir, out)
 
 
 # --- research ---
 
 
-class BenchmarkSource(Protocol):
-    """A channel's Shorts: its most popular ones, or its latest ones."""
-
+class BenchmarkSource(Protocol):  # a channel's Shorts: its most popular ones, or its latest ones
     def shorts(self, handle: str, popular: bool) -> list[BenchmarkVideo]: ...
 
 
@@ -153,9 +144,8 @@ class BenchmarkStore(Protocol):
 class InterestSource(Protocol):
     """General public interest in a topic (e.g. Wikipedia page views)."""
 
-    def interest(self, wikipedia_title: str) -> tuple[float, float]:
-        """(average daily views over the last 30 days, last 30 days vs the 90 before)."""
-        ...
+    # (average daily views over the last 30 days, last 30 days vs the 90 before)
+    def interest(self, wikipedia_title: str) -> tuple[float, float]: ...
 
 
 class TopicBacklog(Protocol):
@@ -175,9 +165,8 @@ class TopicIdeas(Protocol):
 class TrendSource(Protocol):
     """Search-interest momentum (e.g. Google Trends)."""
 
-    def momentum(self, query: str) -> float:
-        """Last 4 weeks of search interest vs the 8 weeks before (1.0 = flat, 2.0 = doubled)."""
-        ...
+    # last 4 weeks of search interest vs the 8 weeks before (1.0 = flat, 2.0 = doubled)
+    def momentum(self, query: str) -> float: ...
 
 
 YoutubeDemand = Callable[[str], Demand]  # topic -> YouTube demand
