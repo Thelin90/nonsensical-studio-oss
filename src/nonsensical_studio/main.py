@@ -631,7 +631,7 @@ def cmd_think(a: argparse.Namespace) -> None:
 
 def cmd_agent(a: argparse.Namespace) -> None:
     """Run each shot as an agent (tools chosen by the thinker, allowed by domain/agent/policy.py), then render."""
-    from nonsensical_studio.adapters.stills.edit_blend import blend_edit, still_sharpness
+    from nonsensical_studio.adapters.stills.edit_blend import blend_edit, remove_marks, still_sharpness
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
     from nonsensical_studio.adapters.stills.still_identity import still_identity
     from nonsensical_studio.application.agent.run_agent import Tool, run_shot
@@ -692,6 +692,10 @@ def cmd_agent(a: argparse.Namespace) -> None:
     def check_still(st: ShotState, _: str) -> str:
         if restored := restore_scene(st.shot):
             st.clip_ok = False  # the clip was made from the old still
+        remove_marks(origin(st.shot), repo.edit_path(st.shot, "agent-origin-marked"))  # blends start from a clean scene
+        if marks := remove_marks(repo.shot_path(st.shot), repo.edit_path(st.shot, f"marked-{_now(STAMP)}")):
+            restored += f"{marks} stray mark(s) painted out; "
+            st.clip_ok = False
         still = repo.shot_path(st.shot)
         _, v = judge_stills({st.shot: still}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
         score = still_identity(subject, reference, [still])[still] if still != reference else 1.0
