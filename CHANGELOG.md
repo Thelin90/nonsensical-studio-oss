@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.6.5
+Two subject edits that leave a trait wrong escalate to a scene redraw, the best of three seeds.
+
 ## v0.6.4
 A look redraw keeps the line: seeds are ranked by traits, the still judge, then the look, and a redrawn scene is judged again. fix-stills goes, replaced by the agent; fixtures are neutral.
 
