@@ -55,3 +55,9 @@ def test_a_tool_error_is_one_failed_step():
     state = ShotState(4, "line")
     assert run_agent(state, _first_allowed, tools, events.append).startswith("gave up")
     assert events[0]["result"].startswith("error: RuntimeError: animation failed")
+
+
+def test_a_give_up_without_a_reason_names_the_last_step():
+    state, events = ShotState(2, "line", history=["1. edit_still() -> traits wrong: long tail"]), []
+    give_up = iter([{"tool": "give_up", "instruction": ""}])
+    assert run_agent(state, lambda s, t: next(give_up), _tools([]), events.append).endswith("traits wrong: long tail")

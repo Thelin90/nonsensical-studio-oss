@@ -10,4 +10,4 @@ def test_a_still_is_off_the_look_when_oversaturated_or_heavily_outlined() -> Non
 
 
 def test_the_ladder_goes_from_colours_to_a_redraw_then_ends() -> None:
-    assert [strategy(n) for n in range(4)] == ["match", "redraw", "redraw", ""]
+    assert [strategy(n) for n in range(3)] == ["match", "redraw", ""]

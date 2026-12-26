@@ -32,7 +32,7 @@ def run_agent(state: Any, decide: Decide, tools: dict[str, Tool], log: Callable[
         elif tool == "finish":
             state.done, result = "finished", "finished"
         elif tool == "give_up":
-            state.done = result = f"gave up: {instruction}"
+            state.done = result = f"gave up: {instruction or (state.history[-1] if state.history else 'no reason')}"
         else:
             try:
                 result = tools[tool](state, instruction)
