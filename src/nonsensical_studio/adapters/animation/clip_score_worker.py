@@ -25,6 +25,9 @@ usage: python clip_score_worker.py CLIP.mp4 SOURCE.png [SUBJECT [REFERENCE.png]]
 
 import json
 import sys
+from functools import cache
+from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -32,6 +35,8 @@ import torch
 from huggingface_hub import hf_hub_download
 from PIL import Image
 from transformers import (
+    AutoImageProcessor,
+    AutoModel,
     CLIPModel,
     CLIPProcessor,
     Owlv2ForObjectDetection,
@@ -40,18 +45,18 @@ from transformers import (
     Sam2VideoProcessor,
 )
 
-DEVICE = "mps"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))  # the package, for the shared hardware choice
+from nonsensical_studio.adapters.project.torch_runtime import DEVICE, HALF, free  # noqa: E402
+
 EMBEDDER = "facebook/dinov2-small"
 HEAD_LABELS = ["a chicken's head with an eye and a beak", "a headless chicken"]
 
 
 def frames_of(path: str) -> list[np.ndarray]:
     cap, out = cv2.VideoCapture(path), list[np.ndarray]()
-    while True:
-        ok, frame = cap.read()
-        if not ok:
-            return out
+    while (frame := cap.read()[1]) is not None:
         out.append(frame)
+    return out
 
 
 def saturation(bgr: np.ndarray) -> float:
@@ -59,10 +64,8 @@ def saturation(bgr: np.ndarray) -> float:
 
 
 def red_share(bgr: np.ndarray) -> float:
-    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
-    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    red = ((h < 8) | (h > 172)) & (s > 120) & (v > 90)
-    return float(red.mean())
+    h, s, v = cv2.split(cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV))
+    return float((((h < 8) | (h > 172)) & (s > 120) & (v > 90)).mean())
 
 
 def flows(frames: list[np.ndarray]) -> list[np.ndarray]:
@@ -88,6 +91,7 @@ def sharpness(bgr: np.ndarray) -> float:
 TRACK_WIDTH = 352
 DETECTOR = "google/owlv2-base-patch16-ensemble"
 TRACKER = "facebook/sam2.1-hiera-tiny"
+TRACK_DTYPE = HALF if HALF is torch.float32 else torch.float16  # fp16 masks match fp32; bf16 drifts 2%
 
 
 def _small(frames: list[np.ndarray]) -> list[np.ndarray]:
@@ -97,47 +101,42 @@ def _small(frames: list[np.ndarray]) -> list[np.ndarray]:
     ]
 
 
+@cache
+def load(model: Any, processor: Any, name: str) -> tuple:
+    """(processor, model in eval mode on DEVICE), loaded once per process."""
+    return processor.from_pretrained(name), model.from_pretrained(name, attn_implementation="sdpa").to(DEVICE).eval()
+
+
 def find(first: np.ndarray, query: str) -> list[tuple[float, list[float]]]:
     """OWLv2 boxes (score, [x0, y0, x1, y1]) for a text query in one frame, best first."""
     height, width = first.shape[:2]
-    processor = Owlv2Processor.from_pretrained(DETECTOR)
-    detector = Owlv2ForObjectDetection.from_pretrained(DETECTOR).eval()
-    with torch.no_grad():
-        found = detector(**processor(text=[[query]], images=Image.fromarray(first), return_tensors="pt"))
+    processor, detector = load(Owlv2ForObjectDetection, Owlv2Processor, DETECTOR)
+    with torch.inference_mode():
+        found = detector(**processor(text=[[query]], images=Image.fromarray(first), return_tensors="pt").to(DEVICE))
     side = max(height, width)  # OWLv2 pads to a square
     hits = processor.post_process_grounded_object_detection(found, threshold=0.15, target_sizes=[(side, side)])[0]
-    order = hits["scores"].argsort(descending=True)
-    return [(float(hits["scores"][i]), [float(v) for v in hits["boxes"][i]]) for i in order]
+    order = hits["scores"].argsort(descending=True).cpu()
+    return list(zip(hits["scores"].cpu()[order].tolist(), hits["boxes"].cpu()[order].tolist(), strict=True))
 
 
 def track(small: list[np.ndarray], box: list[float]) -> np.ndarray:
-    """SAM 2.1 tiny mask of the boxed subject in every frame: bool array [frames, height, width]. On the GPU: the
-    same masks as on the CPU in half the time (57 s -> 28 s for 65 frames, 2026-12-24)."""
-    height, width = small[0].shape[:2]
-    processor = Sam2VideoProcessor.from_pretrained(TRACKER)
-    tracker = Sam2VideoModel.from_pretrained(TRACKER).to(DEVICE).eval()
-    session = processor.init_video_session(video=small, inference_device=DEVICE, dtype=torch.float32)
+    """SAM 2.1 tiny mask of the boxed subject in every frame: bool array [frames, height, width]."""
+    processor, tracker = load(Sam2VideoModel, Sam2VideoProcessor, TRACKER)
+    session = processor.init_video_session(video=small, inference_device=DEVICE, dtype=TRACK_DTYPE)
     processor.add_inputs_to_inference_session(inference_session=session, frame_idx=0, obj_ids=[1], input_boxes=[[box]])
-    masks = []
-    with torch.no_grad():
-        tracker(inference_session=session, frame_idx=0)
-        for out in tracker.propagate_in_video_iterator(session):
-            m = processor.post_process_masks([out.pred_masks.cpu()], original_sizes=[[height, width]], binarize=True)
-            masks.append(m[0][0, 0].numpy().astype(bool))
-    return np.stack(masks)
+    with torch.inference_mode():
+        tracker.to(TRACK_DTYPE)(inference_session=session, frame_idx=0)
+        low = list(torch.cat([o.pred_masks for o in tracker.propagate_in_video_iterator(session)]).float().cpu())
+    masks = processor.post_process_masks([m[None] for m in low], original_sizes=[small[0].shape[:2]] * len(low))
+    return torch.cat(masks)[:, 0].numpy().astype(bool)
 
 
-def _embedder() -> tuple[object, torch.nn.Module]:
-    from transformers import AutoImageProcessor, AutoModel
-
-    return AutoImageProcessor.from_pretrained(EMBEDDER), AutoModel.from_pretrained(EMBEDDER).eval()
-
-
-def _embed(embedder: tuple[object, torch.nn.Module], picture: Image.Image) -> torch.Tensor:
-    processor, model = embedder
-    with torch.no_grad():
-        out = model(**processor(images=picture, return_tensors="pt")).last_hidden_state[:, 0]  # type: ignore[operator]
-    return torch.nn.functional.normalize(out, dim=-1)[0]
+def embed(pictures: list[Image.Image]) -> torch.Tensor:
+    """DINOv2 class-token embeddings of all pictures in one forward, L2-normalised, on the CPU."""
+    processor, model = load(AutoModel, AutoImageProcessor, EMBEDDER)
+    with torch.inference_mode():
+        out = model(**processor(images=pictures, return_tensors="pt").to(DEVICE)).last_hidden_state[:, 0]
+    return torch.nn.functional.normalize(out, dim=-1).cpu()
 
 
 def _crop(frame: np.ndarray, mask: np.ndarray) -> Image.Image | None:
@@ -172,39 +171,32 @@ def subject_scores(
             inside.append(float(mag[m].mean()))
             outside.append(float(mag[~m].mean()))
     subject_motion = float(np.mean(inside) / max(np.mean(outside), 1e-3)) if inside else 1.0
-    shape = {
-        "grow": round(float(rel.max()), 3),
-        "shrink": round(float(rel.min()), 3),
-        "jitter": round(jitter, 3),
-        "subject_motion": round(subject_motion, 3),
-    }
+    values = rel.max(), rel.min(), jitter, subject_motion
+    shape = {k: round(float(v), 3) for k, v in zip(("grow", "shrink", "jitter", "subject_motion"), values, strict=True)}
     if reference is None:
         return shape
-    embedder = _embedder()
     ref_small = _small([reference])[0]
     ref_hits = find(ref_small, subject)
     ref_box = ref_hits[0][1] if ref_hits else [0, 0, ref_small.shape[1], ref_small.shape[0]]
     ref_mask = np.zeros(ref_small.shape[:2], bool)
     x0, y0, x1, y1 = (int(v) for v in ref_box)
     ref_mask[max(0, y0) : y1, max(0, x0) : x1] = True
-    ref = _embed(embedder, _crop(reference, ref_mask))  # type: ignore[arg-type]
-    sims = []
-    for i in (0, len(frames) // 2, len(frames) - 1):
-        crop = _crop(frames[i], masks[min(i, len(masks) - 1)])
-        sims.append(float(_embed(embedder, crop) @ ref) if crop is not None else 0.0)
+    crops = [_crop(frames[i], masks[min(i, len(masks) - 1)]) for i in (0, len(frames) // 2, len(frames) - 1)]
+    vecs = iter(embed([_crop(reference, ref_mask), *(c for c in crops if c is not None)]))  # type: ignore[list-item]
+    ref = next(vecs)
+    sims = [float(next(vecs) @ ref) if c is not None else 0.0 for c in crops]
     return shape | {"identity": round(min(sims), 4), "identity_drop": round(sims[0] - min(sims), 4)}
 
 
-class Aesthetic(torch.nn.Module):
-    def __init__(self) -> None:
-        super().__init__()
-        self.layers = torch.nn.Sequential(
-            torch.nn.Linear(768, 1024), torch.nn.Dropout(0.2), torch.nn.Linear(1024, 128), torch.nn.Dropout(0.2),
-            torch.nn.Linear(128, 64), torch.nn.Dropout(0.1), torch.nn.Linear(64, 16), torch.nn.Linear(16, 1),
-        )  # fmt: skip
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.layers(x)
+def aesthetic_head() -> torch.nn.Module:
+    """The LAION predictor's MLP (dropouts kept so the checkpoint's layer numbers match), on DEVICE."""
+    head = torch.nn.Sequential(
+        torch.nn.Linear(768, 1024), torch.nn.Dropout(0.2), torch.nn.Linear(1024, 128), torch.nn.Dropout(0.2),
+        torch.nn.Linear(128, 64), torch.nn.Dropout(0.1), torch.nn.Linear(64, 16), torch.nn.Linear(16, 1),
+    )  # fmt: skip
+    weights = hf_hub_download("camenduru/improved-aesthetic-predictor", "sac+logos+ava1-l14-linearMSE.pth")
+    head.load_state_dict({k.removeprefix("layers."): v for k, v in torch.load(weights, map_location="cpu").items()})
+    return head.to(DEVICE).eval()
 
 
 def main() -> None:
@@ -217,36 +209,24 @@ def main() -> None:
         raise SystemExit(f"cannot read {source_path}")
     sampled = frames[:: max(1, len(frames) // 6)]
 
-    model = CLIPModel.from_pretrained("openai/clip-vit-large-patch14").to(DEVICE).eval()
-    processor = CLIPProcessor.from_pretrained("openai/clip-vit-large-patch14")
-    head = Aesthetic()
-    weights = hf_hub_download("camenduru/improved-aesthetic-predictor", "sac+logos+ava1-l14-linearMSE.pth")
-    head.load_state_dict(torch.load(weights, map_location="cpu"))
-    head = head.to(DEVICE).eval()
-
+    processor, model = load(CLIPModel, CLIPProcessor, "openai/clip-vit-large-patch14")
     pictures = [Image.fromarray(cv2.cvtColor(f, cv2.COLOR_BGR2RGB)) for f in [source, *sampled]]
-    with torch.no_grad():
+    norm = torch.nn.functional.normalize
+    with torch.inference_mode():  # pooled output -> projection: get_*_features changed return type across versions
         inputs = processor(images=pictures, return_tensors="pt").to(DEVICE)
-        emb = model.get_image_features(**inputs)
-        if not isinstance(emb, torch.Tensor):  # transformers 5 returns an output object
-            emb = emb.pooler_output
-        emb = emb / emb.norm(dim=-1, keepdim=True)
-        aesthetic = head(emb[1:].float()).squeeze(-1).mean().item()
+        emb = norm(model.visual_projection(model.vision_model(**inputs).pooler_output), dim=-1)
         text = processor(text=HEAD_LABELS, return_tensors="pt", padding=True).to(DEVICE)
-        words = model.get_text_features(**text)
-        if not isinstance(words, torch.Tensor):
-            words = words.pooler_output
-        words = words / words.norm(dim=-1, keepdim=True)
-        frame_emb = emb[1:]
-        heads = (model.logit_scale.exp() * frame_emb @ words.T).softmax(-1)[:, 0]
-        head_rise = (heads.max() - heads[0]).item()
-        drift = (emb[1:] @ emb[0]).min().item()
+        words = norm(model.text_projection(model.text_model(**text).pooler_output), dim=-1)
+        heads = (model.logit_scale.exp() * emb[1:] @ words.T).softmax(-1)[:, 0]
+        aesthetic, head_rise, drift = torch.stack([
+            aesthetic_head()(emb[1:]).mean(), heads.max() - heads[0], (emb[1:] @ emb[0]).min()
+        ]).tolist()  # fmt: skip
+    free()
 
-    base = red_share(frames[0])
     mags = flows(frames)
     mean_motion, peak_motion = motion(mags)
     scores = {
-        "regrowth": round(max(red_share(f) for f in frames) - base, 5),
+        "regrowth": round(max(red_share(f) for f in frames) - red_share(frames[0]), 5),
         "head": round(head_rise, 3),
         "motion": round(mean_motion, 3),
         "peak_motion": round(peak_motion, 3),
