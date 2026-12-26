@@ -39,3 +39,7 @@ docs/medium/samples/
 # the machine: state and the folder publish target
 machine.db
 exports/
+
+# a workspace's own projects and generated reports live in the user's repo
+projects/
+docs/gate-results.md

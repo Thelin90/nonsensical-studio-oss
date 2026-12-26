@@ -1,1 +1,0 @@
-Mike is a HEADLESS white chicken: the neck ends in an open dark stump. Any head, beak, comb, wattle, eye or yellow/orange shape rising from or behind the neck is a defect (head_regrowth). His body must keep the same size and shape as in the still: swelling, stretching taller or rising up out of something is shape_change. He has exactly two legs.
