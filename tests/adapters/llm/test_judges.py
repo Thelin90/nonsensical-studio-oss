@@ -3,9 +3,13 @@ from typing import Any
 
 import pytest
 
+from nonsensical_studio.adapters.llm import judges
 from nonsensical_studio.adapters.llm.judges import ClipJudge, StillJudge
+from nonsensical_studio.adapters.llm.llm import MAX_ANSWER
 from nonsensical_studio.config import prompt_file
 from nonsensical_studio.domain.llm.context import judge_rules
+from nonsensical_studio.domain.llm.judge_schema import SHORT_WHAT
+from nonsensical_studio.domain.stills.still_judge import STILL_CATEGORIES
 
 
 def test_judge_gets_every_active_judge_lesson_and_versions_by_them(tmp_path: Path) -> None:
@@ -50,3 +54,22 @@ def test_another_model_is_another_judge(monkeypatch: pytest.MonkeyPatch) -> None
     a = StillJudge(template, []).version
     monkeypatch.setenv("LLM_MODEL", "model-b")
     assert StillJudge(template, []).version != a
+
+
+def test_still_judge_asks_for_a_compact_answer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: dict[str, Any] = {}
+
+    def fake_ask_json(prompt: str, images: list[Path], **kw: Any) -> dict[str, Any]:
+        sent.update(kw, prompt=prompt)
+        return {"issues": [{"category": "period_wrong", "severity": 3, "what": "modern helmet"}], "truncated": True}
+
+    monkeypatch.setattr(judges, "ask_json", fake_ask_json)
+    still = tmp_path / "still.png"
+    still.write_bytes(b"png")
+    v = StillJudge(prompt_file("still_judge.md").read_text(), []).judge(still, "A soldier.", "-")
+    issues = sent["schema"]["properties"]["issues"]
+    assert issues["maxItems"] == len(STILL_CATEGORIES) - 1
+    assert issues["items"]["properties"]["what"]["maxLength"] == SHORT_WHAT
+    assert sent["answer_tokens"] == judges.STILL_ANSWER_TOKENS < MAX_ANSWER
+    assert "at most one issue per category" in sent["prompt"] and "under 15 words" in sent["prompt"]
+    assert not v.passed and v.categories == ["period_wrong"]

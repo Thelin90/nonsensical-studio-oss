@@ -190,6 +190,9 @@ An earlier "when unsure, fail it" judge failed every good take.
 **One vision call per shot:** the judge looks at the takes the metrics passed, best quality first, and stops at the
 first one it passes; that one is used. Takes behind it are logged as "not judged".
 
+**Compact still-judge answers:** the still judge gives at most one issue per category, each with a reason of 80
+characters or fewer, in 800 tokens. When an answer is cut off, every complete issue is kept (`judge_schema.salvage_issues`).
+
 **Why both thinker and judge:** most failures come from the request, not the seed. The thinker prevents them; the judge catches what metrics cannot measure. In round 2, the shot 5 body rose while its area changed only 1.05x, and the shot 1 beak was a few pixels.
 
 ### The agent

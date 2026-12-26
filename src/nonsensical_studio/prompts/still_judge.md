@@ -25,5 +25,6 @@ Check, looking closely at uniforms, badges, armbands, flags, buildings, faces an
 8. fake_signature: painted signatures, watermarks, captions or gibberish text.
 Rate every issue: 3 = a viewer who knows the history, or any viewer on a phone, would notice (blocks the picture),
 2 = noticeable when pausing, 1 = nitpick. {severity_rules}
-Answer with only JSON: {{"issues": [{{"category": one of {categories}, "severity": 1|2|3,
-"what": "where and what, and what it should be"}}]}}
+Answer with only JSON, at most one issue per category, each "what" under 15 words:
+{{"issues": [{{"category": one of {categories}, "severity": 1|2|3, "what": "where, what, and what it should be"}}]}}
+A picture with nothing wrong: {{"issues": []}}

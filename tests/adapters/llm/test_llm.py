@@ -1,4 +1,6 @@
-from nonsensical_studio.adapters.llm.llm import chat_payload, loads_lenient, ollama_payload
+import pytest
+
+from nonsensical_studio.adapters.llm.llm import chat_payload, loads_lenient, ollama_payload, parse_answer
 from nonsensical_studio.domain.llm.judge_schema import issues_schema
 
 
@@ -33,3 +35,13 @@ def test_ollama_payload_sets_a_big_context_no_thinking_and_the_schema() -> None:
         "format" not in ollama_payload("m", "x", [], None)
         and "images" not in ollama_payload("m", "x", [], None)["messages"][0]
     )
+
+
+def test_cut_off_judge_answer_keeps_its_complete_issues() -> None:
+    text = '{"issues": [{"category": "a", "severity": 3, "what": "x"}, {"category": "b", "severity": 2, "what": "y'
+    assert parse_answer(text)["issues"] == [{"category": "a", "severity": 3, "what": "x"}]
+
+
+def test_answer_without_json_still_fails() -> None:
+    with pytest.raises(ValueError):
+        parse_answer("no json here")
