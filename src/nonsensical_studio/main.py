@@ -650,7 +650,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.animation.clip_quality import problems
     from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_avoided
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
-    from nonsensical_studio.domain.stills.style import off_look, strategy
+    from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
 
     os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
@@ -729,15 +729,28 @@ def _agent(a: argparse.Namespace) -> list[int]:
         n, still = look_tries.get(st.shot, 0) + 1, repo.shot_path(st.shot)
         look_tries[st.shot] = n
         shutil.copy(still, repo.edit_path(st.shot, f"look-before-{_now(STAMP)}"))
-        if rung == "redraw":
-            scene = repo.load_script().prompts[st.shot - 1]
-            editor.edit(look_shots[0], LOOK_REDRAW + scene, n, still, (reference,))
+        if rung == "redraw":  # the seed with the fewest wrong traits, then on the look; the others stay in edits/
+            scene, faults = repo.load_script().prompts[st.shot - 1], {}
+            for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
+                editor.edit(look_shots[0], LOOK_REDRAW + scene, seed, out := repo.edit_path(st.shot, f"redraw-{seed}"),
+                            (reference,))  # fmt: skip
+                match_palette(out, look_shots, out)
+                wrong = wrong_traits(spec_traits, ask_traits(out, questions)) if questions else []
+                faults[out] = (len(wrong), bool(off_look(palette(out), looks)))
+                if faults[out] == (0, False):
+                    break
+            shutil.copy(min(faults, key=faults.__getitem__), still)
             wrong_now.pop(st.shot, None)  # a new subject: its traits are asked again
-        match_palette(still, look_shots, still)
+        else:
+            match_palette(still, look_shots, still)
+        st.spent["edit_still"] = (
+            st.spent.get("edit_still", 0) - 1
+        )  # the ladder has its own limit: edits stay for the subject
         for name in ("agent-origin", "agent-start"):  # the new look is the scene later edits start from
             shutil.copy(still, repo.edit_path(st.shot, name))
         st.still_ok, st.clip_ok = None, False
-        return f"look {rung} (try {n}): {'redrawn from a look shot, ' if rung == 'redraw' else ''}colours matched"
+        best = f"best of {len(faults)} redraws from a look shot, " if rung == "redraw" else ""
+        return f"look {rung} (try {n}): {best}colours matched"
 
     def edit_still(st: ShotState, instruction: str) -> str:
         if rung := rungs.get(st.shot):
@@ -1149,7 +1162,7 @@ def _review_queue(store: Any) -> str:
 
 def cmd_machine(a: argparse.Namespace) -> None:
     """One step per call (`--once`), the topics table (`--status`), or a new topic (`--add`); docs/architecture.md."""
-    from nonsensical_studio.adapters.publish.folder import publish_to_folder
+    from nonsensical_studio.adapters.publish.folder import preview_gif, publish_to_folder
     from nonsensical_studio.application.machine.produce import production_steps
     from nonsensical_studio.application.machine.run_machine import run_once
     from nonsensical_studio.config import EXPORTS, PUBLISH_TARGET
@@ -1163,7 +1176,7 @@ def cmd_machine(a: argparse.Namespace) -> None:
         return f"backlog ranked; new ideas: {', '.join(n for n in names[:3] if store.add(n)) or 'none'}"
 
     steps = {"research": research, "script": _script, **production_steps(_produce, LOGS / "review-queue.md"),
-             "publish": lambda t: publish_to_folder(PROJECTS / t, EXPORTS)}  # fmt: skip
+             "publish": lambda t: publish_to_folder(PROJECTS / t, EXPORTS, preview_gif)}  # fmt: skip
     if a.once:
         print(run_once(store, steps, audience=PUBLISH_TARGET != "folder"))
     _review_queue(store)

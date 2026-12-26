@@ -20,3 +20,11 @@ def test_needs_a_rendered_short(tmp_path: Path) -> None:
     (tmp_path / "a-topic").mkdir()
     with pytest.raises(FileNotFoundError, match="render it first"):
         publish_to_folder(tmp_path / "a-topic", tmp_path / "exports")
+
+
+def test_writes_a_preview_gif_when_given_a_previewer(tmp_path: Path) -> None:
+    project = tmp_path / "a-topic"
+    project.mkdir()
+    (project / "short.mp4").write_text("video")
+    publish_to_folder(project, tmp_path / "exports", lambda video, out: out.write_text(video.name))
+    assert (tmp_path / "exports" / "a-topic" / "preview.gif").read_text() == "short.mp4"
