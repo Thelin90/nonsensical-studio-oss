@@ -10,6 +10,8 @@ Guidance for Claude Code in this repo. Read `README.md`, then `docs/architecture
 
 Write every doc, comment, prompt, lesson and PR text short, concise and positive: say what to do, in the fewest
 words. One fact per line, plain words, numbers over adjectives.
+Diagrams are hand-drawn PNGs from `docs/media/diagrams/*.mmd`, rendered with `just diagrams`; each doc opens with one
+high-level drawing.
 
 ## Commands
 

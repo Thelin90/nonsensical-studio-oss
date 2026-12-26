@@ -1,0 +1,17 @@
+flowchart LR
+  subgraph Host["Host: Mac with GPU"]
+    CLI["studio CLI + agent"]
+    W["GPU workers"]
+    O["Ollama"]
+  end
+  subgraph Compose["docker compose"]
+    S3["Object store"]
+    API["Explorer + jobs API"]
+    PG[("Postgres")]
+  end
+  CLI --> W
+  CLI --> O
+  CLI --> S3
+  API --> S3
+  API --> PG
+  API -. "host.docker.internal" .-> O

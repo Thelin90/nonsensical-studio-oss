@@ -1,5 +1,7 @@
 # Inference A/B: faster Wan takes (Stubby shot 5, 2026-12-13)
 
+![How a profile is compared](media/diagrams/inference-ab-overview.png)
+
 Owner asks: optimise inference time, run local first, then judge free Google compute (Kaggle T4/TPU).
 Same still (shot 5, gas trench, dog running at the camera), same motion prompt, same gate + judge.
 Profiles live in `config.ANIMATE_PROFILES`; run one with `just animate <topic> 5 --profile <name>`.

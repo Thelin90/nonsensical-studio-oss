@@ -1,0 +1,7 @@
+flowchart LR
+  U["User or<br/>MCP client"] --> API["API"] --> PG[("Postgres<br/>+ outbox")]
+  PG --> R["Relay"] --> Q[["Queue<br/>a topic per stage"]]
+  Q --> WK["Workers<br/>still · animate · judge · render"]
+  WK --> V["vLLM"]
+  WK --> S3[("Object store")]
+  WK -->|"result + next event"| PG

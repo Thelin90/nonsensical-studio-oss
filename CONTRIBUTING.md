@@ -1,5 +1,7 @@
 # Contributing
 
+![From issue to merge](docs/media/diagrams/pr-flow.png)
+
 Thanks for helping. This is the open-source engine of Nonsensical Studio: a video pipeline that plans, paints,
 animates and judges its own takes, on open models. Issues and pull requests are welcome.
 

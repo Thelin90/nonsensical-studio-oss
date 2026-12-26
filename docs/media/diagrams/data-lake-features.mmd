@@ -1,0 +1,16 @@
+flowchart LR
+    subgraph FS["Feature store · current values only (SCD1)"]
+        direction TB
+        EM["<b>entity_media</b><br/>one row per still or take, uri → raw"]
+        AS["<b>asset_sheet</b><br/>uri → processed"]
+        FM["<b>feat_media</b><br/>scores · gate · judge · label"]
+        FSH["<b>feat_shot</b> · <b>feat_prompt</b>"]
+        FSE["<b>feat_search</b> · Lance<br/>BM25 text + CLIP embedding"]
+        G["<b>feat_group</b><br/>model + code version"]
+        EM -- "1 : N" --> AS
+        EM -- "1 : N" --> FM
+        G -. "version of" .-> FM
+    end
+    FS --> CW["Context window<br/>thinker + judge<br/>confirmed, current, capped"]
+    FS --> OBT["OBT views<br/>obt_images · obt_videos · obt_assets"] --> UI["Explorer<br/>just lake-ui"]
+    CW -. "every call logged" .-> BR[("brz_run_call")]

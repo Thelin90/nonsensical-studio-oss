@@ -1,0 +1,17 @@
+flowchart LR
+    subgraph PREP["1 · Prepare"]
+        direction TB
+        T["Topic"] --> S["Script"] --> V["Voice +<br/>word timings"]
+        S --> I["Stills<br/>FLUX"]
+    end
+    subgraph SHOT["2 · Each shot"]
+        direction TB
+        H{"Still OK?"} -- edit --> E["Qwen-Image-Edit"] --> H
+        H -- yes --> TH["Thinker<br/>plans motion"] --> A["Wan 2.2<br/>N takes"] --> G{"Gate +<br/>judge"}
+        G -- all fail --> TH
+    end
+    subgraph SHIP["3 · Finish"]
+        direction TB
+        R["Render<br/>captions, music"] --> HR{"Owner review"}
+    end
+    PREP --> SHOT --> SHIP

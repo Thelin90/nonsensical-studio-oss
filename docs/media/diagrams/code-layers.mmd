@@ -1,0 +1,6 @@
+flowchart TB
+    CLI["main.py<br/>CLI, wires adapters in"] --> APP["application/<br/>use cases"]
+    APP --> DOM["domain/<br/>pure rules"]
+    APP --> PORTS["ports.py<br/>interfaces"]
+    DOM --> MOD["models/<br/>dataclasses"]
+    ADP["adapters/<br/>models, files, ffmpeg, lake"] -. implements .-> PORTS

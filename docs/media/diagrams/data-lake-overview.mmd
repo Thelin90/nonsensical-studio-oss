@@ -1,0 +1,5 @@
+flowchart LR
+    F(["Files and labels<br/>from every run"]) --> B["Bronze<br/>full history"]
+    B --> FS["Feature store<br/>current facts only"]
+    FS --> C["Prompt context<br/>thinker + judge"]
+    FS --> X["Explorer<br/>just lake-ui"]

@@ -1,5 +1,7 @@
 # Architecture
 
+![Layers and the agent loop](media/diagrams/architecture-overview.png)
+
 Nonsensical Studio turns a history topic into a finished, fully animated YouTube Short on one Mac (M5 Pro, 24 GB), using only open models.
 
 The core idea is **paint first, then animate**. Every shot is first made as a still that a human approves or edits (or, with `just auto`, that the still judge picks). Only then is it animated with image-to-video, and every animated take is scored by an automatic quality gate before it may be used.
@@ -11,31 +13,7 @@ The core idea is **paint first, then animate**. Every shot is first made as a st
 
 ## 1. Pipeline
 
-```mermaid
-flowchart LR
-    T[Topic] --> S[Script<br/>narration.txt]
-    S --> V[Voice<br/>Chatterbox]
-    V --> W[Word timings<br/>faster-whisper]
-    S --> P[Shot prompts<br/>prompts.txt]
-    P --> I[Stills<br/>FLUX.1 schnell]
-    I --> H{"Human approves<br/>or just auto, judge picks"}
-    H -- edit --> E[Edit<br/>Qwen-Image-Edit]
-    E --> H
-    H -- approved --> TH[Thinker + prompt lint<br/>open model, see section 3]
-    TH --> A[Animate<br/>Wan 2.2 TI2V-5B<br/>N takes per shot]
-    A --> G{Metric gate<br/>then judge}
-    G -- all takes fail --> TH
-    G -- best usable take --> R[Render<br/>ffmpeg]
-    W --> TL[Timeline<br/>shot = narration line]
-    TL --> R
-    M[Music<br/>ACE-Step 1.5] --> R
-    R --> O[short-animated.mp4<br/>captions, crossfades,<br/>-14 LUFS]
-    O --> HR{Owner review<br/>just review}
-    HR -- labels --> EV[eval-gate<br/>+ lessons]
-    EV --> LK[(Data lake<br/>just lake)]
-    LK -- curated context --> TH
-    LK -- curated context --> G
-```
+![Pipeline](media/diagrams/pipeline.png)
 
 | Stage | Model or tool | Licence | Runs in |
 |---|---|---|---|
@@ -56,39 +34,7 @@ flowchart LR
 
 The studio is split into ports and adapters, so a model can be swapped (local GPU, cloud GPU, paid API) without touching the application logic. Heavy models run as **worker scripts in their own virtual environments**: the studio calls them as subprocesses and reads one JSON line back. It never imports torch itself.
 
-```mermaid
-flowchart TB
-    CLI["main.py + justfile<br/>(just shots / animate / render ...)"] --> APP
-
-    subgraph APP[application: use cases]
-        direction LR
-        gs[generate_shots] ~~~ es[edit_shots] ~~~ an[animate_shots] ~~~ pt[plan_timeline] ~~~ rv[render_video] ~~~ bl[build_lake]
-    end
-
-    APP --> DOM
-    subgraph DOM[domain: pure rules, unit tested]
-        direction LR
-        cq[clip_quality<br/>gate thresholds, best-of-N] ~~~ tr[transitions<br/>segment lengths, frame counts] ~~~ cap[captions] ~~~ sh[shots] ~~~ ctx[context, scd, retention, budget<br/>data lake rules]
-    end
-    DOM --> MOD[models: dataclasses<br/>ClipScore, Shot, Timeline, Word ...]
-
-    APP --> PORTS
-    subgraph PORTS[ports.py: interfaces]
-        direction LR
-        p1[ImageGenerator] ~~~ p2[ImageEditor] ~~~ p3[VideoAnimator] ~~~ p4[ClipScorer] ~~~ p5[VoiceSynthesizer] ~~~ p6[VideoRenderer] ~~~ p7[Lake]
-    end
-
-    PORTS -. implemented by .-> ADP
-    subgraph ADP[adapters]
-        direction LR
-        a1[flux_mlx] ~~~ a2[qwen_edit] ~~~ a3[wan_animator] ~~~ a4[clip_scorer] ~~~ a5[chatterbox_voice] ~~~ a6[ffmpeg_renderer] ~~~ a7[delta_lance_lake]
-    end
-    a7 -->|S3 API| s3[(local S3 server now,<br/>R2 or S3 later)]
-
-    a3 -->|subprocess| w1[wan_worker.py<br/>video-gen venv]
-    a4 -->|subprocess| w2[clip_score_worker.py<br/>video-gen venv]
-    a5 -->|subprocess| w3[chatterbox_worker.py<br/>chatterbox venv]
-```
+![Code layout](media/diagrams/hexagonal.png)
 
 | Folder | Holds | Rule |
 |---|---|---|
@@ -122,37 +68,7 @@ example, animation is `models/animation`, `domain/animation`, `application/anima
 
 Video models drift toward what they expect: a headless chicken grows its head back, a body swells, a crowd loses arms, a still freezes. No single check catches all of it. So every shot passes through 5 layers, and every mistake a human finds becomes an eval case that the earlier layers must catch next time.
 
-```mermaid
-flowchart TD
-    subgraph BEFORE["Before GPU time"]
-        S[Approved still + narration line] --> T["① Thinker<br/>Qwen3-VL, sees the still<br/>just think"]
-        L[(Lessons<br/>knowledge/lessons.yaml + prompt rules)] --> T
-        T --> PL["Plan<br/>prompt, judge checks,<br/>still edit if needed"]
-        PL --> H1{"Owner approves, or<br/>think --apply → animate.json"}
-        H1 --> LINT["② Prompt lint<br/>domain/animation/prompt_rules.py<br/>refuses known-bad phrases"]
-    end
-    subgraph GEN["Generate and check (just animate)"]
-        EG0["eval-gate must be green"] --> W
-        LINT --> W["③ Wan 2.2 TI2V-5B<br/>seeds 1..N, FirstBlockCache"]
-        W --> TK[("Take archive<br/>takes/NN/key-seedK.mp4<br/>manifest.jsonl, never deleted")]
-        TK --> M["④ Metric gate<br/>clip_score_worker"]
-        M -- problems --> R1[rejected, logged]
-        M -- clean --> J["⑤ Judge<br/>Qwen3-VL looks at a contact sheet<br/>+ first vs last frame"]
-        J -- "severity 3 issue" --> R2[rejected, logged]
-        J -- pass --> P["Pick best<br/>aesthetic + sharpness + drift"]
-        P --> C[clips/NN.mp4]
-    end
-    subgraph AFTER["Render, review, learn"]
-        C --> RN["Render<br/>crossfades, captions, music"]
-        RN --> HR["⑥ Owner review<br/>just review 'm:ss note' -c category"]
-        HR --> LB[("Labels in manifest")]
-        LB --> EV["⑦ just eval-gate<br/>every labelled bad take rejected?<br/>every good take passed?"]
-        EV --> GR[docs/gate-results.md]
-        LB --> PP[("datasets/preference_pairs.jsonl<br/>for a later Wan DPO")]
-        EV -. "a miss: add a metric, judge rule or check" .-> M
-        HR -. "new lesson" .-> L
-    end
-```
+![The learning loop](media/diagrams/learning-loop.png)
 
 | Step | Component | Model / tool | File | Catches |
 |---|---|---|---|---|
@@ -200,21 +116,7 @@ characters or fewer, in 800 tokens. When an answer is cut off, every complete is
 `just auto` turns the thinker into an agent, so the owner is needed only to review the finished Short. Per shot it
 runs a ReAct-style loop: look at the still and the results so far, pick one tool, read what happened, repeat.
 
-```mermaid
-flowchart TD
-    S["Shot state<br/>still, line, keep-list, history"] --> D["Thinker (Qwen3-VL-8B)<br/>picks the next tool<br/>JSON Schema: allowed tools only"]
-    P[["policy.py<br/>allowed tools, budget, step cap"]] --> D
-    D --> C{tool}
-    C -->|check_still| T1["Still judge + likeness to refs/subject.png"]
-    C -->|edit_still| T2["Qwen-Image-Edit, reference attached,<br/>keep-list; original kept"]
-    C -->|plan_motion| T3["Motion prompt + checks,<br/>past the prompt lint"]
-    C -->|animate| T4["Wan 2.2 takes → metric gate<br/>(identity drop, motion, shape)"]
-    T1 & T2 & T3 & T4 --> R["Result in one line<br/>→ history, logs/&lt;topic&gt;-agent.jsonl"]
-    R --> S
-    C -->|finish| F["Shot done"]
-    C -->|give_up / budget spent| O["logs/&lt;topic&gt;-open.md<br/>for the owner"]
-    F & O --> RN["Render + thumbnail → owner review"]
-```
+![The agent loop](media/diagrams/agent.png)
 
 - **The model chooses; the code rules.** `domain/agent/policy.py` decides which tools are allowed now:
   - the still is checked first;
@@ -300,6 +202,8 @@ human reviews the result once, before it ships. Each run leaves the studio bette
 
 Four agents move each topic through `idea → researched → scripted → produced → awaiting_review → scheduled →
 published → measured`, one step per call of `studio machine`. State is in SQLite, so a stopped step resumes.
+
+![The four agents](media/diagrams/machine.png)
 
 | Agent | Does | Learns from |
 |---|---|---|

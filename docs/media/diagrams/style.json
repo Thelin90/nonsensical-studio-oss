@@ -1,0 +1,21 @@
+{
+ "look": "handDrawn",
+ "theme": "base",
+ "handDrawnSeed": 7,
+ "themeVariables": {
+  "fontFamily": "Chalkboard SE, Comic Sans MS, cursive",
+  "fontSize": "17px",
+  "primaryColor": "#fff4d6",
+  "primaryBorderColor": "#1e1e1e",
+  "primaryTextColor": "#1e1e1e",
+  "lineColor": "#1e1e1e",
+  "secondaryColor": "#e3f2fd",
+  "tertiaryColor": "#f1f8e9",
+  "clusterBkg": "#fafafa",
+  "clusterBorder": "#868e96",
+  "edgeLabelBackground": "#ffffff"
+ },
+ "flowchart": {
+  "wrappingWidth": 260
+ }
+}
