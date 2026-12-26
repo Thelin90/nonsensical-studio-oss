@@ -607,6 +607,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
     from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, SUBJECT_EDITS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
+    from nonsensical_studio.domain.stills.verdicts import passes
 
     os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
     repo = _project(a.project)
@@ -674,10 +675,11 @@ def _agent(a: argparse.Namespace) -> list[int]:
         kept = bool(st.keep) and not any(repo.root.glob(f"edits/{st.shot:02d}-redraw-*.png"))
         off = off_look(palette(still), looks) if looks and still not in look_shots else ""
         rungs[st.shot] = strategy(look_tries.get(st.shot, 0)) if off else ""  # every rung spent: reported only
-        st.still_ok = (v.passed or kept) and same and not rungs[st.shot]
+        ok = passes(v, st.line)
+        st.still_ok = (ok or kept) and same and not rungs[st.shot]
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
-        judged = "passes" if v.passed else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
+        judged = "passes" if ok else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
         off = f"; look off ({off}): {rungs[st.shot] or 'every strategy tried, reported only'}" if off else ""
         return f"{restored}judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}{off}"
 
@@ -695,7 +697,11 @@ def _agent(a: argparse.Namespace) -> list[int]:
                 match_palette(out, look_shots, out)
                 wrong = wrong_traits(spec_traits, ask_traits(out, questions)) if questions else []
                 _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
-                faults[out] = (len(wrong), not v.passed, bool(off_look(palette(out), looks)))  # subject, line, look
+                faults[out] = (
+                    len(wrong),
+                    not passes(v, st.line),
+                    bool(off_look(palette(out), looks)),
+                )  # subject, line, look
                 if faults[out] == (0, False, False):
                     break
             shutil.copy(min(faults, key=faults.__getitem__), still)
