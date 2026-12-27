@@ -172,8 +172,8 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   climbs a ladder: colours matched to the look shots, then redrawn from a look shot with the shot's scene and colours
   matched, keeping the best of 3 seeds by trait questions, then the still judge (the scene shows its line), then
   the look. The ladder has its own limit, so the
-  edit budget stays for the subject. After 2 subject edits that leave a trait wrong, the scene is redrawn the
-  same way. Once every rung is spent the look is reported only. Fitted on 9 owner-judged stills: all 9 right.
+  edit budget stays for the subject. After 2 edits that leave a trait or the scene wrong, the scene is
+  redrawn the same way. Once every rung is spent the look is reported only. Fitted on 9 owner-judged stills: all 9 right.
   CLIP and VGG style features scored the two look shots as far apart as off-look ones.
 - **The agent animates at 576x1024** (`a14b-576`): the 480p profile morphed free hands between frames.
 - **Words the traits rule out of motion are dropped:** `refs/subject.yaml` can list `avoid_in_motion` (such as
