@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.6.14
+The agent drops Chinese the 8B slips into an edit instruction. machine.db gains an outbox, consumer marks and findings: an open finding fails a still check, the base for the continuity judge.
+
 ## v0.6.13
 A scene fault left by a redraw gets a second redraw instead of a blended edit. Agent progress lives in machine.db (WAL), ready for the continuity judge.
 
