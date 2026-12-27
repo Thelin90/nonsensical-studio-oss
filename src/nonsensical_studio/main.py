@@ -629,7 +629,11 @@ def _agent(a: argparse.Namespace) -> list[int]:
     blending = spec_traits.get("blend_edits", True)
     look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
-    redrawn, wrong_last = set[int](), dict[int, list[str]]()  # traits or scene wrong at the last check
+    redrawn, wrong_last, traits_now = (
+        set[int](),
+        dict[int, list[str]](),
+        dict[int, list[str]](),
+    )  # traits or scene wrong at the last check
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -668,7 +672,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         score = still_identity(subject, reference, [still])[still] if still != reference else 1.0
         wrong = wrong_traits(spec_traits, ask_traits(still, questions)) if questions else []
         seen = wrong_now.get(st.shot, [])  # edits restart from the run's still, so each one fixes every trait seen
-        wrong_now[st.shot] = seen + [w for w in wrong if w not in seen]
+        wrong_now[st.shot], traits_now[st.shot] = seen + [w for w in wrong if w not in seen], wrong
         # with traits, they decide the subject: the likeness score mostly sees colour (it passed a wrong subject)
         same = not wrong if questions else score is not None and score >= threshold
         # the owner reviewed this scene and kept parts: their eye outranks the judge's, until a redraw makes a new scene
@@ -734,7 +738,9 @@ def _agent(a: argparse.Namespace) -> list[int]:
         if stuck and look_shots:  # edits keep failing on the subject: a new scene, best of the redraw seeds
             redrawn.add(st.shot)
             return restyle(st, "redraw")
-        if wrong_now.get(st.shot):  # a subject fix is built from the traits, not from free text
+        if (
+            fix_traits := traits_now.get(st.shot) and wrong_now[st.shot]
+        ):  # traits wrong now: fix every one seen, in code
             instruction = subject_edit(spec_traits, wrong_now[st.shot])
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
         text = instruction + keep + " Picture 2 shows exactly how the subject must look."
@@ -746,7 +752,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
             shutil.copy(start, repo.shot_path(st.shot))
         edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
-        built = " with the subject edit built from the traits" if wrong_now.get(st.shot) else ""
+        built = " with the subject edit built from the traits" if fix_traits else ""
         blended = ""
         if blending:  # the scene stays at its original still's quality
             shutil.copy(repo.shot_path(st.shot), repo.edit_path(st.shot, f"agent-edit{seed}-full"))
