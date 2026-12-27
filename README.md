@@ -87,6 +87,7 @@ so tests run on fakes. Each layer uses the same stage folders (`research`, `scri
 
 ```bash
 just setup                    # .venv (uv) and pre-commit hooks
+just up                       # Docker Desktop: the lake's S3 store (:9000) and the lake explorer (:8766)
 just check                    # ruff, mypy, pytest on fakes
 just new <topic>              # scaffold projects/<topic>
 just era <topic>              # sourced era dossier
@@ -100,6 +101,22 @@ just review-queue             # Shorts awaiting review -> logs/review-queue.md
 just approve <topic>          # publish it on the next machine step
 just reject <topic> "0:23 a third leg" -c limb_loss   # label the take; the agent redoes that shot
 ```
+
+### Local services (Docker Desktop)
+
+`just up` builds the studio image from your workspace's pinned engine and starts the always-on services:
+
+| Service | Where | State |
+|---|---|---|
+| `lake-s3` (VersityGW, Apache-2.0) | `127.0.0.1:9000`, web UI `:9001` | `$LAKE_DATA` on the host |
+| `explorer` (`just lake-ui`) | `127.0.0.1:8766` | your workspace folder |
+
+`just down` stops them and keeps every file; a rebuilt image finds the same lake and workspace. The heavy models
+(Wan, Qwen-Edit, FLUX, Ollama) stay on the Mac: Docker on macOS has no Apple GPU. Files: `tools/docker/`.
+
+The same services as a Helm chart (`tools/helm/nonsensical-studio/`): turn on Kubernetes in Docker Desktop, then
+`just up-k8s` (`just down-k8s` removes the release and keeps the data). `values-local.yaml` mounts the same host folders;
+`values.yaml` is the base for a real cluster, with PersistentVolumeClaims kept on uninstall.
 
 `just --list` shows every step on its own (`judge-stills`, `think`, `animate`, `render` ...). `just auto` stops
 before upload: you review the Short, and the next run reads your labels.
@@ -122,6 +139,8 @@ Import `nonsensical_studio/studio.just` from your `justfile` for the recipes.
 
 - An Apple Silicon Mac; built on an M5 Pro with 24 GB. Close other apps for long Wan runs.
 - [`just`](https://github.com/casey/just) and [`uv`](https://github.com/astral-sh/uv).
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) for `just up` (free for personal use and small
+  businesses); [Helm](https://helm.sh) for `just up-k8s`.
 - Worker virtual environments for the heavy models (`~/code/video-gen`, `~/code/chatterbox`, `~/code/ace-step`); each
   worker prints one JSON line, so the studio stays torch-free.
 - Optional voice clean-up: with `~/code/deepfilter/.venv`, `just voice` cleans each narration with DeepFilterNet3

@@ -1,0 +1,45 @@
+{{- if not .Values.lake.hostPath }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: lake-data
+  annotations: {helm.sh/resource-policy: keep}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: {{ .Values.lake.storage }}}}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: lake-s3, labels: {app: lake-s3}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: lake-s3}}
+  template:
+    metadata: {labels: {app: lake-s3}}
+    spec:
+      containers:
+        - name: versitygw
+          image: {{ .Values.lake.image }}
+          args: ["--port", ":9000", "--webui", ":9001", "--webui-no-tls", "posix", "/data"]
+          env:
+            - {name: ROOT_ACCESS_KEY, valueFrom: {secretKeyRef: {name: {{ .Values.lake.secret }}, key: LAKE_ACCESS_KEY_ID}}}
+            - {name: ROOT_SECRET_KEY, valueFrom: {secretKeyRef: {name: {{ .Values.lake.secret }}, key: LAKE_SECRET_ACCESS_KEY}}}
+          ports: [{containerPort: 9000}, {containerPort: 9001}]
+          readinessProbe: {tcpSocket: {port: 9000}}
+          volumeMounts: [{name: data, mountPath: /data}]
+      volumes:
+        - name: data
+          {{- if .Values.lake.hostPath }}
+          hostPath: {path: {{ .Values.lake.hostPath }}, type: Directory}
+          {{- else }}
+          persistentVolumeClaim: {claimName: lake-data}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: lake-s3}
+spec:
+  selector: {app: lake-s3}
+  ports: [{name: s3, port: 9000}, {name: webui, port: 9001}]

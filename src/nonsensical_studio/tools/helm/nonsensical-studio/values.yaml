@@ -1,0 +1,16 @@
+# Base values for a real cluster. values-local.yaml overrides them for Docker Desktop's Kubernetes.
+# Lake keys come from a Secret named by lake.secret (keys LAKE_ACCESS_KEY_ID, LAKE_SECRET_ACCESS_KEY, LAKE_URI).
+lake:
+  image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+  secret: lake
+  storage: 20Gi       # a PersistentVolumeClaim, kept on uninstall
+  hostPath: ""        # set to keep the objects in a host folder instead of a claim
+explorer:
+  image: nonsensical-studio:local
+  pullPolicy: IfNotPresent
+  llmEndpoint: http://ollama:11434
+  workspace:
+    storage: 50Gi
+    hostPath: ""
+  hfCache:
+    hostPath: ""      # model weights for the CLIP text worker; empty: the worker downloads them

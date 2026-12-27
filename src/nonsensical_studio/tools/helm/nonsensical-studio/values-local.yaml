@@ -1,0 +1,10 @@
+# Docker Desktop's Kubernetes: the same host folders as `just up`, so both see one lake and one workspace.
+# Host paths are under /run/desktop/mnt/host; `just up-k8s` fills them in.
+lake:
+  hostPath: ""
+explorer:
+  llmEndpoint: http://host.docker.internal:11434
+  workspace:
+    hostPath: ""
+  hfCache:
+    hostPath: ""

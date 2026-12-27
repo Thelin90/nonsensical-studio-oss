@@ -89,6 +89,41 @@ lake-server:
     for i in $(seq 20); do curl -s -o /dev/null http://127.0.0.1:9000 && break; sleep 0.5; done
     echo "lake server on 127.0.0.1:9000, web UI on http://127.0.0.1:9001, bucket nonsensical-lake, files in $LAKE_DATA"
 
+# the always-on services in Docker Desktop: the lake's S3 store (127.0.0.1:9000) and the lake explorer (:8766).
+# State stays in host folders ($LAKE_DATA, this workspace), so `just down` and a rebuild keep everything.
+up:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    set -a; source ~/.config/nonsensical-studio/lake.env; set +a
+    pkill -x versitygw && echo "stopped the host lake server: the container serves the same folder" || true
+    export STUDIO_HOME="$PWD" STUDIO_TOOLS="$({{py}} -c 'from nonsensical_studio.config import PACKAGE; print(PACKAGE)')/tools"
+    docker compose -f "$STUDIO_TOOLS/docker/compose.yaml" up -d --build --wait
+    echo "lake on http://127.0.0.1:9000 (web UI :9001), explorer on http://127.0.0.1:8766"
+
+down:
+    #!/usr/bin/env bash
+    set -a; source ~/.config/nonsensical-studio/lake.env; set +a
+    export STUDIO_HOME="$PWD" STUDIO_TOOLS="$({{py}} -c 'from nonsensical_studio.config import PACKAGE; print(PACKAGE)')/tools"
+    docker compose -f "$STUDIO_TOOLS/docker/compose.yaml" down
+
+# the same services as a Helm release on Docker Desktop's Kubernetes (Settings > Kubernetes), on the same folders
+up-k8s:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    set -a; source ~/.config/nonsensical-studio/lake.env; set +a
+    tools="$({{py}} -c 'from nonsensical_studio.config import PACKAGE; print(PACKAGE)')/tools"
+    STUDIO_HOME="$PWD" STUDIO_TOOLS="$tools" docker compose -f "$tools/docker/compose.yaml" build explorer
+    kubectl create secret generic lake --from-env-file="$HOME/.config/nonsensical-studio/lake.env" \
+      --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    host=/run/desktop/mnt/host
+    helm upgrade --install studio "$tools/helm/nonsensical-studio" -f "$tools/helm/nonsensical-studio/values-local.yaml" \
+      --set lake.hostPath="$host$LAKE_DATA" --set explorer.workspace.hostPath="$host$PWD" \
+      --set explorer.hfCache.hostPath="$host$HOME/.cache/huggingface" --wait
+    echo "kubectl port-forward svc/explorer 8766 (and svc/lake-s3 9000) to reach them"
+
+down-k8s:
+    helm uninstall studio
+
 # lake explorer: catalog, SQL over Delta + Lance, bm25()/ann()/hybrid() search, media and an Inspector per row
 # model weights in our own S3 bucket (VersityGW): just models store <repo_id> --licence apache-2.0 | just models list
 models *args:

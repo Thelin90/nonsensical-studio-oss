@@ -1,0 +1,28 @@
+# `just up`: the studio's always-on services. State lives on the host: the lake's objects in $LAKE_DATA,
+# the workspace (projects, machine.db, logs) in $STUDIO_HOME. `just down` stops them and keeps every file.
+# The heavy models (Wan, Qwen-Edit, FLUX, Ollama) stay on the host: Docker on macOS has no Apple GPU.
+name: nonsensical-studio
+services:
+  lake-s3:  # VersityGW (Apache-2.0), the S3 API over plain files
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    command: ["--port", ":9000", "--webui", ":9001", "--webui-no-tls", "posix", "/data"]
+    environment:
+      ROOT_ACCESS_KEY: ${LAKE_ACCESS_KEY_ID:?source lake.env}
+      ROOT_SECRET_KEY: ${LAKE_SECRET_ACCESS_KEY:?source lake.env}
+    volumes: ["${LAKE_DATA:?source lake.env}:/data"]
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    restart: unless-stopped
+  explorer:  # `just lake-ui` on http://127.0.0.1:8766
+    build: {context: "${STUDIO_HOME:?run from the workspace}", dockerfile: "${STUDIO_TOOLS}/docker/Dockerfile"}
+    image: nonsensical-studio:local
+    command: ["lake-ui", "--no-open", "--host", "0.0.0.0"]
+    environment:
+      LAKE_URI: ${LAKE_URI}
+      LAKE_ENDPOINT: http://lake-s3:9000
+      LAKE_ACCESS_KEY_ID: ${LAKE_ACCESS_KEY_ID}
+      LAKE_SECRET_ACCESS_KEY: ${LAKE_SECRET_ACCESS_KEY}
+      LLM_ENDPOINT: http://host.docker.internal:11434  # Ollama on the host
+    volumes: ["${STUDIO_HOME}:/work", "${HOME}/.cache/huggingface:/root/.cache/huggingface:ro"]
+    ports: ["127.0.0.1:8766:8766"]
+    depends_on: [lake-s3]
+    restart: unless-stopped
