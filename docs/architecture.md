@@ -173,7 +173,8 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   matched, keeping the best of 3 seeds by trait questions, then the still judge (the scene shows its line), then
   the look. The ladder has its own limit, so the
   edit budget stays for the subject. After 2 edits that leave a trait or the scene wrong, the scene is
-  redrawn the same way. Once every rung is spent the look is reported only. Fitted on 9 owner-judged stills: all 9 right.
+  redrawn the same way, up to 2 times: a blended edit keeps the scene, so a wrong-era detail left by a redraw needs a
+  new one. Once every rung is spent the look is reported only. Fitted on 9 owner-judged stills: all 9 right.
   CLIP and VGG style features scored the two look shots as far apart as off-look ones.
 - **The agent animates at 576x1024** (`a14b-576`): the 480p profile morphed free hands between frames.
 - **Words the traits rule out of motion are dropped:** `refs/subject.yaml` can list `avoid_in_motion` (such as
@@ -189,7 +190,7 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   caption mismatch on a line ending in `?` is reported only.
 - **Traits decide the subject:** with trait questions, the still judge's `wrong_subject` is reported only. A judge
   called a dog with every trait right another breed on alternate checks. Escalation reads the last check's traits.
-- **A stopped run carries on:** after every step a shot's budget spent, history, look tries and redraw go to
+- **A stopped run carries on:** after every step a shot's budget spent, history, look tries and redraws go to
   `machine.db` (`shot_progress`); a killed run resumes them. A finished or given-up shot starts fresh.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.

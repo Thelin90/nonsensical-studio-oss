@@ -10,6 +10,7 @@ MARGIN = 0.1
 LADDER = ("match", "redraw")  # cheapest first: colours only, then the scene redrawn from a look shot
 REDRAW_SEEDS = 3  # a redraw can bring a new subject fault: keep the seed whose traits and look pass
 SUBJECT_EDITS = 2  # failed subject edits before the scene is redrawn (four blended edits never fixed a long tail)
+REDRAWS = 2  # a scene fault after a redraw (a wrong-era explosion) needs a new scene: a blended edit keeps it
 
 
 def off_look(p: Palette, looks: list[Palette]) -> str:

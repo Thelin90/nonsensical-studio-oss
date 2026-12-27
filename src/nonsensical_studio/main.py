@@ -605,7 +605,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.animation.clip_quality import problems
     from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_avoided
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
-    from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, SUBJECT_EDITS, off_look, strategy
+    from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, REDRAWS, SUBJECT_EDITS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
     from nonsensical_studio.domain.stills.verdicts import passes
 
@@ -629,7 +629,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     blending = spec_traits.get("blend_edits", True)
     look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
-    redrawn, wrong_last, traits_now = set[int](), dict[int, list[str]](), dict[int, list[str]]()  # at the last check
+    redraws, wrong_last, traits_now = dict[int, int](), dict[int, list[str]](), dict[int, list[str]]()  # last check
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -721,9 +721,9 @@ def _agent(a: argparse.Namespace) -> list[int]:
     def edit_still(st: ShotState, instruction: str) -> str:
         if rung := rungs.get(st.shot):
             return restyle(st, rung)
-        stuck = wrong_last.get(st.shot) and st.spent.get("edit_still", 0) >= SUBJECT_EDITS and st.shot not in redrawn
-        if stuck and look_shots:  # edits keep failing on the subject: a new scene, best of the redraw seeds
-            redrawn.add(st.shot)
+        stuck = wrong_last.get(st.shot) and st.spent.get("edit_still", 0) >= SUBJECT_EDITS
+        if stuck and look_shots and redraws.get(st.shot, 0) < REDRAWS:  # a blend keeps the scene: redraw it instead
+            redraws[st.shot] = redraws.get(st.shot, 0) + 1
             return restyle(st, "redraw")
         if fix_traits := traits_now.get(st.shot) and wrong_now[st.shot]:  # traits wrong now: fix all seen
             instruction = subject_edit(spec_traits, wrong_now[st.shot])
@@ -738,11 +738,10 @@ def _agent(a: argparse.Namespace) -> list[int]:
         edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
         built = " with the subject edit built from the traits" if fix_traits else ""
-        blended = ""
         if blending:  # the scene stays at its original still's quality
             shutil.copy(repo.shot_path(st.shot), repo.edit_path(st.shot, f"agent-edit{seed}-full"))
-            share = blend_edit(subject, origin(st.shot), repo.shot_path(st.shot))
-            blended = f", blended into the original ({share:.0%} from the edit)"
+        share = blend_edit(subject, origin(st.shot), repo.shot_path(st.shot)) if blending else None
+        blended = f", blended into the original ({share:.0%} from the edit)" if share is not None else ""
         return f"edited (seed {seed}){built}{blended}; the original is kept in edits/"
 
     def plan_motion(st: ShotState, instruction: str) -> str:
@@ -783,7 +782,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
                               "animate": animate}  # fmt: skip
     open_shots, left = [], []
     store = _machine()
-    progress = store.progress(a.project)  # per open shot: budget spent, history, look tries, redrawn
+    progress = store.progress(a.project)  # per open shot: budget spent, history, look tries, redraws
     for shot in a.shots or range(1, len(lines) + 1):
         entry = spec.get(str(shot))
         keep = entry.get("keep", []) if isinstance(entry, dict) else []
@@ -797,12 +796,12 @@ def _agent(a: argparse.Namespace) -> list[int]:
             state.motion_seed = int(picked[-1].get("seed", 1))
             state.keep.append(f"the motion of the current clip (same prompt, seed {state.motion_seed})")
         if saved := progress.get(shot):  # a run stopped mid-shot (killed for memory): carry on where it was
-            state.spent, state.history, look_tries[shot] = saved["spent"], saved["history"], saved["look_tries"]
-            redrawn.update([shot] if saved["redrawn"] else [])
+            state.spent, state.history = saved["spent"], saved["history"]
+            look_tries[shot], redraws[shot] = saved["look_tries"], saved.get("redraws", 0)
 
         def step(e: dict[str, Any], n: int = shot, s: ShotState = state) -> None:
             log({"shot": n} | e)
-            store.save_progress(a.project, n, {"spent": s.spent, "history": s.history, "redrawn": n in redrawn,
+            store.save_progress(a.project, n, {"spent": s.spent, "history": s.history, "redraws": redraws.get(n, 0),
                                                "look_tries": look_tries.get(n, 0)})  # fmt: skip
 
         outcome = run_agent(state, decide, tools, step)
