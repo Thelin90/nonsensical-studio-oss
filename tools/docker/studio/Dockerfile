@@ -1,5 +1,5 @@
 # The studio image: the workspace's pinned engine and `just`. No command: each deployment says which recipe runs.
-# Built from the workspace folder; only pyproject.toml and uv.lock enter the build.
+# Built from the workspace folder (only pyproject.toml and uv.lock enter) plus this folder as the `tools` context.
 ARG UV_VERSION=0.14.0
 ARG UV_DIGEST=sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f
 ARG PYTHON_VERSION=3.12.13
@@ -27,9 +27,8 @@ RUN apt-get update && \
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project && \
-    printf '%s\n' 'set positional-arguments' 'set shell := ["bash", "-o", "pipefail", "-c"]' \
-      "import '/app/.venv/lib/python3.12/site-packages/nonsensical_studio/studio.just'" > /app/justfile
+RUN uv sync --frozen --no-dev --no-install-project
+COPY --from=tools justfile /app/justfile
 
 RUN useradd --create-home --uid 1000 studio
 USER studio

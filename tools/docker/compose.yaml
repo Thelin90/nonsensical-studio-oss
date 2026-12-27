@@ -4,7 +4,10 @@
 name: nonsensical-studio
 services:
   studio:  # the base image; built here, run by any recipe: `docker compose run --rm studio just machine --once`
-    build: {context: "${STUDIO_HOME:?run from the workspace}", dockerfile: "${STUDIO_TOOLS}/docker/studio/Dockerfile"}
+    build:
+      context: "${STUDIO_HOME:?run from the workspace}"
+      dockerfile: "${STUDIO_TOOLS}/docker/studio/Dockerfile"
+      additional_contexts: {tools: "${STUDIO_TOOLS}/docker/studio"}
     image: nonsensical-studio:local
     profiles: [tools]
     volumes: ["${STUDIO_HOME}:/work"]

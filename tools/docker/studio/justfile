@@ -1,0 +1,7 @@
+# The image's justfile: the same settings as a workspace's, and the engine's recipes.
+# JUST_WORKING_DIRECTORY=/work, so recipes run in the mounted workspace.
+set positional-arguments
+set shell := ["bash", "-o", "pipefail", "-c"]
+set dotenv-load := false
+
+import '/app/.venv/lib/python3.12/site-packages/nonsensical_studio/studio.just'
