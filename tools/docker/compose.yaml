@@ -29,7 +29,7 @@ services:
       LAKE_ACCESS_KEY_ID: ${LAKE_ACCESS_KEY_ID}
       LAKE_SECRET_ACCESS_KEY: ${LAKE_SECRET_ACCESS_KEY}
       LLM_ENDPOINT: http://host.docker.internal:11434  # Ollama on the host
-    volumes: ["${STUDIO_HOME}:/work", "${HOME}/.cache/huggingface:/root/.cache/huggingface:ro"]
+    volumes: ["${STUDIO_HOME}:/work", "${HOME}/.cache/huggingface:/home/studio/.cache/huggingface:ro"]
     ports: ["127.0.0.1:8766:8766"]
     depends_on: [lake-s3]
     restart: unless-stopped

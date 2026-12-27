@@ -31,4 +31,6 @@ RUN uv sync --frozen --no-dev --no-install-project && \
     printf '%s\n' 'set positional-arguments' 'set shell := ["bash", "-o", "pipefail", "-c"]' \
       "import '/app/.venv/lib/python3.12/site-packages/nonsensical_studio/studio.just'" > /app/justfile
 
+RUN useradd --create-home --uid 1000 studio
+USER studio
 WORKDIR /work

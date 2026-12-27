@@ -8,8 +8,8 @@ A design to build in small PRs. Generation stays local until hosting starts.
 
 | Part | Runs as |
 |---|---|
-| Object store (VersityGW) | `nohup` from `just lake-server` |
-| Lake explorer API + UI, jobs API | `just lake-ui` (FastAPI, in-memory jobs) |
+| Object store (VersityGW) | `just up` (container `lake-s3`), or `nohup` from `just lake-server` without Docker |
+| Lake explorer API + UI, jobs API | `just up` (container `explorer`), or `just lake-ui` on the host |
 | LLM / VLM | Ollama on the host; vLLM through `LLM_API="openai"` |
 | Wan, FLUX, Qwen-Image-Edit, Chatterbox | `*_worker.py` in their own venvs, Apple MPS |
 | State | `takes/manifest.jsonl`, `logs/<topic>-agent.jsonl`, the lake |
@@ -24,14 +24,16 @@ A design to build in small PRs. Generation stays local until hosting starts.
 - **Configuration is environment only:** `LAKE_ENDPOINT`, `LLM_API`, the LLM base URL, `STUDIO_PROJECTS`. Secrets come
   from env files mounted at run time, never baked into images.
 - **Steps:**
-  1. `Dockerfile` for the engine on CPU: CLI and explorer API, `uv sync --frozen`, non-root, base image pinned by digest.
-  2. `deploy/compose.yaml` with health checks and named volumes; `just up` / `just down` replace the `nohup` starts.
+  1. Done: `tools/docker/studio/` (the engine, `just`, non-root, every version an `ARG`, base images by digest) and
+     `tools/docker/explorer/` (plus CPU torch for ANN search). No entrypoint: each deployment runs a `just` recipe.
+  2. Done: `tools/docker/compose.yaml`; `just up` / `just down`. State stays in host folders.
+  3. Next: Postgres and Langfuse services, health checks.
 
 ## Cluster: Helm
 
 ![Cluster with Helm](media/diagrams/deployment-helm.png)
 
-- Chart `deploy/helm/nonsensical-studio`: `api`, one worker Deployment per model family (GPU via `nvidia.com/gpu`
+- Chart `tools/k8s/helm/nonsensical-studio` (today: object store and explorer; `just up-k8s`): `api`, one worker Deployment per model family (GPU via `nvidia.com/gpu`
   limits and a `nodeSelector`), vLLM, object store, Postgres, a relay.
 - **Images:** one CPU image for API, relay and render; one CUDA image per worker family with its own pinned torch.
   The worker contract stays the same: arguments in, one JSON line out.

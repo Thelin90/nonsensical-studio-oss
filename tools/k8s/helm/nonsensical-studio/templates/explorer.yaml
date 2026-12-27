@@ -33,7 +33,7 @@ spec:
           volumeMounts:
             - {name: workspace, mountPath: /work}
             {{- if .Values.explorer.hfCache.hostPath }}
-            - {name: hf-cache, mountPath: /root/.cache/huggingface, readOnly: true}
+            - {name: hf-cache, mountPath: /home/studio/.cache/huggingface, readOnly: true}
             {{- end }}
       volumes:
         - name: workspace
