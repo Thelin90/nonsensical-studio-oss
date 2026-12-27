@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.6.13
+A scene fault left by a redraw gets a second redraw instead of a blended edit. Agent progress lives in machine.db (WAL), ready for the continuity judge.
+
 ## v0.6.12
 A stopped run carries on each shot where it was: budget spent, history, look tries and redraws are saved after every step.
 
