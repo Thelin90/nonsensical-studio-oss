@@ -23,3 +23,13 @@ def test_add_is_idempotent_and_finish_moves_once(tmp_path: Path) -> None:
 def test_state_survives_a_new_connection(tmp_path: Path) -> None:
     SqliteMachine(tmp_path / "machine.db").add("a-topic")
     assert SqliteMachine(tmp_path / "machine.db").topics()[0]["state"] == "idea"
+
+
+def test_progress_is_kept_per_shot_until_the_shot_is_done(tmp_path: Path) -> None:
+    store = SqliteMachine(tmp_path / "machine.db")
+    store.save_progress("a-topic", 5, {"spent": {"edit_still": 2}, "history": ["edited"]})
+    store.save_progress("other", 5, {"spent": {}})
+    assert SqliteMachine(tmp_path / "machine.db").progress("a-topic") == {5: {"spent": {"edit_still": 2},
+                                                                             "history": ["edited"]}}  # fmt: skip
+    store.save_progress("a-topic", 5, None)
+    assert store.progress("a-topic") == {} and store.progress("other")

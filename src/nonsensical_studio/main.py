@@ -629,11 +629,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     blending = spec_traits.get("blend_edits", True)
     look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
-    redrawn, wrong_last, traits_now = (
-        set[int](),
-        dict[int, list[str]](),
-        dict[int, list[str]](),
-    )  # traits or scene wrong at the last check
+    redrawn, wrong_last, traits_now = set[int](), dict[int, list[str]](), dict[int, list[str]]()  # at the last check
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -677,16 +673,14 @@ def _agent(a: argparse.Namespace) -> list[int]:
         same = not wrong if questions else score is not None and score >= threshold
         # the owner reviewed this scene and kept parts: their eye outranks the judge's, until a redraw makes a new scene
         edits = repo.root / "edits"  # a redraw leaves redraw-*; before v0.6.3 the ladder left two look-before files
-        redrew = (
-            any(edits.glob(f"{st.shot:02d}-redraw-*.png")) or len(list(edits.glob(f"{st.shot:02d}-look-before-*"))) > 1
-        )
+        n = f"{st.shot:02d}"
+        redrew = any(edits.glob(f"{n}-redraw-*.png")) or len(list(edits.glob(f"{n}-look-before-*"))) > 1
         kept = bool(st.keep) and not redrew
         off = off_look(palette(still), looks) if looks and still not in look_shots else ""
         rungs[st.shot] = strategy(look_tries.get(st.shot, 0)) if off else ""  # every rung spent: reported only
         ok = passes(v, st.line, bool(questions))
-        wrong_last[st.shot] = wrong + (
-            [] if ok or kept else [re.sub(r"\[\d\] \w+: ", "", v.reasons)]
-        )  # what edits failed to fix: escalate on it
+        found = [] if ok or kept else [re.sub(r"\[\d\] \w+: ", "", v.reasons)]
+        wrong_last[st.shot] = wrong + found  # what edits failed to fix: escalate on it
         st.still_ok = (ok or kept) and same and not rungs[st.shot]
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
@@ -701,9 +695,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
         shutil.copy(still, repo.edit_path(st.shot, f"look-before-{_now(STAMP)}"))
         if rung == "redraw":  # the seed with the fewest wrong traits, then showing the line, then on the look
             scene, faults = repo.load_script().prompts[st.shot - 1], {}
-            seen = wrong_now.get(st.shot, []) + [
-                w for w in wrong_last.get(st.shot, []) if w not in wrong_now.get(st.shot, [])
-            ]
+            now = wrong_now.get(st.shot, [])
+            seen = now + [w for w in wrong_last.get(st.shot, []) if w not in now]
             avoid = f" It must not have: {'; '.join(seen)}." if seen else ""  # traits and the judge's findings
             text = f"{LOOK_REDRAW}{scene} Picture 2 shows exactly how the subject must look.{avoid}"
             for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
@@ -711,20 +704,14 @@ def _agent(a: argparse.Namespace) -> list[int]:
                 match_palette(out, look_shots, out)
                 wrong = wrong_traits(spec_traits, ask_traits(out, questions)) if questions else []
                 _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
-                faults[out] = (
-                    len(wrong),
-                    not passes(v, st.line, bool(questions)),
-                    bool(off_look(palette(out), looks)),
-                )  # subject, line, look
+                faults[out] = (len(wrong), not passes(v, st.line, bool(questions)), bool(off_look(palette(out), looks)))
                 if faults[out] == (0, False, False):
                     break
             shutil.copy(min(faults, key=faults.__getitem__), still)
             wrong_now.pop(st.shot, None)  # a new subject: its traits are asked again
         else:
             match_palette(still, look_shots, still)
-        st.spent["edit_still"] = (
-            st.spent.get("edit_still", 0) - 1
-        )  # the ladder has its own limit: edits stay for the subject
+        st.spent["edit_still"] = st.spent.get("edit_still", 0) - 1  # the ladder has its own limit
         for name in ("agent-origin", "agent-start"):  # the new look is the scene later edits start from
             shutil.copy(still, repo.edit_path(st.shot, name))
         st.still_ok, st.clip_ok = None, False
@@ -738,9 +725,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         if stuck and look_shots:  # edits keep failing on the subject: a new scene, best of the redraw seeds
             redrawn.add(st.shot)
             return restyle(st, "redraw")
-        if (
-            fix_traits := traits_now.get(st.shot) and wrong_now[st.shot]
-        ):  # traits wrong now: fix every one seen, in code
+        if fix_traits := traits_now.get(st.shot) and wrong_now[st.shot]:  # traits wrong now: fix all seen
             instruction = subject_edit(spec_traits, wrong_now[st.shot])
         keep = f" Keep unchanged: {'; '.join(st.keep)}." if st.keep else ""
         text = instruction + keep + " Picture 2 shows exactly how the subject must look."
@@ -788,9 +773,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
         if (tag := tags.get(str(take.get("clip")), "an older profile")) != animator.tag:  # one model across the Short
             print(f"shot {shot:02d}: its clip was made with {tag}, not {animator.tag}: animate it again")
             return False
-        return not problems(
-            known_score(take) or scorer.score(clip, repo.shot_path(shot)), repo.animation_gates().get(shot)
-        )
+        score = known_score(take) or scorer.score(clip, repo.shot_path(shot))
+        return not problems(score, repo.animation_gates().get(shot))
 
     def decide(st: ShotState, tools: dict[str, str]) -> dict[str, Any]:
         return thinker.step(repo.shot_path(st.shot), st, tools, traits)
@@ -798,8 +782,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
     tools: dict[str, Tool] = {"check_still": check_still, "edit_still": edit_still, "plan_motion": plan_motion,
                               "animate": animate}  # fmt: skip
     open_shots, left = [], []
-    progress_path = repo.root / "agent_progress.json"  # per shot: budget spent, history, look tries, redrawn
-    progress = _json(progress_path)
+    store = _machine()
+    progress = store.progress(a.project)  # per open shot: budget spent, history, look tries, redrawn
     for shot in a.shots or range(1, len(lines) + 1):
         entry = spec.get(str(shot))
         keep = entry.get("keep", []) if isinstance(entry, dict) else []
@@ -812,19 +796,17 @@ def _agent(a: argparse.Namespace) -> list[int]:
         if picked and "motion" in picked[-1].get("keep", []):  # owner: keep this take's motion, fix the rest
             state.motion_seed = int(picked[-1].get("seed", 1))
             state.keep.append(f"the motion of the current clip (same prompt, seed {state.motion_seed})")
-        if saved := progress.get(str(shot)):  # a run stopped mid-shot (killed for memory): carry on where it was
+        if saved := progress.get(shot):  # a run stopped mid-shot (killed for memory): carry on where it was
             state.spent, state.history, look_tries[shot] = saved["spent"], saved["history"], saved["look_tries"]
             redrawn.update([shot] if saved["redrawn"] else [])
 
         def step(e: dict[str, Any], n: int = shot, s: ShotState = state) -> None:
             log({"shot": n} | e)
-            progress[str(n)] = {"spent": s.spent, "history": s.history, "look_tries": look_tries.get(n, 0),
-                                "redrawn": n in redrawn}  # fmt: skip
-            progress_path.write_text(json.dumps(progress))
+            store.save_progress(a.project, n, {"spent": s.spent, "history": s.history, "redrawn": n in redrawn,
+                                               "look_tries": look_tries.get(n, 0)})  # fmt: skip
 
         outcome = run_agent(state, decide, tools, step)
-        progress.pop(str(shot), None)  # a finished or given-up shot starts fresh next run
-        progress_path.write_text(json.dumps(progress))
+        store.save_progress(a.project, shot, None)  # a finished or given-up shot starts fresh next run
         print(f"shot {shot:02d}: {outcome}")
         if outcome != "finished":
             left.append(shot)
@@ -1214,7 +1196,6 @@ LABEL = [
     o("--shot", type=int, help="label this shot instead of the one at the time"),
     o("--keep", nargs="+", choices=ASPECTS, help="what is good in this take and must stay"),
 ]
-REF_HELP = "shot number or picture of the subject (default refs/subject.png)"
 F = "store_true"
 COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[Any]]] = [
     ("research", cmd_research, False, "propose, measure and rank topics into research/topics.json",
