@@ -1,5 +1,8 @@
-"""machine.db: each topic's state and a log of every step run, in SQLite. Each change is one transaction."""
+"""machine.db: each topic's state, a log of every step run and each open shot's agent progress, in SQLite.
 
+Each change is one transaction; WAL mode lets the agent and a second process (the continuity judge) share it."""
+
+import json
 import sqlite3
 import time
 from collections.abc import Callable
@@ -16,6 +19,8 @@ CREATE TABLE IF NOT EXISTS topics (topic TEXT PRIMARY KEY, state TEXT NOT NULL, 
     approved INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS steps (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, step TEXT NOT NULL,
     start TEXT NOT NULL, "end" TEXT, result TEXT, error TEXT);
+CREATE TABLE IF NOT EXISTS shot_progress (topic TEXT NOT NULL, shot INTEGER NOT NULL, state TEXT NOT NULL,
+    updated TEXT NOT NULL, PRIMARY KEY (topic, shot));
 """
 
 
@@ -30,6 +35,7 @@ class SqliteMachine:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db, self.now = sqlite3.connect(path), now
         self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
 
     def _rows(self, sql: str, *args: Any) -> list[Row]:
@@ -85,3 +91,17 @@ class SqliteMachine:
     def reject(self, topic: str, note: str) -> bool:
         """Back to produced, unapproved: the agent redoes the shot the note labels."""
         return self._review(topic, False, "produced", note)
+
+    def progress(self, topic: str) -> dict[int, Row]:
+        """Each open shot's agent state (budget spent, history, ...): a stopped run carries on from it."""
+        rows = self.db.execute("SELECT shot, state FROM shot_progress WHERE topic = ?", (topic,))
+        return {shot: json.loads(state) for shot, state in rows}
+
+    def save_progress(self, topic: str, shot: int, state: Row | None) -> None:
+        """Save after every step; None when the shot is done, so the next run starts it fresh."""
+        with self.db:
+            if state is None:
+                self.db.execute("DELETE FROM shot_progress WHERE topic = ? AND shot = ?", (topic, shot))
+            else:
+                self.db.execute("INSERT OR REPLACE INTO shot_progress VALUES (?, ?, ?, ?)",
+                                (topic, shot, json.dumps(state), self.now()))  # fmt: skip

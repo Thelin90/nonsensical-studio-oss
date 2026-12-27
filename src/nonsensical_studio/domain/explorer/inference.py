@@ -109,7 +109,6 @@ CATEGORY_WORDS = {
     "caption": "a caption problem",
     "unnatural_hands": "hands or arms move unnaturally",
 }
-STEPS = ("Generate video", "Check", "Judge", "Save")
 STEP_OF = {"wan2.2-ti2v-5b": "Generate video", "clip-scorer": "Check"}
 
 
