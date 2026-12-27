@@ -1,4 +1,4 @@
-"""machine.db: each topic's state, a log of every step run and each open shot's agent progress, in SQLite.
+"""machine.db: each topic's state, every step run, each open shot's progress, an outbox of events and findings.
 
 Each change is one transaction; WAL mode lets the agent and a second process (the continuity judge) share it."""
 
@@ -21,6 +21,11 @@ CREATE TABLE IF NOT EXISTS steps (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TE
     start TEXT NOT NULL, "end" TEXT, result TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS shot_progress (topic TEXT NOT NULL, shot INTEGER NOT NULL, state TEXT NOT NULL,
     updated TEXT NOT NULL, PRIMARY KEY (topic, shot));
+CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, kind TEXT NOT NULL,
+    payload TEXT NOT NULL, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS consumers (name TEXT PRIMARY KEY, hwm INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS findings (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, shot INTEGER NOT NULL,
+    kind TEXT NOT NULL, reason TEXT NOT NULL, "by" TEXT NOT NULL, created TEXT NOT NULL, resolved TEXT);
 """
 
 
@@ -105,3 +110,44 @@ class SqliteMachine:
             else:
                 self.db.execute("INSERT OR REPLACE INTO shot_progress VALUES (?, ?, ?, ?)",
                                 (topic, shot, json.dumps(state), self.now()))  # fmt: skip
+
+    def emit(self, topic: str, kind: str, payload: Row) -> int:
+        """Append an event to the outbox (append-only); consumers read past their high-water mark."""
+        with self.db:
+            row = self.db.execute("INSERT INTO outbox (topic, kind, payload, created) VALUES (?, ?, ?, ?)",
+                                  (topic, kind, json.dumps(payload), self.now()))  # fmt: skip
+        return int(row.lastrowid or 0)
+
+    def events(self, consumer: str, topic: str | None = None) -> list[Row]:
+        """Events after the consumer's mark, oldest first."""
+        rows = self._rows("SELECT * FROM outbox WHERE id > ? AND coalesce(?, topic) = topic ORDER BY id",
+                          self.mark(consumer), topic)  # fmt: skip
+        return [r | {"payload": json.loads(r["payload"])} for r in rows]
+
+    def mark(self, consumer: str, topic: str | None = None) -> int:
+        """The consumer's high-water mark; with a topic, how many of its events are still unread."""
+        hwm = (self.db.execute("SELECT hwm FROM consumers WHERE name = ?", (consumer,)).fetchone() or [0])[0]
+        if topic is None:
+            return int(hwm)
+        sql = "SELECT count(*) FROM outbox WHERE id > ? AND topic = ?"
+        return int(self.db.execute(sql, (hwm, topic)).fetchone()[0])
+
+    def consume(self, consumer: str, event: int, findings: list[Row]) -> None:
+        """Write an event's findings and move the mark past it in one transaction: a killed consumer repeats nothing."""
+        with self.db:
+            self.db.executemany(
+                'INSERT INTO findings (topic, shot, kind, reason, "by", created) VALUES (?, ?, ?, ?, ?, ?)',
+                [(f["topic"], f["shot"], f["kind"], f["reason"], consumer, self.now()) for f in findings],
+            )
+            self.db.execute("INSERT OR REPLACE INTO consumers VALUES (?, max(?, coalesce((SELECT hwm FROM consumers"
+                            " WHERE name = ?), 0)))", (consumer, event, consumer))  # fmt: skip
+
+    def findings(self, topic: str) -> list[Row]:
+        """Open findings, oldest first."""
+        return self._rows("SELECT * FROM findings WHERE topic = ? AND resolved IS NULL ORDER BY id", topic)
+
+    def resolve(self, topic: str, shot: int) -> None:
+        """A shot redone: its findings are closed, and the next event on it is judged afresh."""
+        with self.db:
+            self.db.execute("UPDATE findings SET resolved = ? WHERE topic = ? AND shot = ? AND resolved IS NULL",
+                            (self.now(), topic, shot))  # fmt: skip

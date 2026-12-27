@@ -192,6 +192,10 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   called a dog with every trait right another breed on alternate checks. Escalation reads the last check's traits.
 - **A stopped run carries on:** after every step a shot's budget spent, history, look tries and redraws go to
   `machine.db` (`shot_progress`); a killed run resumes them. A finished or given-up shot starts fresh.
+- **An outbox for the continuity judge:** each new still, picked take and finished shot is appended to `machine.db`
+  (`outbox`). A consumer reads past its high-water mark (`consumers`) and writes its `findings` and the new mark in
+  one transaction, so a killed judge repeats nothing. An open finding fails the shot's still check; a new still
+  closes it. A finding re-opens a shot at most twice per run, then goes to the owner.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 
