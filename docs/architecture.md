@@ -189,6 +189,8 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   caption mismatch on a line ending in `?` is reported only.
 - **Traits decide the subject:** with trait questions, the still judge's `wrong_subject` is reported only. A judge
   called a dog with every trait right another breed on alternate checks. Escalation reads the last check's traits.
+- **A stopped run carries on:** after every step a shot's budget spent, history, look tries and redraw go to
+  `agent_progress.json`; a killed run resumes them. A finished or given-up shot starts fresh.
 - **Cheap paths first:** a shot whose picked clip still passes today's gate, against today's still, with no owner
   label against it, only needs a still check and `finish`.
 
