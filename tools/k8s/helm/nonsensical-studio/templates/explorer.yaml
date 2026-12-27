@@ -23,7 +23,7 @@ spec:
         - name: explorer
           image: {{ .Values.explorer.image }}
           imagePullPolicy: {{ .Values.explorer.pullPolicy }}
-          args: ["lake-ui", "--no-open", "--host", "0.0.0.0"]
+          command: ["just", "lake-ui", "--no-open", "--host", "0.0.0.0"]
           env:
             - {name: LAKE_ENDPOINT, value: "http://lake-s3:9000"}
             - {name: LLM_ENDPOINT, value: {{ .Values.explorer.llmEndpoint | quote }}}

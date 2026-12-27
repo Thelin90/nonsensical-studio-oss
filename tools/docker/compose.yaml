@@ -3,6 +3,11 @@
 # The heavy models (Wan, Qwen-Edit, FLUX, Ollama) stay on the host: Docker on macOS has no Apple GPU.
 name: nonsensical-studio
 services:
+  studio:  # the base image; built here, run by any recipe: `docker compose run --rm studio just machine --once`
+    build: {context: "${STUDIO_HOME:?run from the workspace}", dockerfile: "${STUDIO_TOOLS}/docker/studio/Dockerfile"}
+    image: nonsensical-studio:local
+    profiles: [tools]
+    volumes: ["${STUDIO_HOME}:/work"]
   lake-s3:  # VersityGW (Apache-2.0), the S3 API over plain files
     image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
     command: ["--port", ":9000", "--webui", ":9001", "--webui-no-tls", "posix", "/data"]
@@ -12,10 +17,12 @@ services:
     volumes: ["${LAKE_DATA:?source lake.env}:/data"]
     ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
     restart: unless-stopped
-  explorer:  # `just lake-ui` on http://127.0.0.1:8766
-    build: {context: "${STUDIO_HOME:?run from the workspace}", dockerfile: "${STUDIO_TOOLS}/docker/studio/Dockerfile"}
-    image: nonsensical-studio:local
-    command: ["lake-ui", "--no-open", "--host", "0.0.0.0"]
+  explorer:  # the lake explorer on http://127.0.0.1:8766
+    build:
+      context: "${STUDIO_TOOLS}/docker/explorer"
+      additional_contexts: {studio: "service:studio"}
+    image: nonsensical-studio-explorer:local
+    command: ["just", "lake-ui", "--no-open", "--host", "0.0.0.0"]
     environment:
       LAKE_URI: ${LAKE_URI}
       LAKE_ENDPOINT: http://lake-s3:9000

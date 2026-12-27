@@ -3,14 +3,14 @@
 lake:
   image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
   secret: lake
-  storage: 20Gi       # a PersistentVolumeClaim, kept on uninstall
+  storage: 10Gi       # a PersistentVolumeClaim, kept on uninstall; the lake was 6.2 GB on 2026-12-27
   hostPath: ""        # set to keep the objects in a host folder instead of a claim
 explorer:
-  image: nonsensical-studio:local
+  image: nonsensical-studio-explorer:local
   pullPolicy: IfNotPresent
   llmEndpoint: http://ollama:11434
   workspace:
-    storage: 50Gi
+    storage: 10Gi     # the workspace was 6.3 GB (projects 3.7 GB); grow a claim by raising this and re-applying
     hostPath: ""
   hfCache:
     hostPath: ""      # model weights for the CLIP text worker; empty: the worker downloads them

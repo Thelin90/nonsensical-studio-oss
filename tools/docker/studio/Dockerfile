@@ -1,4 +1,4 @@
-# The studio image: the workspace's pinned engine plus CPU torch for the CLIP text search.
+# The studio image: the workspace's pinned engine and `just`. No command: each deployment says which recipe runs.
 # Built from the workspace folder; only pyproject.toml and uv.lock enter the build.
 ARG UV_VERSION=0.14.0
 ARG UV_DIGEST=sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f
@@ -9,27 +9,26 @@ FROM ghcr.io/astral-sh/uv:${UV_VERSION}@${UV_DIGEST} AS uv
 FROM python:${PYTHON_VERSION}-slim@${PYTHON_DIGEST}
 
 ARG GIT_VERSION=1:2.47.3-0+deb13u1
-ARG TORCH_VERSION=2.15.0
-ARG TRANSFORMERS_VERSION=5.27.0
-ARG ACCELERATE_VERSION=1.16.0
+ARG JUST_VERSION=1.40.0-1+b1
 
 ENV PATH=/app/.venv/bin:$PATH \
-    VIDEO_GEN_DIR=/app \
+    STUDIO_PY=/app/.venv/bin/python \
     STUDIO_HOME=/work \
-    HF_HUB_OFFLINE=1 \
+    JUST_JUSTFILE=/app/justfile \
+    JUST_WORKING_DIRECTORY=/work \
     PYTHONUNBUFFERED=1
 
 COPY --from=uv /uv /usr/local/bin/uv
 
 RUN apt-get update && \
     apt-get -y install --no-install-recommends git=${GIT_VERSION} && \
+    apt-get -y install --no-install-recommends just=${JUST_VERSION} && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project && \
-    uv pip install --python .venv/bin/python \
-      torch==${TORCH_VERSION} transformers==${TRANSFORMERS_VERSION} accelerate==${ACCELERATE_VERSION}
+    printf '%s\n' 'set positional-arguments' 'set shell := ["bash", "-o", "pipefail", "-c"]' \
+      "import '/app/.venv/lib/python3.12/site-packages/nonsensical_studio/studio.just'" > /app/justfile
 
 WORKDIR /work
-ENTRYPOINT ["python", "-m", "nonsensical_studio"]

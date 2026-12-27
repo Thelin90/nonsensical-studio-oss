@@ -1,6 +1,6 @@
 # The studio's recipes. The engine's own justfile and every workspace's justfile import this file.
 
-py := ".venv/bin/python"
+py := env("STUDIO_PY", ".venv/bin/python")  # the image sets its own; the mounted .venv is macOS
 studio := "PYTHONUNBUFFERED=1 " + py + " -m nonsensical_studio"  # unbuffered: logs fill live (Jobs tab)
 
 # ---- making a short --------------------------------------------------------
@@ -96,14 +96,14 @@ up:
     set -euo pipefail
     set -a; source ~/.config/nonsensical-studio/lake.env; set +a
     pkill -x versitygw && echo "stopped the host lake server: the container serves the same folder" || true
-    export STUDIO_HOME="$PWD" STUDIO_TOOLS="$({{py}} -c 'from nonsensical_studio.config import PACKAGE; print(PACKAGE)')/tools"
+    export STUDIO_HOME="$PWD" STUDIO_TOOLS="$({{py}} -c 'from nonsensical_studio.config import TOOLS; print(TOOLS)')"
     docker compose -f "$STUDIO_TOOLS/docker/compose.yaml" up -d --build --wait
     echo "lake on http://127.0.0.1:9000 (web UI :9001), explorer on http://127.0.0.1:8766"
 
 down:
     #!/usr/bin/env bash
     set -a; source ~/.config/nonsensical-studio/lake.env; set +a
-    export STUDIO_HOME="$PWD" STUDIO_TOOLS="$({{py}} -c 'from nonsensical_studio.config import PACKAGE; print(PACKAGE)')/tools"
+    export STUDIO_HOME="$PWD" STUDIO_TOOLS="$({{py}} -c 'from nonsensical_studio.config import TOOLS; print(TOOLS)')"
     docker compose -f "$STUDIO_TOOLS/docker/compose.yaml" down
 
 # the same services as a Helm release on Docker Desktop's Kubernetes (Settings > Kubernetes), on the same folders
@@ -111,7 +111,7 @@ up-k8s:
     #!/usr/bin/env bash
     set -euo pipefail
     set -a; source ~/.config/nonsensical-studio/lake.env; set +a
-    tools="$({{py}} -c 'from nonsensical_studio.config import PACKAGE; print(PACKAGE)')/tools"
+    tools="$({{py}} -c 'from nonsensical_studio.config import TOOLS; print(TOOLS)')"
     STUDIO_HOME="$PWD" STUDIO_TOOLS="$tools" docker compose -f "$tools/docker/compose.yaml" build explorer
     kubectl create secret generic lake --from-env-file="$HOME/.config/nonsensical-studio/lake.env" \
       --dry-run=client -o yaml | kubectl apply -f - >/dev/null

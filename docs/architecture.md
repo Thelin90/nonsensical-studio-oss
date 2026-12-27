@@ -293,7 +293,7 @@ published → measured`, or `failed`, one step per call of `studio machine`. Sta
   `Step` callables (`ports.py`).
 - **Commands:** `just machine --once`, `just machine --status`, `just machine --add <topic>`, `just review-queue`,
   `just approve <topic>`, `just reject <topic> "0:23 what is wrong" -c <category>`.
-- **Every 15 minutes:** copy `deploy/launchd/studio.machine.plist` to `~/Library/LaunchAgents/`, replace `WORKSPACE`
+- **Every 15 minutes:** copy `tools/launchd/studio.machine.plist` to `~/Library/LaunchAgents/`, replace `WORKSPACE`
   with the workspace path, then `launchctl load ~/Library/LaunchAgents/studio.machine.plist`. launchd starts no
   second run while one is going, so a long `produce` blocks the next call.
 

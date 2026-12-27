@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parent  # the installed engine: code, prompts, fonts, saved queries
+TOOLS = next((p for p in (PACKAGE / "tools", PACKAGE.parents[1] / "tools") if p.exists()), PACKAGE / "tools")
 # The workspace: projects, knowledge, research, logs and CLAUDE.md. `just` runs in its folder, so that is the default.
 ROOT = Path(os.environ.get("STUDIO_HOME", Path.cwd())).resolve()
 VENV_BIN = Path(sys.prefix) / "bin"  # mflux and mlx-audio are installed next to the engine

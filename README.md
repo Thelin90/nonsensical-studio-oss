@@ -111,6 +111,10 @@ just reject <topic> "0:23 a third leg" -c limb_loss   # label the take; the agen
 | `lake-s3` (VersityGW, Apache-2.0) | `127.0.0.1:9000`, web UI `:9001` | `$LAKE_DATA` on the host |
 | `explorer` (`just lake-ui`) | `127.0.0.1:8766` | your workspace folder |
 
+Two images, each with its own Dockerfile and no fixed command: `tools/docker/studio/` (the pinned engine and `just`)
+and `tools/docker/explorer/` (the studio image plus CPU torch for ANN search). Run any recipe in the studio image:
+`docker compose -f <engine>/tools/docker/compose.yaml run --rm studio just machine --once`.
+
 `just down` stops them and keeps every file; a rebuilt image finds the same lake and workspace. The heavy models
 (Wan, Qwen-Edit, FLUX, Ollama) stay on the Mac: Docker on macOS has no Apple GPU. Files: `tools/docker/`.
 

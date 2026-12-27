@@ -76,7 +76,7 @@ jobs:
           fi
 
   deploy:
-    name: helm and compose files parse
+    name: helm, compose and the wheel's tools/
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -88,10 +88,12 @@ jobs:
           LAKE_DATA: /tmp/lake
           LAKE_URI: s3://ci
           STUDIO_HOME: .
-          STUDIO_TOOLS: src/nonsensical_studio/tools
+          STUDIO_TOOLS: tools
         run: |
-          chart=src/nonsensical_studio/tools/k8s/helm/nonsensical-studio
+          chart=tools/k8s/helm/nonsensical-studio
           helm lint "$chart" -f "$chart/local/values.yaml"
           helm template ci "$chart" > /dev/null
           helm template ci "$chart" --set lake.hostPath=/l --set explorer.workspace.hostPath=/w > /dev/null
-          docker compose -f src/nonsensical_studio/tools/docker/compose.yaml config -q
+          docker compose -f tools/docker/compose.yaml config -q
+          pipx run uv==0.14.0 build --wheel -q -o /tmp/wheel
+          unzip -l /tmp/wheel/*.whl | grep -q nonsensical_studio/tools/docker/studio/Dockerfile
