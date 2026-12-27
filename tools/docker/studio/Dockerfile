@@ -27,7 +27,10 @@ RUN apt-get update && \
 
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+# torch, triton and CUDA come in through the voice dependencies (misaki[en]); voice runs on the host, so skip them
+RUN skip=$(uv export --frozen --no-hashes --no-dev | grep -oE '^(torch|triton|nvidia-[a-z0-9-]+|cuda-[a-z0-9-]+)==' \
+      | sed 's/==$//; s/^/--no-install-package /') && \
+    uv sync --frozen --no-dev --no-install-project $skip
 COPY --from=tools justfile /app/justfile
 
 RUN useradd --create-home --uid 1000 studio
