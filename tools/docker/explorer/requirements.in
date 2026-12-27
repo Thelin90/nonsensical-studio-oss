@@ -1,0 +1,9 @@
+# CPU torch for the CLIP text worker behind ANN search; same versions as the Mac worker's venv.
+# Compile: uv pip compile requirements.in --torch-backend cpu --python-version 3.12 --python-platform aarch64-unknown-linux-gnu --generate-hashes -o requirements.txt
+torch==2.15.0
+transformers==5.27.0
+accelerate==1.16.0
+# held at the engine's pins (pyproject.toml), so installing these never moves the engine's packages
+numpy==2.5.5
+pillow==13.0.0
+pyyaml==6.0.5
