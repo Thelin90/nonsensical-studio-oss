@@ -1,0 +1,26 @@
+# The CLIP text worker's venv in the explorer image (ANN search). Same versions as the Mac worker's venv;
+# numpy, pillow and pyyaml held at the engine's pins. Change a version, then `uv lock` here.
+[project]
+name = "clip-worker"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "torch==2.15.0",
+    "transformers==5.27.0",
+    "accelerate==1.16.0",
+    "numpy==2.5.5",
+    "pillow==13.0.0",
+    "pyyaml==6.0.5",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux'"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
