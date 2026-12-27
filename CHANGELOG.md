@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.6.12
+A stopped run carries on each shot where it was: budget spent, history, look tries and redraws are saved after every step.
+
 ## v0.6.11
 An edit follows the last check: wrong traits get the edit built from the traits, otherwise the thinker's scene fix goes through.
 
