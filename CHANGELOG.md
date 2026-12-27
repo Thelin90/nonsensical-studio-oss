@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.6.10
+A redraw avoids what the still judge found on the last check, as well as the traits seen wrong.
+
 ## v0.6.9
 Redraws made before v0.6.3 count as new scenes, so the still judge decides them; two edits that leave the scene failing escalate to a redraw.
 
