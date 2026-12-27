@@ -1,4 +1,4 @@
-# Base values for a real cluster. values-local.yaml overrides them for Docker Desktop's Kubernetes.
+# Base values for a real cluster. local/values.yaml overrides them for Docker Desktop's Kubernetes.
 # Lake keys come from a Secret named by lake.secret (keys LAKE_ACCESS_KEY_ID, LAKE_SECRET_ACCESS_KEY, LAKE_URI).
 lake:
   image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158

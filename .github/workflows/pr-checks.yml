@@ -90,8 +90,8 @@ jobs:
           STUDIO_HOME: .
           STUDIO_TOOLS: src/nonsensical_studio/tools
         run: |
-          chart=src/nonsensical_studio/tools/helm/nonsensical-studio
-          helm lint "$chart" -f "$chart/values-local.yaml"
+          chart=src/nonsensical_studio/tools/k8s/helm/nonsensical-studio
+          helm lint "$chart" -f "$chart/local/values.yaml"
           helm template ci "$chart" > /dev/null
           helm template ci "$chart" --set lake.hostPath=/l --set explorer.workspace.hostPath=/w > /dev/null
           docker compose -f src/nonsensical_studio/tools/docker/compose.yaml config -q

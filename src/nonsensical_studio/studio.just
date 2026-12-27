@@ -116,7 +116,7 @@ up-k8s:
     kubectl create secret generic lake --from-env-file="$HOME/.config/nonsensical-studio/lake.env" \
       --dry-run=client -o yaml | kubectl apply -f - >/dev/null
     host=/run/desktop/mnt/host
-    helm upgrade --install studio "$tools/helm/nonsensical-studio" -f "$tools/helm/nonsensical-studio/values-local.yaml" \
+    helm upgrade --install studio "$tools/k8s/helm/nonsensical-studio" -f "$tools/k8s/helm/nonsensical-studio/local/values.yaml" \
       --set lake.hostPath="$host$LAKE_DATA" --set explorer.workspace.hostPath="$host$PWD" \
       --set explorer.hfCache.hostPath="$host$HOME/.cache/huggingface" --wait
     echo "kubectl port-forward svc/explorer 8766 (and svc/lake-s3 9000) to reach them"

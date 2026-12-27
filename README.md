@@ -114,8 +114,8 @@ just reject <topic> "0:23 a third leg" -c limb_loss   # label the take; the agen
 `just down` stops them and keeps every file; a rebuilt image finds the same lake and workspace. The heavy models
 (Wan, Qwen-Edit, FLUX, Ollama) stay on the Mac: Docker on macOS has no Apple GPU. Files: `tools/docker/`.
 
-The same services as a Helm chart (`tools/helm/nonsensical-studio/`): turn on Kubernetes in Docker Desktop, then
-`just up-k8s` (`just down-k8s` removes the release and keeps the data). `values-local.yaml` mounts the same host folders;
+The same services as a Helm chart (`tools/k8s/helm/nonsensical-studio/`): turn on Kubernetes in Docker Desktop, then
+`just up-k8s` (`just down-k8s` removes the release and keeps the data). `local/values.yaml` mounts the same host folders;
 `values.yaml` is the base for a real cluster, with PersistentVolumeClaims kept on uninstall.
 
 `just --list` shows every step on its own (`judge-stills`, `think`, `animate`, `render` ...). `just auto` stops

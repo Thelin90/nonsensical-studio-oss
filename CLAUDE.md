@@ -22,7 +22,7 @@ imported by workspaces). Add a recipe for each new command.
 ```bash
 just setup                     # .venv (uv, Python 3.12) and pre-commit hooks
 just up / just down            # Docker Desktop: lake S3 store and lake explorer (tools/docker/); state on the host
-just up-k8s / just down-k8s    # the same as a Helm release on Docker Desktop's Kubernetes (tools/helm/)
+just up-k8s / just down-k8s    # the same as a Helm release on Docker Desktop's Kubernetes (tools/k8s/helm/)
 just check                     # ruff, mypy, pytest on fakes: must pass before a commit
 just fmt                       # format and autofix
 .venv/bin/python -m pytest -q tests/domain/animation   # one folder of tests

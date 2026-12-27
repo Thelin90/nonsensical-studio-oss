@@ -13,7 +13,7 @@ services:
     ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
     restart: unless-stopped
   explorer:  # `just lake-ui` on http://127.0.0.1:8766
-    build: {context: "${STUDIO_HOME:?run from the workspace}", dockerfile: "${STUDIO_TOOLS}/docker/Dockerfile"}
+    build: {context: "${STUDIO_HOME:?run from the workspace}", dockerfile: "${STUDIO_TOOLS}/docker/studio/Dockerfile"}
     image: nonsensical-studio:local
     command: ["lake-ui", "--no-open", "--host", "0.0.0.0"]
     environment:
