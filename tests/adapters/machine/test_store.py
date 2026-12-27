@@ -33,3 +33,16 @@ def test_progress_is_kept_per_shot_until_the_shot_is_done(tmp_path: Path) -> Non
                                                                              "history": ["edited"]}}  # fmt: skip
     store.save_progress("a-topic", 5, None)
     assert store.progress("a-topic") == {} and store.progress("other")
+
+
+def test_a_consumer_reads_past_its_mark_and_findings_stay_open_until_resolved(tmp_path: Path) -> None:
+    store = SqliteMachine(tmp_path / "machine.db")
+    first = store.emit("a-topic", "still_changed", {"shot": 1})
+    store.emit("other", "still_changed", {"shot": 2})
+    assert [e["payload"] for e in store.events("judge", "a-topic")] == [{"shot": 1}]
+    store.consume("judge", first, [{"topic": "a-topic", "shot": 1, "kind": "trait", "reason": "long tail"}])
+    store.consume("judge", first - 1, [])  # an older mark never moves it back
+    assert store.mark("judge") == first and store.mark("judge", "a-topic") == 0 and store.mark("judge", "other") == 1
+    assert [(f["shot"], f["by"]) for f in SqliteMachine(tmp_path / "machine.db").findings("a-topic")] == [(1, "judge")]
+    store.resolve("a-topic", 1)
+    assert store.findings("a-topic") == []

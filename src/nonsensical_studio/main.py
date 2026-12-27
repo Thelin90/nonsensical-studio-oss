@@ -36,6 +36,7 @@ from nonsensical_studio.application.research.refresh_benchmarks import benchmark
 from nonsensical_studio.application.research.research_topics import research_topics
 from nonsensical_studio.application.stills.generate_shots import generate_shots
 from nonsensical_studio.config import ANIMATE_PROFILES, LOGS, PROJECTS, RESEARCH, ROOT, prompt_file, prompt_files
+from nonsensical_studio.domain.agent.continuity import EVENTS
 from nonsensical_studio.domain.agent.policy import ShotState
 from nonsensical_studio.domain.animation.coverage import still_shots
 from nonsensical_studio.domain.animation.prompt_rules import ADVICE_ONLY, blocking, drop_risky_clauses, lint
@@ -680,11 +681,15 @@ def _agent(a: argparse.Namespace) -> list[int]:
         rungs[st.shot] = strategy(look_tries.get(st.shot, 0)) if off else ""  # every rung spent: reported only
         ok = passes(v, st.line, bool(questions))
         found = [] if ok or kept else [re.sub(r"\[\d\] \w+: ", "", v.reasons)]
-        wrong_last[st.shot] = wrong + found  # what edits failed to fix: escalate on it
-        st.still_ok = (ok or kept) and same and not rungs[st.shot]
+        opened = [f["reason"] for f in store.findings(a.project) if f["shot"] == st.shot]  # the continuity judge's
+        wrong_last[st.shot] = wrong + found + opened  # what edits failed to fix: escalate on it
+        st.still_ok = (ok or kept) and same and not rungs[st.shot] and not opened
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
-        judged = "passes" if ok else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
+        cont = "; continuity: " + "; ".join(opened) if opened else ""
+        judged = (
+            "passes" if ok else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
+        ) + cont
         off = f"; look off ({off}): {rungs[st.shot] or 'every strategy tried, reported only'}" if off else ""
         return f"{restored}judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}{off}"
 
@@ -801,11 +806,16 @@ def _agent(a: argparse.Namespace) -> list[int]:
 
         def step(e: dict[str, Any], n: int = shot, s: ShotState = state) -> None:
             log({"shot": n} | e)
+            if kind := EVENTS.get(e.get("tool", "")):  # a new still or take: the continuity judge reads it
+                if kind == "still_changed":
+                    store.resolve(a.project, n)
+                store.emit(a.project, kind, {"shot": n, "result": e["result"]})
             store.save_progress(a.project, n, {"spent": s.spent, "history": s.history, "redraws": redraws.get(n, 0),
                                                "look_tries": look_tries.get(n, 0)})  # fmt: skip
 
         outcome = run_agent(state, decide, tools, step)
         store.save_progress(a.project, shot, None)  # a finished or given-up shot starts fresh next run
+        store.emit(a.project, "shot_finished", {"shot": shot, "outcome": outcome})
         print(f"shot {shot:02d}: {outcome}")
         if outcome != "finished":
             left.append(shot)

@@ -93,6 +93,15 @@ class MediaCodec(Protocol):
 
 
 Step = Callable[[str], str]  # topic -> what happened, in one line; raises domain.machine.states.Failed to fail it
+ContinuityJudge = Callable[[Row], list[Row]]  # an outbox event -> findings ({topic, shot, kind, reason})
+
+
+class Outbox(Protocol):
+    """machine.db's events, consumers' high-water marks and open findings (adapters/machine/store.py)."""
+
+    def events(self, consumer: str, topic: str | None = None) -> list[Row]: ...
+    def mark(self, consumer: str, topic: str | None = None) -> int: ...
+    def consume(self, consumer: str, event: int, findings: list[Row]) -> None: ...
 
 
 class MachineStore(Protocol):
