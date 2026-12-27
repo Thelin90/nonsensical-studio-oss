@@ -1,12 +1,15 @@
 """The thinker: before any GPU time, the open vision model plans each shot's motion from the approved still
 (attached), the narration line and everything we have learned (prompt rules + CLAUDE.md animation lessons)."""
 
+import re
 from pathlib import Path
 from typing import Any
 
 from nonsensical_studio.adapters.llm.llm import ask_json
 from nonsensical_studio.domain.animation.prompt_rules import RULES
 from nonsensical_studio.domain.llm.plan_schema import plan_schema
+
+CJK = re.compile(r"[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]+")  # the 8B slips into Chinese mid-sentence
 
 
 def lessons(claude_md: Path) -> str:
@@ -80,4 +83,4 @@ everything else. To fix the subject, name the traits from "Subject" it must have
 that the narration does not name. For plan_motion, it is what the new prompt must fix.
 Answer with only JSON: {{"tool": str, "instruction": str, "why": str}}"""
         answer: dict[str, Any] = ask_json(prompt, [still], kind="agent", schema=step_schema(list(tools)))
-        return answer
+        return answer | {"instruction": CJK.sub("", answer.get("instruction", "")).strip()}  # the editor reads English
