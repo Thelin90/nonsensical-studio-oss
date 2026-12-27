@@ -146,7 +146,7 @@ changing those settings (see section 7).
 ## 6. Commands
 
 ```
-just lake-server                    # start the local S3 server (once per boot)
+just up                             # the local S3 server and the explorer in Docker Desktop (or: just lake-server)
 just lake                           # build or update the lake for every project
 just lake <topic>                   # one project
 just lake --retire <topic>/edits/01-old.png --reason "budget: unpicked try"

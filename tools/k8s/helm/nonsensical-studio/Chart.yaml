@@ -1,0 +1,6 @@
+apiVersion: v2
+name: nonsensical-studio
+description: The studio's always-on services (lake S3 store, lake explorer); the same set as tools/docker/compose.yaml.
+type: application
+version: 0.1.0
+appVersion: "0.6.13"

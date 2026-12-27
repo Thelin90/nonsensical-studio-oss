@@ -473,7 +473,7 @@ def cmd_lake(a: argparse.Namespace) -> None:
 
 
 def cmd_lake_ui(a: argparse.Namespace) -> None:
-    """Explore the lake: catalog, SQL with BM25/ANN/hybrid search, media and an Inspector per row (localhost only)."""
+    """Explore the lake: catalog, SQL with BM25/ANN/hybrid search, media and an Inspector per row."""
     import uvicorn
 
     from nonsensical_studio.adapters.explorer.lake_explorer_api import create_app
@@ -489,7 +489,7 @@ def cmd_lake_ui(a: argparse.Namespace) -> None:
     print(f"lake explorer on {url}  (Ctrl-C to stop)", flush=True)
     if not a.no_open:
         subprocess.Popen(["open", url])
-    uvicorn.run(create_app(engine, query_files(), PROJECTS, ROOT), host="127.0.0.1", port=a.port, log_level="warning")
+    uvicorn.run(create_app(engine, query_files(), PROJECTS, ROOT), host=a.host, port=a.port, log_level="warning")
 
 
 def _still_labels(root: Path) -> list[dict[str, Any]]:
@@ -1298,7 +1298,7 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
     ("reject", cmd_reject, True, "label the take on screen and send the topic back to produced", LABEL),
     ("review-queue", cmd_review_queue, False, "the Shorts awaiting review -> logs/review-queue.md", []),
     ("lake-ui", cmd_lake_ui, False, "explore the lake in the browser: SQL, BM25, ANN, media (localhost)",
-     [o("--port", type=int, default=8766), o("--no-open", action=F)]),
+     [o("--port", type=int, default=8766), o("--host", default="127.0.0.1"), o("--no-open", action=F)]),
 ]  # fmt: skip
 
 

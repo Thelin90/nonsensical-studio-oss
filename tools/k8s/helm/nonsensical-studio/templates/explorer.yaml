@@ -1,0 +1,55 @@
+{{- if not .Values.explorer.workspace.hostPath }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: workspace
+  annotations: {helm.sh/resource-policy: keep}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: {{ .Values.explorer.workspace.storage }}}}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: explorer, labels: {app: explorer}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: explorer}}
+  template:
+    metadata: {labels: {app: explorer}}
+    spec:
+      containers:
+        - name: explorer
+          image: {{ .Values.explorer.image }}
+          imagePullPolicy: {{ .Values.explorer.pullPolicy }}
+          command: ["just", "lake-ui", "--no-open", "--host", "0.0.0.0"]
+          env:
+            - {name: LAKE_ENDPOINT, value: "http://lake-s3:9000"}
+            - {name: LLM_ENDPOINT, value: {{ .Values.explorer.llmEndpoint | quote }}}
+          envFrom: [{secretRef: {name: {{ .Values.lake.secret }}}}]
+          ports: [{containerPort: 8766}]
+          readinessProbe: {tcpSocket: {port: 8766}}
+          volumeMounts:
+            - {name: workspace, mountPath: /work}
+            {{- if .Values.explorer.hfCache.hostPath }}
+            - {name: hf-cache, mountPath: /home/studio/.cache/huggingface, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: workspace
+          {{- if .Values.explorer.workspace.hostPath }}
+          hostPath: {path: {{ .Values.explorer.workspace.hostPath }}, type: Directory}
+          {{- else }}
+          persistentVolumeClaim: {claimName: workspace}
+          {{- end }}
+        {{- if .Values.explorer.hfCache.hostPath }}
+        - name: hf-cache
+          hostPath: {path: {{ .Values.explorer.hfCache.hostPath }}, type: Directory}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: explorer}
+spec:
+  selector: {app: explorer}
+  ports: [{name: http, port: 8766}]
