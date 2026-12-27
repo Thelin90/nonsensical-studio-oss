@@ -629,7 +629,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     blending = spec_traits.get("blend_edits", True)
     look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
-    redrawn, wrong_last = set[int](), dict[int, list[str]]()  # traits wrong at the last check
+    redrawn, wrong_last = set[int](), dict[int, list[str]]()  # traits or scene wrong at the last check
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -672,10 +672,15 @@ def _agent(a: argparse.Namespace) -> list[int]:
         # with traits, they decide the subject: the likeness score mostly sees colour (it passed a wrong subject)
         same = not wrong if questions else score is not None and score >= threshold
         # the owner reviewed this scene and kept parts: their eye outranks the judge's, until a redraw makes a new scene
-        kept = bool(st.keep) and not any(repo.root.glob(f"edits/{st.shot:02d}-redraw-*.png"))
+        edits = repo.root / "edits"  # a redraw leaves redraw-*; before v0.6.3 the ladder left two look-before files
+        redrew = (
+            any(edits.glob(f"{st.shot:02d}-redraw-*.png")) or len(list(edits.glob(f"{st.shot:02d}-look-before-*"))) > 1
+        )
+        kept = bool(st.keep) and not redrew
         off = off_look(palette(still), looks) if looks and still not in look_shots else ""
         rungs[st.shot] = strategy(look_tries.get(st.shot, 0)) if off else ""  # every rung spent: reported only
-        ok, wrong_last[st.shot] = passes(v, st.line, bool(questions)), wrong
+        ok = passes(v, st.line, bool(questions))
+        wrong_last[st.shot] = wrong + ([] if ok or kept else ["the scene"])  # what edits failed to fix: escalate on it
         st.still_ok = (ok or kept) and same and not rungs[st.shot]
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
