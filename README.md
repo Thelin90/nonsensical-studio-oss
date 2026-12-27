@@ -76,6 +76,7 @@ so tests run on fakes. Each layer uses the same stage folders (`research`, `scri
 | The learning loop | [architecture §3](docs/architecture.md#3-the-learning-loop-thinker--generate--gate--judge--human--eval) |
 | The agent: tools, rules, memory | [architecture, The agent](docs/architecture.md#the-agent) |
 | How we know it works | [docs/evaluation.md](docs/evaluation.md) |
+| Research behind the judges and the agent | [docs/research.md](docs/research.md) |
 | Timeline, project files, runtime | [architecture §4–6](docs/architecture.md#4-timeline-and-transitions) |
 | Data lake | [docs/data-lake.md](docs/data-lake.md) |
 | Deployment: Docker, Helm, many requests | [docs/deployment.md](docs/deployment.md) |
