@@ -680,7 +680,9 @@ def _agent(a: argparse.Namespace) -> list[int]:
         off = off_look(palette(still), looks) if looks and still not in look_shots else ""
         rungs[st.shot] = strategy(look_tries.get(st.shot, 0)) if off else ""  # every rung spent: reported only
         ok = passes(v, st.line, bool(questions))
-        wrong_last[st.shot] = wrong + ([] if ok or kept else ["the scene"])  # what edits failed to fix: escalate on it
+        wrong_last[st.shot] = wrong + (
+            [] if ok or kept else [re.sub(r"\[\d\] \w+: ", "", v.reasons)]
+        )  # what edits failed to fix: escalate on it
         st.still_ok = (ok or kept) and same and not rungs[st.shot]
         subject_text = ("subject traits wrong: " + "; ".join(wrong)) if wrong else "subject traits ok"
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
@@ -695,7 +697,10 @@ def _agent(a: argparse.Namespace) -> list[int]:
         shutil.copy(still, repo.edit_path(st.shot, f"look-before-{_now(STAMP)}"))
         if rung == "redraw":  # the seed with the fewest wrong traits, then showing the line, then on the look
             scene, faults = repo.load_script().prompts[st.shot - 1], {}
-            avoid = f" It must not have: {'; '.join(wrong_now[st.shot])}." if wrong_now.get(st.shot) else ""
+            seen = wrong_now.get(st.shot, []) + [
+                w for w in wrong_last.get(st.shot, []) if w not in wrong_now.get(st.shot, [])
+            ]
+            avoid = f" It must not have: {'; '.join(seen)}." if seen else ""  # traits and the judge's findings
             text = f"{LOOK_REDRAW}{scene} Picture 2 shows exactly how the subject must look.{avoid}"
             for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
                 editor.edit(look_shots[0], text, seed, out := repo.edit_path(st.shot, f"redraw-{seed}"), (reference,))
