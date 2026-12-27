@@ -798,6 +798,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
     tools: dict[str, Tool] = {"check_still": check_still, "edit_still": edit_still, "plan_motion": plan_motion,
                               "animate": animate}  # fmt: skip
     open_shots, left = [], []
+    progress_path = repo.root / "agent_progress.json"  # per shot: budget spent, history, look tries, redrawn
+    progress = _json(progress_path)
     for shot in a.shots or range(1, len(lines) + 1):
         entry = spec.get(str(shot))
         keep = entry.get("keep", []) if isinstance(entry, dict) else []
@@ -810,7 +812,19 @@ def _agent(a: argparse.Namespace) -> list[int]:
         if picked and "motion" in picked[-1].get("keep", []):  # owner: keep this take's motion, fix the rest
             state.motion_seed = int(picked[-1].get("seed", 1))
             state.keep.append(f"the motion of the current clip (same prompt, seed {state.motion_seed})")
-        outcome = run_agent(state, decide, tools, lambda e, n=shot: log({"shot": n} | e))  # type: ignore[misc]
+        if saved := progress.get(str(shot)):  # a run stopped mid-shot (killed for memory): carry on where it was
+            state.spent, state.history, look_tries[shot] = saved["spent"], saved["history"], saved["look_tries"]
+            redrawn.update([shot] if saved["redrawn"] else [])
+
+        def step(e: dict[str, Any], n: int = shot, s: ShotState = state) -> None:
+            log({"shot": n} | e)
+            progress[str(n)] = {"spent": s.spent, "history": s.history, "look_tries": look_tries.get(n, 0),
+                                "redrawn": n in redrawn}  # fmt: skip
+            progress_path.write_text(json.dumps(progress))
+
+        outcome = run_agent(state, decide, tools, step)
+        progress.pop(str(shot), None)  # a finished or given-up shot starts fresh next run
+        progress_path.write_text(json.dumps(progress))
         print(f"shot {shot:02d}: {outcome}")
         if outcome != "finished":
             left.append(shot)
