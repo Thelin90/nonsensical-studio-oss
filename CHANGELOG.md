@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.12
+Each never-show rule of a line's era brief becomes its own yes/no question on the still, so a wrong uniform fails the check and goes to a redraw. Rules that fire on the owner's look shots are dropped as misfires.
+
 ## v0.7.11
 The same-individual check's docstring and docs say what it catches in generic words.
 

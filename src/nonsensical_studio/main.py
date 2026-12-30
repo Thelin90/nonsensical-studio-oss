@@ -15,7 +15,7 @@ from typing import Any
 
 from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
 from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
-from nonsensical_studio.adapters.llm.judges import ask_same, ask_traits, judge_notes
+from nonsensical_studio.adapters.llm.judges import ask_same, ask_shows, ask_traits, judge_notes
 from nonsensical_studio.adapters.llm.llm import model as llm_model
 from nonsensical_studio.adapters.llm.trace import file_sha, step_traces
 from nonsensical_studio.adapters.project.contract_files import append_jsonl, read_era, read_jsonl, read_subject
@@ -57,7 +57,7 @@ from nonsensical_studio.domain.render.captions import caption_overlaps
 from nonsensical_studio.domain.render.mismatches import caption_mismatches
 from nonsensical_studio.domain.render.shots import reorder_map
 from nonsensical_studio.domain.render.transitions import frames_for, segment_seconds
-from nonsensical_studio.domain.script.era import problems, unhedged
+from nonsensical_studio.domain.script.era import line_brief, problems, unhedged
 from nonsensical_studio.domain.script.packaging import estimate_seconds, spoken
 from nonsensical_studio.domain.script.sentences import split_sentences
 from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD, flagged, learn_threshold
@@ -660,11 +660,20 @@ def _agent(a: argparse.Namespace) -> list[int]:
         differs = ask_same(still, anchors) if anchors and shot not in anchored else ""
         return wrong + ([f"{OTHER}: {differs}"] if differs else [])
 
+    look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
+    rules = sorted({r for n in range(1, len(lines) + 1) for r in line_brief(era, n)["never"]})
+    untrusted = {r for p in look_shots for r in ask_shows(p, rules)}  # a rule the owner's look shots break misfires
+    print(f"never-show rules the look shots pass: {len(rules) - len(untrusted)} of {len(rules)}")
+
+    def era_wrong(shot: int, still: Path) -> list[str]:
+        """The line's never-show rules the still breaks, such as a wrong uniform."""
+        asked = [r for r in line_brief(era, shot)["never"] if r not in untrusted]
+        return [f"shows {r}" for r in ask_shows(still, asked)]
+
     editor = timed(QwenImageEdit(steps=8), "qwen-image-edit", "8step")
     profile = argparse.Namespace(profile=a.profile, steps=40, width=704, height=1280, guidance=5.0, cache=0.0)
     animator, frames, spec = _animator(profile), _frames(repo), _json(repo.root / "animate.json")
     blending = spec_traits.get("blend_edits", True)
-    look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
     redraws, wrong_last, traits_now = dict[int, int](), dict[int, list[str]](), dict[int, list[str]]()  # last check
 
@@ -714,8 +723,9 @@ def _agent(a: argparse.Namespace) -> list[int]:
         kept = bool(st.keep) and not redrew
         off = off_look(palette(still), looks) if looks and still not in look_shots else ""
         rungs[st.shot] = strategy(look_tries.get(st.shot, 0)) if off else ""  # every rung spent: reported only
-        ok = passes(v, st.line, bool(questions))
-        found = [] if ok or kept else [re.sub(r"\[\d\] \w+: ", "", v.reasons)]
+        shown = era_wrong(st.shot, still)
+        ok = passes(v, st.line, bool(questions)) and not shown
+        found = [] if ok or kept else [re.sub(r"\[\d\] \w+: ", "", v.reasons)] + shown
         opened = [f["reason"] for f in store.findings(a.project) if f["shot"] == st.shot]  # the continuity judge's
         wrong_last[st.shot] = wrong + found + opened  # what edits failed to fix: escalate on it
         st.still_ok = (ok or kept) and same and not rungs[st.shot] and not opened
@@ -723,8 +733,10 @@ def _agent(a: argparse.Namespace) -> list[int]:
         low = "" if questions or same else f" (below {threshold}: another-looking subject)"
         cont = "; continuity: " + "; ".join(opened) if opened else ""
         judged = (
-            "passes" if ok else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons
-        ) + cont
+            ("passes" if ok else ("reported only, owner kept this scene: " if kept else "fails: ") + v.reasons)
+            + cont
+            + ("; era: " + "; ".join(shown) if shown else "")
+        )
         off = f"; look off ({off}): {rungs[st.shot] or 'every strategy tried, reported only'}" if off else ""
         return f"{restored}judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}{off}"
 
@@ -747,8 +759,9 @@ def _agent(a: argparse.Namespace) -> list[int]:
                 match_palette(out, look_shots, out)
                 wrong = subject_wrong(st.shot, out)
                 _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
-                faults[out] = (len(wrong), not passes(v, st.line, bool(questions)), bool(off_look(palette(out), looks)))
-                if faults[out] == (0, False, False):
+                missed = (not passes(v, st.line, bool(questions))) + len(era_wrong(st.shot, out))
+                faults[out] = (len(wrong), missed, bool(off_look(palette(out), looks)))
+                if faults[out] == (0, 0, False):
                     break
             shutil.copy(min(faults, key=faults.__getitem__), still)
             wrong_now.pop(st.shot, None)  # a new subject: its traits are asked again

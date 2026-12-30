@@ -83,3 +83,12 @@ def test_a_still_is_compared_with_the_owners_subject_shots(tmp_path: Path, monke
     assert judges.ask_same(still, [one, two]) == ""
     assert judges.ask_same(still, [one, two]) == "white legs, other coat pattern"
     assert sent[0] == [still, one, two]
+
+
+def test_each_never_show_rule_is_one_question(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[str] = []
+    answer = {"r0": False, "r1": True}
+    monkeypatch.setattr(judges, "ask_json", lambda prompt, images, **kw: sent.append(prompt) or answer)
+    assert judges.ask_shows(Path("s.png"), ["modern helmets", "shoulder patches."]) == ["shoulder patches."]
+    assert "r1: Does the picture show shoulder patches?" in sent[0]
+    assert judges.ask_shows(Path("s.png"), []) == [] and len(sent) == 1
