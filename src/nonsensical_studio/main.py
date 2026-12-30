@@ -751,9 +751,11 @@ def _agent(a: argparse.Namespace) -> list[int]:
         edit_shots(repo, editor, [st.shot], text, seed, True, (reference,))
         st.still_ok, st.clip_ok = None, False  # a new still: check it again, and its old clip no longer matches
         built = " with the subject edit built from the traits" if fix_traits else ""
-        if blending:  # the scene stays at its original still's quality
+        if scene_fault:  # a blend keeps ~84% of the old scene, so it never removed a wrong-era detail: keep the edit
+            shutil.copy(repo.shot_path(st.shot), origin(st.shot))
+        elif blending:  # a subject fix: the scene stays at its original still's quality
             shutil.copy(repo.shot_path(st.shot), repo.edit_path(st.shot, f"agent-edit{seed}-full"))
-        share = blend_edit(subject, origin(st.shot), repo.shot_path(st.shot)) if blending else None
+        share = blend_edit(subject, origin(st.shot), repo.shot_path(st.shot)) if blending and not scene_fault else None
         blended = f", blended into the original ({share:.0%} from the edit)" if share is not None else ""
         return f"edited (seed {seed}){built}{blended}; the original is kept in edits/"
 
