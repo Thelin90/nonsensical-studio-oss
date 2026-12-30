@@ -89,6 +89,15 @@ lake-server:
     for i in $(seq 20); do curl -s -o /dev/null http://127.0.0.1:9000 && break; sleep 0.5; done
     echo "lake server on 127.0.0.1:9000, web UI on http://127.0.0.1:9001, bucket nonsensical-lake, files in $LAKE_DATA"
 
+# the model workers' venvs from their pinned locks (tools/workers/): ~/code/video-gen, ~/code/chatterbox, ~/code/deepfilter
+workers:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tools="$({{py}} -c 'from nonsensical_studio.config import TOOLS; print(TOOLS)')"
+    for w in video-gen chatterbox deepfilter; do
+      UV_PROJECT_ENVIRONMENT="$HOME/code/$w/.venv" uv sync --frozen --project "$tools/workers/$w"
+    done
+
 # the always-on services in Docker Desktop: the lake's S3 store (127.0.0.1:9000) and the lake explorer (:8766).
 # State stays in host folders ($LAKE_DATA, this workspace), so `just down` and a rebuild keep everything.
 up:

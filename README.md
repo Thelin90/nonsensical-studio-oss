@@ -121,8 +121,9 @@ http://127.0.0.1:8766/mcp (docs/data-lake.md, "For Agents").
   Apple Silicon, so on NVIDIA plug in a diffusers adapter behind the same port.
 * [`just`](https://github.com/casey/just) and [`uv`](https://github.com/astral-sh/uv)
 * [Docker Desktop](https://www.docker.com/products/docker-desktop/) for `just up`, and [Helm](https://helm.sh) for `just up-k8s`
-* Worker virtual environments in `~/code/video-gen`, `~/code/chatterbox` and `~/code/ace-step`. Each worker prints one
-  JSON line back, so the studio never imports torch.
+* Worker virtual environments in `~/code/video-gen`, `~/code/chatterbox` and `~/code/deepfilter`, built by `just workers`
+  from the pinned locks in `tools/workers/`, and `~/code/ace-step` for music. Each worker prints one JSON line back, so the
+  studio never imports torch.
 
 ## Ollama
 
@@ -147,14 +148,10 @@ For another server like vLLM, set `LLM_API=openai`, `LLM_ENDPOINT`, `LLM_MODEL` 
 ## Voice Clean-Up (Optional)
 
 With `~/code/deepfilter/.venv` in place, `just voice` cleans each narration with DeepFilterNet3 and keeps the raw take
-as `*-echo.wav`.
+as `*-echo.wav`. `just workers` builds it with the other workers.
 
 ```bash
-uv venv -p 3.11 ~/code/deepfilter/.venv
-```
-
-```bash
-uv pip install --python ~/code/deepfilter/.venv/bin/python torch==2.6.0 torchaudio==2.6.0 deepfilternet==0.5.6
+just workers
 ```
 
 # Setup
