@@ -1,4 +1,6 @@
 from nonsensical_studio.domain.stills.subject import (
+    positive,
+    redraw_text,
     reference_shot,
     subject_edit,
     trait_questions,
@@ -50,3 +52,14 @@ def test_a_subject_edit_names_the_traits_and_keeps_the_scene():
 def test_a_wrong_trait_leads_with_the_matching_must_trait():
     text = subject_edit({"must": ["a short tail", "small ears folded back"]}, ["has large ears standing straight up"])
     assert text.startswith("Change only this: replace large ears standing straight up with small ears folded back")
+
+
+def test_positive_keeps_only_what_the_picture_shows():
+    text = "a grenade exploding as a dark plume of earth, no comic lines, no starburst, doughboys ducking"
+    assert positive(text) == "a grenade exploding as a dark plume of earth, doughboys ducking."
+
+
+def test_a_redraw_gives_each_picture_one_role():
+    text = redraw_text("A dog in a trench, never cartoon.", ["a stub tail"], "A grey plume of smoke.")
+    assert text.startswith("Repaint Picture 1 in the painting style of Picture 2")
+    assert "Picture 3: a stub tail." in text and "A grey plume of smoke." in text and "cartoon" not in text

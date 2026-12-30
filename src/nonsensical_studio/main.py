@@ -55,10 +55,6 @@ from nonsensical_studio.domain.stills.subject import reference_shot, traits_text
 from nonsensical_studio.ports import ClipJudge, ClipScorer, Lake
 
 STAMP = "%Y%m%d-%H%M%S"  # file-name timestamps
-LOOK_REDRAW = (
-    "Keep the painting style of this picture exactly: its brushwork, soft shading, muted colours and thin "
-    "lines. Replace everything shown with a new scene: "
-)
 SCORES = ROOT / "logs" / "judge_scores.jsonl"  # one line per eval run: is each judge version getting better?
 OPPORTUNITIES = ROOT / "datasets" / "finetune_opportunities.jsonl"  # every disagreement with an owner label
 
@@ -609,7 +605,13 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_avoided
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
     from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, REDRAWS, SUBJECT_EDITS, off_look, strategy
-    from nonsensical_studio.domain.stills.subject import subject_edit, trait_questions, trusted, wrong_traits
+    from nonsensical_studio.domain.stills.subject import (
+        redraw_text,
+        subject_edit,
+        trait_questions,
+        trusted,
+        wrong_traits,
+    )
     from nonsensical_studio.domain.stills.verdicts import passes
 
     os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
@@ -696,7 +698,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         return f"{restored}judge {judged}; {subject_text if questions else 'no traits'}; likeness {score}{low}{off}"
 
     def restyle(st: ShotState, rung: str) -> str:
-        """The next rung of the look ladder. An edit keeps its picture's style, so a redraw starts from a look shot."""
+        """The next rung of the look ladder: a redraw repaints the shot's own scene in a look shot's style."""
         n, still = look_tries.get(st.shot, 0) + 1, repo.shot_path(st.shot)
         look_tries[st.shot] = n
         shutil.copy(still, repo.edit_path(st.shot, f"look-before-{_now(STAMP)}"))
@@ -704,10 +706,13 @@ def _agent(a: argparse.Namespace) -> list[int]:
             scene, faults = repo.load_script().prompts[st.shot - 1], {}
             now = wrong_now.get(st.shot, [])
             seen = now + [w for w in wrong_last.get(st.shot, []) if w not in now]
-            avoid = f" It must not have: {'; '.join(seen)}." if seen else ""  # traits and the judge's findings
-            text = f"{LOOK_REDRAW}{scene} Picture 2 shows exactly how the subject must look.{avoid}"
+            fix = thinker.polish(repo.shot_path(st.shot), scene, seen) if seen else ""  # findings as positive targets
+            text = redraw_text(scene, spec_traits.get("must") or [], fix)
+            if not (base := repo.edit_path(st.shot, "redraw-base")).exists():  # the shot's own scene, before any redraw
+                shutil.copy(origin(st.shot), base)
             for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
-                editor.edit(look_shots[0], text, seed, out := repo.edit_path(st.shot, f"redraw-{seed}"), (reference,))
+                out = repo.edit_path(st.shot, f"redraw-{seed}")
+                editor.edit(base, text, seed, out, (look_shots[0], reference))
                 match_palette(out, look_shots, out)
                 wrong = wrong_traits(spec_traits, ask_traits(out, questions)) if questions else []
                 _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
@@ -722,7 +727,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         for name in ("agent-origin", "agent-start"):  # the new look is the scene later edits start from
             shutil.copy(still, repo.edit_path(st.shot, name))
         st.still_ok, st.clip_ok = None, False
-        best = f"best of {len(faults)} redraws from a look shot, " if rung == "redraw" else ""
+        best = f"best of {len(faults)} redraws in a look shot's style, " if rung == "redraw" else ""
         return f"look {rung} (try {n}): {best}colours matched"
 
     def edit_still(st: ShotState, instruction: str) -> str:

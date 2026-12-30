@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.7.1
+A look redraw repaints the shot's own scene in a look shot's style, so it keeps the line. The judge's findings reach the image editor as one positive target: a negated fault was drawn again.
+
 ## v0.7.0
 A scene fault on a still with the right traits is redrawn at once. Saved queries live in the lake with history. Docker Desktop and Helm start the lake store and explorer. docs/research.md lists the papers behind the judges and agent.
 

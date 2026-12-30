@@ -5,7 +5,10 @@ Every check compares against the same reference, so it must be the right individ
 as the reference made every check accept a long tail.
 """
 
+import re
 from typing import Any
+
+NEGATION = re.compile(r"\b(no|not|never|without|avoid\w*|instead of|nor|don't)\b", re.I)
 
 
 def traits_text(traits: dict[str, Any]) -> str:
@@ -55,6 +58,25 @@ def subject_edit(traits: dict[str, Any], wrong: list[str]) -> str:
         " ".join(fixes) + f" The animal in picture 2 shows the right look: {'; '.join(must)}. "
         "Keep its pose, the scene, the people and the painted style exactly the same."
     )
+
+
+def positive(text: str) -> str:
+    """Only the clauses that say what the picture shows: image models draw the words they read, so "no comic lines"
+    drew comic lines (Qwen-Image-Edit, FLUX and H3 guides all prompt positively)."""
+    clauses = re.split(r"(?<=[,;.])\s+", text.strip())
+    kept = " ".join(c for c in clauses if not NEGATION.search(c)).strip(" ,;")
+    return kept + "." if kept and kept[-1] not in ".!?" else kept
+
+
+def redraw_text(scene: str, must: list[str], fix: str) -> str:
+    """A redraw of the shot's own scene (Picture 1) in the look of Picture 2, with the subject of Picture 3. Each
+    picture has one role, as H3's retention analysis assigns them: a redraw from the look shot copied its scene."""
+    subject = f"The animal is the individual in Picture 3: {'; '.join(must) or 'as shown'}."
+    return (
+        "Repaint Picture 1 in the painting style of Picture 2: its brushwork, soft shading, muted colours and thin "
+        f"lines. Keep the composition, poses and people of Picture 1. The scene: {positive(scene)} {subject} "
+        + positive(fix)
+    ).strip()
 
 
 def reference_shot(value: str) -> int:

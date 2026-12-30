@@ -38,4 +38,6 @@ that matters, and what the studio takes from it. A PR that adds a choice adds it
 | Source | What we take |
 |---|---|
 | [MiniMax H3 prompt-writing skill](https://github.com/MiniMax-AI/MiniMax-H3/tree/main/skills/h3-prompt-writing) | Labelled sections; `subject_definitions` naming the reference picture as the subject's source; `retention_analysis` (one line per subject: shots it appears in, traits kept) as the continuity judge's spec. Structure only: the text stays under its own licence |
+| [Qwen-Image-Edit-2509](https://huggingface.co/Qwen/Qwen-Image-Edit-2509) and the [Qwen-Image repo](https://github.com/QwenLM/Qwen-Image) | 1 to 3 input pictures, named by position; a blank negative prompt; edit prompts rewritten by a vision model first. A redraw sends the scene, the look and the subject as Pictures 1–3, and the thinker writes the findings as one positive target |
+| [Black Forest Labs prompting guide](https://docs.bfl.ml/guides/prompting_summary) | No negative prompts; say what changes and what is kept, with specific verbs. Negated clauses are dropped from still prompts |
 | [Alibaba Model Studio video prompt guide](https://help.aliyun.com/en/model-studio/text-to-video-prompt) | Image-to-video: the picture sets the subject and look, so the motion prompt gives motion and camera only |
