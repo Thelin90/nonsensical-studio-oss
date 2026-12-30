@@ -4,6 +4,12 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.15
+A still showing another individual than the main character goes straight to a redraw, since a blended edit kept only 3 to 5% of the new animal and two edits were wasted per shot. This release also carries v0.7.14's version bump, which that tag missed.
+
+## v0.7.14
+A subject edit says each fix once and only positively, since repeated checks stacked the same repaint line and an unmatched trait went in as words to draw. The explorer drops three job routes the page never called.
+
 ## v0.7.13
 The main character check measures DINOv2 likeness of the animal crop to the subject shots (bar 0.78, from 9 owner-judged stills), since the vision model called every animal the same. `same_threshold` overrides the bar.
 

@@ -627,6 +627,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
     from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, REDRAWS, SUBJECT_EDITS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import (
+        OTHER,
         SAME,
         not_anchor,
         redraw_text,
@@ -779,7 +780,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
         if rung := rungs.get(st.shot):
             return restyle(st, rung)
         scene_fault = blending and not traits_now.get(st.shot)  # traits right: a blend keeps the scene, redraw at once
-        stuck = wrong_last.get(st.shot) and (scene_fault or st.spent.get("edit_still", 0) >= SUBJECT_EDITS)
+        other = any(w.startswith(OTHER) for w in traits_now.get(st.shot, []))  # a blend keeps 3-5% of a new animal
+        stuck = wrong_last.get(st.shot) and (scene_fault or other or st.spent.get("edit_still", 0) >= SUBJECT_EDITS)
         if stuck and look_shots and redraws.get(st.shot, 0) < REDRAWS:  # a blend keeps the scene: redraw it instead
             redraws[st.shot] = redraws.get(st.shot, 0) + 1
             return restyle(st, "redraw")
