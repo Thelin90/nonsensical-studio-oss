@@ -46,7 +46,7 @@ If your PR adds a design choice, please add its row.
   labelled sections (`task`, `inputs`, `output`) for the thinker and the era researcher. H3 judge templates moved the
   still judge from 21/22 faults caught and 3/3 false alarms to 18/22 and 2/3, and the take judge from 21/28 and 4/5 to
   26/28 and 5/5, so neither judge switches yet.
-* [Qwen-Image-Edit-2509](https://huggingface.co/Qwen/Qwen-Image-Edit-2509) takes 1 to 3 pictures named by position and
+* [Qwen-Image-Edit-2511](https://huggingface.co/Qwen/Qwen-Image-Edit-2511), like 2509, takes 1 to 3 pictures named by position and
   a blank negative prompt. A redraw sends the scene, the look and the subject as Pictures 1, 2 and 3.
 * [Qwen3-VL](https://github.com/QwenLM/Qwen3-VL) labels input pictures "Picture N" and gives boxes as 0–1000
   coordinates, which we use for the subject crop.

@@ -80,6 +80,18 @@ def positive(text: str) -> str:
     return kept + "." if kept and kept[-1] not in ".!?" else kept
 
 
+def swap_text(must: list[str]) -> str:
+    """The main character painted into the still from its subject crop, everything else kept. Qwen-Image-Edit-2511
+    reads its pictures in order; a long style redraw kept the still's own animal."""
+    return (
+        "Replace the animal in the first image with the animal from the second image: the same individual, "
+        f"{'; '.join(must) or 'as shown'}, at its full adult size and build, with its coat colours and pattern, leg "
+        "colours and face markings. "
+        "Keep everything else in the first image the same: the people, their clothes, the place, the composition and "
+        "the painted style."
+    )
+
+
 def redraw_text(scene: str, line: str, must: list[str], fix: str) -> str:
     """A redraw of the shot's own scene (Picture 1) in the look of Picture 2, with the subject of Picture 3, showing
     the moment its line tells. Each picture has one role: a redraw from the look shot copied its scene."""

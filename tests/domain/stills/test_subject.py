@@ -5,6 +5,7 @@ from nonsensical_studio.domain.stills.subject import (
     redraw_text,
     reference_shot,
     subject_edit,
+    swap_text,
     trait_questions,
     traits_text,
     trusted,
@@ -82,3 +83,9 @@ def test_a_redraw_gives_each_picture_one_role_and_keeps_the_line():
     assert f'It shows the moment "{line}"' in text
     assert text.startswith("Repaint Picture 1 in the painting style of Picture 2")
     assert "Picture 3: a stub tail." in text and "A grey plume of smoke." in text and "cartoon" not in text
+
+
+def test_a_swap_takes_the_animal_from_the_second_image_and_keeps_the_rest():
+    text = swap_text(["a stub tail"])
+    assert text.startswith("Replace the animal in the first image with the animal from the second image")
+    assert "a stub tail" in text and "Keep everything else in the first image" in text

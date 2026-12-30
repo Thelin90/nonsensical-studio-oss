@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.17
+Still edits run on Qwen-Image-Edit-2511. A still showing another individual gets a swap that paints the main character in from the subject crop and keeps the scene, best of 3 seeds by likeness. 2509 swapped at 0.33 with colour noise, 2511 at 0.60 clean.
+
 ## v0.7.16
 Edits and redraws draw the main character from a crop of the frozen subject shot, since a redraw given the whole shot kept its own animal. `just workers` builds the worker venvs from pinned uv locks. The lake gets `brz_trajectory_step`.
 
