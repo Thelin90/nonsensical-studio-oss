@@ -143,10 +143,10 @@ lesson into another subject's edit. Please add a case for every wrong turn you f
 ### One Main Character
 
 `subject_shots` in `refs/subject.yaml` names the shots whose animal I approved. The engine freezes them in `refs/` on
-first use, so a later edit of those shots never moves the subject. Every other still shows the frozen shots beside it
-and asks the vision model whether this is the same individual, part by part with coat pattern, leg colours, markings
-and build. A no fails the still, and edits and redraws draw the animal from the frozen shot. The trait questions alone
-passed animals with other markings and leg colours, because each trait was loosely true.
+first use, so a later edit of those shots never moves the subject. Every other still has its animal cropped by OWLv2
+and compared with the frozen shots by DINOv2. Below 0.78 to the closest one it fails, and edits and redraws draw the
+animal from the frozen shot. On 9 stills I judged by eye, the same animal scored 0.83 and 0.84 and every other one 0.48
+to 0.73. The 8B vision model, asked the same question, called every one of them the same animal.
 
 ### Era Rules As Questions
 

@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.13
+The main character check measures DINOv2 likeness of the animal crop to the subject shots (bar 0.78, from 9 owner-judged stills), since the vision model called every animal the same. `same_threshold` overrides the bar.
+
 ## v0.7.12
 Each never-show rule of a line's era brief becomes its own yes/no question on the still, so a wrong uniform fails the check and goes to a redraw. Rules that fire on the owner's look shots are dropped as misfires.
 

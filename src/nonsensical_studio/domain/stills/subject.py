@@ -9,6 +9,8 @@ import re
 from typing import Any
 
 OTHER = "another individual than the main character"  # domain words for a still whose subject is not the anchor
+SAME = 0.78  # DINOv2 crop likeness to the closest subject shot. On 9 stills the owner judged by eye, the same animal
+# scored 0.83 and 0.84, every other one 0.48 to 0.73. The 8B vision model called every one of them the same.
 NEGATION = re.compile(r"\b(no|not|never|without|avoid\w*|instead of|nor|don't)\b", re.I)
 
 
@@ -43,6 +45,12 @@ def wrong_traits(traits: dict[str, Any], answers: dict[str, Any]) -> list[str]:
     missing = [f"missing {t}" for i, t in enumerate(traits.get("must") or []) if answers.get(f"must_{i}") is False]
     shown = [f"has {t}" for i, t in enumerate(traits.get("never") or []) if answers.get(f"never_{i}") is True]
     return missing + shown
+
+
+def not_anchor(scores: list[float | None], bar: float = SAME) -> str:
+    """Empty when the still's subject is the anchor's individual (or not in the picture), else the wrong trait."""
+    best = max((x for x in scores if x is not None), default=None)
+    return "" if best is None or best >= bar else f"{OTHER} (likeness {best:.2f} to the subject shots, below {bar})"
 
 
 def subject_edit(traits: dict[str, Any], wrong: list[str]) -> str:
