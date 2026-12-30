@@ -68,9 +68,10 @@ def prompt_file(name: str) -> Path:
     return next(p for p in prompt_files() if p.name == name)
 
 
-def query_files() -> list[Path]:
-    """Saved queries of the lake explorer: the engine's own plus the workspace's knowledge/queries/*.sql."""
-    return _override(PACKAGE / "queries", ROOT / "knowledge" / "queries", "*.sql")
+def query_seeds() -> dict[str, Path]:
+    """Saved queries loaded at lake build, by who wrote them: the engine's defaults, the workspace's own."""
+    seeds = {"engine": TOOLS / "queries" / "default" / "queries.sql", "workspace": ROOT / "knowledge" / "queries.sql"}
+    return {by: p for by, p in seeds.items() if p.exists()}
 
 
 def _override(shipped: Path, workspace: Path, pattern: str) -> list[Path]:

@@ -400,6 +400,7 @@ def build_lake(
     only: list[str] | None = None,
     prompt_history: dict[str, History] | None = None,
     embed: Callable[[list[dict[str, str]]], list[list[float]]] | None = None,
+    queries: list[Row] | None = None,
 ) -> list[str]:
     """only: scan just these projects' files (faster); the feature store is always rebuilt from every project."""
     report: list[str] = []
@@ -433,6 +434,8 @@ def build_lake(
         lake.write("brz_prompt", brz_prompt)
     report.append(_counts("brz_prompt", brz_prompt))
     brz_groups = _bronze(lake, "brz_feat_group", groups, ("feature_group",), now, report)
+    if queries:  # saved queries with history: an edit closes the old version
+        _bronze(lake, "brz_query", queries, ("query_id",), now, report)
 
     # feature store (SCD1): current, live only
     live = [m for m in current(brz_media) if m["live"]]

@@ -7,7 +7,7 @@ from nonsensical_studio import config
 
 def test_engine_ships_the_files_it_needs() -> None:
     assert {"era.md", "judge.md", "still_judge.md"} <= {p.name for p in config.prompt_files()}
-    assert config.query_files()
+    assert "engine" in config.query_seeds()
     assert config.CAPTION_FONT.exists() and config.TITLE_FONT.exists()
     assert (config.PACKAGE / "studio.just").exists()
 
@@ -21,9 +21,8 @@ def test_a_workspace_prompt_replaces_the_shipped_one(tmp_path: Path, monkeypatch
     assert config.prompt_file("era.md").parent == config.PACKAGE / "prompts"
 
 
-def test_workspace_queries_are_added_to_the_shipped_ones(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    shipped = len(config.query_files())
-    (tmp_path / "knowledge" / "queries").mkdir(parents=True)
-    (tmp_path / "knowledge" / "queries" / "99-mine.sql").write_text("-- Mine\nselect 1")
+def test_a_workspace_query_file_is_seeded_after_the_engine_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "knowledge").mkdir()
+    (tmp_path / "knowledge" / "queries.sql").write_text("-- name: mine\n-- Mine\nselect 1")
     monkeypatch.setattr(config, "ROOT", tmp_path)
-    assert len(config.query_files()) == shipped + 1
+    assert list(config.query_seeds()) == ["engine", "workspace"]
