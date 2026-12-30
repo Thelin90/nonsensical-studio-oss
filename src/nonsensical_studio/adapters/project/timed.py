@@ -54,16 +54,3 @@ class Timed:
 
 def timed(inner: Any, model: str, tag: str = "") -> Any:
     return Timed(inner, model, tag=tag)
-
-
-def summarise(lines: list[str], last: int = 15) -> dict[str, Any]:
-    """Recent calls, and the median seconds per (model, call, tag)."""
-    rows = [json.loads(line) for line in lines if line.strip()]
-    groups: dict[str, list[float]] = {}
-    for r in (r for r in rows if r.get("ok", True)):
-        name = f"{r['model']} · {r['call']}" + (f" · {r['tag']}" if r.get("tag") else "")
-        groups.setdefault(name, []).append(r["seconds"])
-    medians = [
-        {"name": k, "runs": len(v), "median": sorted(v)[len(v) // 2], "best": min(v)} for k, v in sorted(groups.items())
-    ]
-    return {"recent": rows[-last:][::-1], "medians": medians}
