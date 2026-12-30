@@ -481,8 +481,9 @@ def cmd_lake(a: argparse.Namespace) -> None:
         history = {p.name: motion_prompt_versions(ROOT, p.name) for p in projects}
         embed = None if a.no_embed else embed_batch
         queries = [q for by, p in query_seeds().items() for q in parse_queries(p.read_text(), by)]
+        steps = [s for p in projects for s in _machine().trajectory(p.name)] if MACHINE_DB.exists() else []
         out = build_lake(ROOT, prompt_files(), projects, lake, FfmpegPillowCodec(), groups, lessons, now,
-                         a.projects or None, history, embed, queries)  # fmt: skip
+                         a.projects or None, history, embed, queries, steps)  # fmt: skip
     for line in out:
         print(line)
     # Arrow's thread pool can deadlock at interpreter exit after delta-rs and Lance ran (stuck at 0% CPU
