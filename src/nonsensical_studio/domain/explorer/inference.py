@@ -1,4 +1,4 @@
-"""What is running, in words (docs/data-lake.md, "Jobs tab"): a process's command line -> which model or step,
+"""What is running, in words (docs/data-lake.md, "Jobs"): a process's command line -> which model or step,
 for which project and shot; elapsed time parsing; and an estimate from past timings."""
 
 import re
@@ -82,7 +82,7 @@ def gpu_stats(ioreg: str, total_bytes: int) -> Row | None:
     }
 
 
-# ---------- plain words for the Jobs tab (docs/data-lake.md, "Jobs tab") ----------
+# ---------- plain words for the Jobs tab (docs/data-lake.md, "Jobs") ----------
 # gate problem texts (domain/animation/clip_quality.py) by their opening words, and judge / owner categories
 # (domain/animation/takes.py)
 GATE_WORDS: tuple[tuple[str, str], ...] = (
@@ -197,7 +197,7 @@ def headline(job: Row | None, last_take: Row | None, now: float) -> str:
 
 
 def job_dag(args: str, takes: list[Row], picks: list[int], running: Row | None, eval_done: bool) -> list[Row]:
-    """The animate job as lanes of steps (docs/data-lake.md, "Jobs tab"). takes: the job's take records in order
+    """The animate job as lanes of steps (docs/data-lake.md, "Jobs"). takes: the job's take records in order
     (each with shot and verdict fields), picks: shots picked since the start, running: {"kind": "wan" | "score" |
     "claude", "shot": int | None} for the worker running now. Each step: {label, state, gpu, note}, state one of
     done, failed, running, waiting, skipped."""

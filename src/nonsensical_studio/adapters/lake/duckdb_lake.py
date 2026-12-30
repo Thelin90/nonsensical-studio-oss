@@ -1,4 +1,4 @@
-"""DuckDB over the lake (docs/data-lake.md, "Explore and query"): a read-only, capped view per Delta table and Lance
+"""DuckDB over the lake (docs/data-lake.md, "The Explorer"): a read-only, capped view per Delta table and Lance
 dataset, found by listing the bucket, with BM25, ANN and hybrid search; `embed('text')` gives a CLIP vector."""
 
 import os

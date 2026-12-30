@@ -1,4 +1,4 @@
-"""Never leave the R2 free tier (docs/data-lake.md, "Staying free").
+"""Never leave the R2 free tier (docs/data-lake.md, "Settings").
 
 Cloudflare has no spend cap, so the stop lives here: every remote operation is counted per calendar month in a
 local ledger, and a call that would cross HALF of a free limit is refused before it is sent. Half, so that even a

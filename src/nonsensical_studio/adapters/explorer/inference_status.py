@@ -1,4 +1,4 @@
-"""Live view of inference on this machine (docs/data-lake.md, "Jobs tab"): workers and studio jobs from `ps`, their
+"""Live view of inference on this machine (docs/data-lake.md, "Jobs"): workers and studio jobs from `ps`, their
 latest log lines and takes, estimates from logs/timings.jsonl, and swap in use."""
 
 import contextlib

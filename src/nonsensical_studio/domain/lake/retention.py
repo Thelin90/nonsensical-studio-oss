@@ -1,4 +1,4 @@
-"""Staying under the R2 free tier (docs/data-lake.md, "A file is retired and purged").
+"""Staying under the R2 free tier (docs/data-lake.md, "A File Is Retired").
 
 Retire = mark live=False in bronze (an SCD2 change, so the decision is kept). Purge = delete the bytes of retired
 files that are still stored. Pinned files (labelled, picked, approved stills, final renders, voice) never retire.

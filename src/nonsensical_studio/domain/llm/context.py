@@ -1,4 +1,4 @@
-"""Context windows for the thinker and the judge (docs/data-lake.md, "A context window is built").
+"""Context windows for the thinker and the judge (docs/data-lake.md, "A Context Window Is Built").
 
 Only active lessons for the role reach a window, and a shot's history is one summary line, not every retry."""
 

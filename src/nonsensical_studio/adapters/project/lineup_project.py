@@ -1,4 +1,4 @@
-"""A project seen through one version's lineup (docs/data-lake.md, "Shorts and the pick eval"): clip_path points at
+"""A project seen through one version's lineup (docs/data-lake.md, "Shorts"): clip_path points at
 the version's takes instead of clips/, and the render goes to build/versions/, so any version can be rendered with
 narration, music and captions without touching clips/ or short-animated.mp4."""
 

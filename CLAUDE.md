@@ -8,10 +8,11 @@ Guidance for Claude Code in this repo. Read `README.md`, then `docs/architecture
 
 ## Writing
 
-Write docs, READMEs and PR text in the owner's own voice, as in their other repos: first person ("In this repo I
-show how…", "we choose X over Y because…"), Title Case headings (`# Pre Requisites`, `# Setup`), one short lead line
-and one command per bash block, `*` bullets, backticks around tool names, a `NOTE!` line for gotchas. Plain, positive
-sentences with numbers; tables only for real tabular data. Comments, prompts and lessons stay short and precise.
+Write docs, READMEs and PR text in the owner's own voice, as in their other repos. First person ("In this repo I
+show how", "we choose X over Y because"), Title Case headings (`# Pre Requisites`, `# Setup`), one short lead line and
+one command per bash block, `*` bullets, backticks around tool names, a `NOTE!` line for gotchas. Use full stops and
+commas, with no colons, semicolons or dashes in prose. Say what actually happens, with numbers, and no slogans. Keep
+it compressed, tables only for real tabular data. Comments, prompts and lessons stay short and precise.
 Diagrams are hand-drawn PNGs from `docs/media/diagrams/*.mmd`, rendered with `just diagrams`; each doc opens with one
 high-level drawing.
 Code, comments, tests, prompts and docs stay generic; project specifics live in the user's repo.
