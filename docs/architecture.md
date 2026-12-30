@@ -146,7 +146,7 @@ lesson into another subject's edit. Please add a case for every wrong turn you f
 first use, so a later edit of those shots never moves the subject. Every other still shows the frozen shots beside it
 and asks the vision model whether this is the same individual, part by part with coat pattern, leg colours, markings
 and build. A no fails the still, and edits and redraws draw the animal from the frozen shot. The trait questions alone
-passed a tricolour dog and a red boxer next to a brindle one, because each trait was loosely true.
+passed animals with other markings and leg colours, because each trait was loosely true.
 
 ### One Look Per Short
 
