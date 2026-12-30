@@ -64,6 +64,13 @@ What it means for the code:
 - `free()` between heavy stages, such as between two expert models and before the video decode.
 - A fixed seed for anything sampled, so old and new runs compare.
 
+## Where the time goes
+
+Every model call is a span in `logs/traces.jsonl` with its total `seconds` and its `stages`. For the vision model,
+these are Ollama's own `load`, `prompt_eval` and `eval` times. For an image edit, they are the denoise time from
+mflux's progress bar, and the rest of `seconds` is loading and saving. Read them before changing how a model is
+kept loaded or batched.
+
 ## Changing a worker
 
 Run the old and the new worker on the same real inputs, compare outputs within a stated tolerance and time both.

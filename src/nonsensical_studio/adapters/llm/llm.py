@@ -33,6 +33,10 @@ def ask_json(prompt: str, images: list[Path] | tuple[Path, ...] = (), kind: str 
     )
 
 
+STAGES = ("load_duration", "prompt_eval_duration", "eval_duration")  # Ollama reports nanoseconds
+TIMING: dict[str, float] = {}  # the last answer's stages, read by adapters/llm/trace.py
+
+
 def chat_payload(
     name: str, prompt: str, images: list[bytes], schema: dict[str, Any] | None, answer_tokens: int = MAX_ANSWER
 ) -> dict[str, Any]:
@@ -86,6 +90,8 @@ def _ask(prompt: str, images: list[Path], timeout: int, schema: dict[str, Any] |
         with urllib.request.urlopen(req, timeout=timeout) as r:
             body = json.load(r)
         text = body["message"]["content"] if ollama else body["choices"][0]["message"]["content"]
+        TIMING.clear()  # where the time went: loading the model, reading the prompt, writing the answer
+        TIMING.update({k.removesuffix("_duration"): round(body[k] / 1e9, 2) for k in STAGES if k in body})
     except urllib.error.HTTPError as e:  # the server answered with an error (unknown model, bad request)
         raise RuntimeError(f"LLM server {url} refused the request ({e.code}): {e.read()[:300]!r}") from e
     except urllib.error.URLError as e:
