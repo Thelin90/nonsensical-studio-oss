@@ -42,6 +42,7 @@ from nonsensical_studio.config import (
     LOGS,
     MACHINE_DB,
     PROJECTS,
+    QWEN_EDIT_MODEL,
     RESEARCH,
     ROOT,
     prompt_file,
@@ -633,6 +634,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         not_anchor,
         redraw_text,
         subject_edit,
+        swap_text,
         trait_questions,
         trusted,
         wrong_traits,
@@ -780,9 +782,35 @@ def _agent(a: argparse.Namespace) -> list[int]:
         best = f"best of {len(faults)} redraws in a look shot's style, " if rung == "redraw" else ""
         return f"look {rung} (try {n}): {best}colours matched"
 
+    def swap(st: ShotState) -> str:
+        """The main character painted in from the subject crop: the best seed by likeness to the subject shots."""
+        redraws[st.shot] = n = redraws.get(st.shot, 0) + 1
+        still, likeness = repo.shot_path(st.shot), dict[Path, float]()
+        shutil.copy(still, repo.edit_path(st.shot, f"swap-before-{_now(STAMP)}"))
+        for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
+            out = repo.edit_path(st.shot, f"swap-{seed}")
+            editor.edit(still, swap_text(spec_traits.get("must") or []), seed, out, (reference,))
+            likeness[out] = max((x for a in anchors if (x := still_identity(subject, a, [out])[out])), default=0.0)
+            if likeness[out] >= same_bar:
+                break
+        best = max(likeness, key=likeness.__getitem__)
+        shutil.copy(best, still)
+        for name in ("agent-origin", "agent-start"):  # later edits start from the swapped still
+            shutil.copy(still, repo.edit_path(st.shot, name))
+        st.spent["edit_still"] = st.spent.get("edit_still", 0) - 1  # the swap has its own limit
+        wrong_now.pop(st.shot, None)
+        st.still_ok, st.clip_ok = None, False
+        return f"main character swapped in from the subject shot: best likeness {likeness[best]:.2f} of {len(likeness)}"
+
     def edit_still(st: ShotState, instruction: str) -> str:
         if rung := rungs.get(st.shot):
             return restyle(st, rung)
+        if (
+            anchors
+            and redraws.get(st.shot, 0) < REDRAWS
+            and any(w.startswith(OTHER) for w in traits_now.get(st.shot, []))
+        ):
+            return swap(st)
         scene_fault = blending and not traits_now.get(st.shot)  # traits right: a blend keeps the scene, redraw at once
         other = any(w.startswith(OTHER) for w in traits_now.get(st.shot, []))  # a blend keeps 3-5% of a new animal
         stuck = wrong_last.get(st.shot) and (scene_fault or other or st.spent.get("edit_still", 0) >= SUBJECT_EDITS)
@@ -848,7 +876,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
                               "animate": animate}  # fmt: skip
     open_shots, left = [], []
     store = _machine()
-    models = {"thinker": llm_model(), "still_judge": still_judge.version, "editor": "qwen-image-edit-2509"}
+    models = {"thinker": llm_model(), "still_judge": still_judge.version, "editor": QWEN_EDIT_MODEL}
     run_id = store.open_run(a.project, importlib.metadata.version("nonsensical-studio"), models)
     progress = store.progress(a.project)  # per open shot: budget spent, history, look tries, redraws
     for shot in a.shots or range(1, len(lines) + 1):

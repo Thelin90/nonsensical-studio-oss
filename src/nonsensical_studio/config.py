@@ -55,6 +55,7 @@ _LIGHTNING = (
     / ".cache/huggingface/hub/models--lightx2v--Qwen-Image-Lightning/snapshots"
     / "d468c534b360e0754c6bf9e38ed49e1e09cd2e2a/Qwen-Image-Edit-2509"
 )
+QWEN_EDIT_MODEL = os.environ.get("QWEN_EDIT_MODEL", "qwen-image-edit-2511")  # 2511 keeps a subject across images
 QWEN_LIGHTNING = {n: _LIGHTNING / f"Qwen-Image-Edit-2509-Lightning-{n}steps-V1.0-bf16.safetensors" for n in (4, 8)}
 WHISPER_MODEL = "small"
 

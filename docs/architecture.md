@@ -27,7 +27,7 @@ labels and `datasets/preference_pairs.jsonl`.
 | Stage | Model or tool | Licence | Runs in |
 |---|---|---|---|
 | Stills | FLUX.1 schnell via mflux (4-bit) | Apache 2.0 | `.venv` (MLX) |
-| Still edits | Qwen-Image-Edit 2509 via mflux (q4, 8-step Lightning) | Apache 2.0 | `.venv` (MLX) |
+| Still edits | Qwen-Image-Edit 2511 via mflux (q4, 8-step Lightning) | Apache 2.0 | `.venv` (MLX) |
 | Narration | Chatterbox | MIT | `~/code/chatterbox` |
 | Word timings | faster-whisper | MIT | `.venv` |
 | Music | ACE-Step 1.5 | MIT | `~/code/ace-step` |
@@ -144,10 +144,15 @@ lesson into another subject's edit. Please add a case for every wrong turn you f
 
 `subject_shots` in `refs/subject.yaml` names the shots whose animal I approved. The engine freezes them in `refs/` on
 first use, so a later edit of those shots never moves the subject. Every other still has its animal cropped by OWLv2
-and compared with the frozen shots by DINOv2. Below 0.78 to the closest one it fails and goes straight to a redraw,
-which draws the animal from an OWLv2 crop of the frozen shot. A blended edit kept only 3 to 5% of a new animal, and a redraw given the whole
-shot kept its own animal. On 9 stills I judged by eye, the same animal scored 0.83 and 0.84 and every other one 0.48
-to 0.73. The 8B vision model, asked the same question, called every one of them the same animal.
+and compared with the frozen shots by DINOv2. Below 0.78 to the closest one it fails. A swap then paints the animal in
+from an OWLv2 crop of the frozen shot with Qwen-Image-Edit-2511 and keeps the rest of the picture, best of 3 seeds by
+likeness. A blended edit kept only 3 to 5% of a new animal, a redraw given the whole shot kept its own animal, and
+2509 swapped at 0.33 with colour noise where 2511 reached 0.60 with a clean scene. DINOv2 also sees pose, so a held
+animal that looks right scored 0.58 to 0.63 against seated subject shots. Such a shot ends open for my review, with the
+swapped still in place.
+
+On 9 stills I judged by eye, the same animal scored 0.83 and 0.84 and every other one 0.48 to 0.73. The 8B vision
+model, asked the same question, called every one of them the same animal.
 
 ### Era Rules As Questions
 
