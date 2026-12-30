@@ -453,6 +453,8 @@ def cmd_lake(a: argparse.Namespace) -> None:
         from nonsensical_studio.adapters.lake.clip_embedder import embed_batch
         from nonsensical_studio.adapters.lake.git_history import motion_prompt_versions
         from nonsensical_studio.adapters.lake.media_codec import FfmpegPillowCodec
+        from nonsensical_studio.config import query_seeds
+        from nonsensical_studio.domain.lake.catalog import parse_queries
         from nonsensical_studio.domain.llm.context import version
 
         lessons = _lessons()
@@ -461,8 +463,9 @@ def cmd_lake(a: argparse.Namespace) -> None:
         projects = sorted(p for p in PROJECTS.iterdir() if p.is_dir())
         history = {p.name: motion_prompt_versions(ROOT, p.name) for p in projects}
         embed = None if a.no_embed else embed_batch
+        queries = [q for by, p in query_seeds().items() for q in parse_queries(p.read_text(), by)]
         out = build_lake(ROOT, prompt_files(), projects, lake, FfmpegPillowCodec(), groups, lessons, now,
-                         a.projects or None, history, embed)  # fmt: skip
+                         a.projects or None, history, embed, queries)  # fmt: skip
     for line in out:
         print(line)
     # Arrow's thread pool can deadlock at interpreter exit after delta-rs and Lance ran (stuck at 0% CPU
@@ -480,7 +483,6 @@ def cmd_lake_ui(a: argparse.Namespace) -> None:
     from nonsensical_studio.adapters.lake.clip_embedder import TextEmbedder
     from nonsensical_studio.adapters.lake.delta_lance_lake import DeltaLanceLake
     from nonsensical_studio.adapters.lake.duckdb_lake import DuckDbLake
-    from nonsensical_studio.config import query_files
 
     lake = _lake()
     assert isinstance(lake, DeltaLanceLake)
@@ -489,7 +491,7 @@ def cmd_lake_ui(a: argparse.Namespace) -> None:
     print(f"lake explorer on {url}  (Ctrl-C to stop)", flush=True)
     if not a.no_open:
         subprocess.Popen(["open", url])
-    uvicorn.run(create_app(engine, query_files(), PROJECTS, ROOT), host=a.host, port=a.port, log_level="warning")
+    uvicorn.run(create_app(engine, PROJECTS, ROOT), host=a.host, port=a.port, log_level="warning")
 
 
 def _still_labels(root: Path) -> list[dict[str, Any]]:

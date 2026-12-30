@@ -37,6 +37,7 @@ Tables never hold the bytes of a picture or a video. They hold a `uri` that poin
 - `brz_label`: one row per labelled take, from the owner's reviews. A correction closes the old row.
 - `brz_prompt`: one row per prompt text. That covers the templates in `prompts/` (the engine's, or the workspace's own), the lessons in
   `knowledge/lessons.yaml`, and each shot's motion prompt.
+- `brz_query`: one row per saved query version, `by` engine or workspace.
 - `brz_feat_group`: one row per feature group, with its model ids, model revisions, code version and params.
 
 **feature store** (SCD1)
@@ -212,8 +213,9 @@ Four kinds of query, which can be mixed in one statement:
 | Hybrid | `SELECT * FROM hybrid('wing below the belly')` | `lance_hybrid_search` |
 
 `embed('text')` sends text to a CLIP ViT-L/14 text worker in the video-gen venv, so text finds images: stills and
-contact sheets were embedded with the image tower into the same space. Saved queries live in `src/nonsensical_studio/queries/`
-(the first line `-- title` names them), and every run is logged to `~/.cache/nonsensical-lake/query-history.jsonl`.
+contact sheets were embedded with the image tower into the same space. Saved queries live in `bronze.brz_query` with
+full history: `just lake` loads the defaults (`tools/queries/default/queries.sql`) and the workspace's
+`knowledge/queries.sql`, and every run is logged to `~/.cache/nonsensical-lake/query-history.jsonl`.
 
 ## 7. Settings and secrets
 

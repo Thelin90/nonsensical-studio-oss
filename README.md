@@ -136,7 +136,7 @@ dependencies = ["nonsensical-studio[explorer] @ git+https://github.com/Thelin90/
 
 The `explorer` extra adds FastAPI and uvicorn for `just lake-ui`. Run `python -m nonsensical_studio <command>` from
 that repo (or set `STUDIO_HOME`). The engine reads `projects/`, `knowledge/`, `research/` and `CLAUDE.md` there and
-writes `logs/` there. Files in your `prompts/` or `knowledge/queries/` replace the shipped ones of the same name.
+writes `logs/` there. Files in your `prompts/` replace the shipped ones of the same name; `knowledge/queries.sql` adds saved queries.
 Import `nonsensical_studio/studio.just` from your `justfile` for the recipes.
 
 ## Requirements

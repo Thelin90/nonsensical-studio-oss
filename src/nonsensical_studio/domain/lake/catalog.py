@@ -36,3 +36,13 @@ def changed_words(old: str, new: str) -> list[tuple[str, str]]:
             continue
         out += [("del", "".join(a[i1:i2]))] * (i2 > i1) + [("add", "".join(b[j1:j2]))] * (j2 > j1)
     return out
+
+
+def parse_queries(text: str, by: str) -> list[dict[str, str]]:
+    """A seed .sql file: each query opens with '-- name: <id>', then '-- <title>'."""
+    out = []
+    for block in re.split(r"^-- name: *", text, flags=re.M)[1:]:
+        qid, _, sql = block.partition("\n")
+        title = sql.splitlines()[0].removeprefix("--").strip() if sql.strip() else qid
+        out.append({"query_id": qid.strip(), "title": title, "sql": sql.strip() + "\n", "by": by})
+    return out

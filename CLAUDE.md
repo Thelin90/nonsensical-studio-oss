@@ -174,8 +174,9 @@ Wan 2.2 animates an approved still and follows the picture far more than the tex
   with `just lake --retire <media_id> --reason "..."`; pinned files stay.
 - **Data contracts:** give each new file format a Pandera schema in `models/<stage>/contracts.py` and read or write it
   through `adapters/project/contract_files.py`; optional fields stay `nullable` so older files load.
-- **Saved queries:** `src/nonsensical_studio/queries/NN-name.sql`, first line `-- title`, DuckDB SQL over `bronze.*`
-  and `feature_store.*` plus `bm25()`, `ann()` and `hybrid()`; shown in `just lake-ui`.
+- **Saved queries:** defaults in `tools/queries/default/queries.sql`, each opened by `-- name: <id>` and `-- <title>`;
+  `just lake` loads them into `bronze.brz_query` (SCD2) and the explorer lists the current versions. A workspace adds
+  its own in `knowledge/queries.sql`. DuckDB SQL over `bronze.*` and `feature_store.*` plus `bm25()`, `ann()`, `hybrid()`.
 
 ## Ground rules
 

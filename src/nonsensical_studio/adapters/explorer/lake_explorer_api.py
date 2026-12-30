@@ -76,17 +76,7 @@ def _bad_request(code: int = 400) -> Iterator[None]:
         raise HTTPException(code, str(e)) from e
 
 
-def saved_queries(files: list[Path]) -> list[dict[str, str]]:
-    """queries/*.sql; the first line '-- title' names it."""
-    out = []
-    for path in files:
-        text = path.read_text()
-        first = text.splitlines()[0] if text else ""
-        out.append({"name": first.removeprefix("--").strip() or path.stem, "file": path.name, "sql": text})
-    return out
-
-
-def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, root: Path | None = None) -> FastAPI:
+def create_app(q: LakeQuery, projects: Path | None = None, root: Path | None = None) -> FastAPI:
     app = FastAPI(title="Lake explorer")
     jobs = Jobs()
 
@@ -327,7 +317,10 @@ def create_app(q: LakeQuery, queries: list[Path], projects: Path | None = None, 
 
     @app.get("/api/saved")
     def saved() -> list[dict[str, str]]:
-        return saved_queries(queries)
+        """The current version of each saved query (bronze.brz_query, built by `just lake`)."""
+        with _bad_request(404):
+            rows = q.query("SELECT title, query_id, sql FROM bronze.brz_query WHERE is_current ORDER BY query_id")
+        return [{"name": t, "file": i, "sql": s} for t, i, s in rows["rows"]]
 
     @app.get("/api/entity/{ident:path}")
     def entity(ident: str) -> dict[str, Any]:
