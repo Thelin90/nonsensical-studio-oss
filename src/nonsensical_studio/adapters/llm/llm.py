@@ -2,6 +2,7 @@
 an OpenAI-compatible server (LLM_API=openai, LLM_ENDPOINT, LLM_MODEL, LLM_API_KEY). A JSON Schema forces the shape."""
 
 import base64
+import contextlib
 import json
 import os
 import re
@@ -65,7 +66,7 @@ def ollama_payload(
         "messages": [message],
         "stream": False,
         "think": False,
-        "keep_alive": os.environ.get("LLM_KEEP_ALIVE", "5m"),  # "0" unloads after the answer (animate needs the memory)
+        "keep_alive": os.environ.get("LLM_KEEP_ALIVE", "5m"),  # warm; admitting a heavy model unloads it
         "options": {"temperature": 0.0, "num_ctx": int(os.environ.get("LLM_CONTEXT", LLM_CONTEXT)),
                     "num_predict": answer_tokens},
     }  # fmt: skip
@@ -97,6 +98,16 @@ def _ask(prompt: str, images: list[Path], timeout: int, schema: dict[str, Any] |
     except urllib.error.URLError as e:
         raise RuntimeError(f"no LLM server at {url} ({e}); start it with `ollama serve`") from e
     return parse_answer(text)
+
+
+def unload() -> None:
+    """Free the vision model's memory now (Ollama only): a heavy model is about to start."""
+    if os.environ.get("LLM_API", LLM_API) != "ollama":
+        return
+    url = os.environ.get("LLM_ENDPOINT", LLM_ENDPOINT).rstrip("/") + "/api/generate"
+    body = json.dumps({"model": model(), "keep_alive": 0}).encode()
+    with contextlib.suppress(urllib.error.URLError):  # no server: nothing is loaded
+        urllib.request.urlopen(urllib.request.Request(url, body, {"Content-Type": "application/json"}), timeout=60)
 
 
 def parse_answer(text: str) -> Any:

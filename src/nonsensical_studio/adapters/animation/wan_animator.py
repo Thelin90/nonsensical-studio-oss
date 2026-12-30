@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from nonsensical_studio.adapters.project.memory import heavy
 from nonsensical_studio.adapters.project.timed import record
 from nonsensical_studio.adapters.project.worker import VIDEO_GEN_PY
 from nonsensical_studio.config import LOGS, tool_env
@@ -38,8 +39,10 @@ class WanAnimator:
 
     def _run(self, cmd: list[str], image: Path, out: Path, seed: int, frames: int, made: Path) -> dict[str, Any]:
         """Runs a worker and logs its profile line, also when it fails (where it ran out of memory)."""
+        admitted = heavy("wan")
         result = subprocess.run(cmd, env=tool_env(), capture_output=True, text=True, timeout=TAKE_TIMEOUT_S)
-        entry: dict[str, Any] = {"ts": time.time(), "clip": str(out), "tag": self.tag, "seed": seed, "frames": frames}
+        entry: dict[str, Any] = {"ts": time.time(), "clip": str(out), "tag": self.tag, "seed": seed, "frames": frames,
+                                 "admitted": admitted}  # fmt: skip
         entry |= worker_profile(result.stdout) | {"ok": result.returncode == 0 and made.exists()}
         if not entry["ok"]:
             record(entry, self.profiles)

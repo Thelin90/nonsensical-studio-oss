@@ -6,6 +6,7 @@ from pathlib import Path
 
 from nonsensical_studio.adapters.llm.llm import TIMING
 from nonsensical_studio.adapters.llm.trace import traced
+from nonsensical_studio.adapters.project.memory import heavy
 from nonsensical_studio.config import QWEN_LIGHTNING, VENV_BIN, tool_env
 
 BAR = re.compile(r"\d+/\d+ \[(\d+):(\d+)<")  # mflux's progress bar: elapsed mm:ss
@@ -27,6 +28,7 @@ class QwenImageEdit:
         if self.steps in QWEN_LIGHTNING:
             cmd += ["--guidance", "1.0", "--lora-paths", str(QWEN_LIGHTNING[self.steps]), "--no-bake-lora"]
             # baking merges the LoRA at full precision: peaks at ~51 GB and swaps on a 24 GB Mac
+        heavy("qwen-edit")  # waits until the editor fits: no swapping it in and out
         traced(
             "image_edit", f"qwen-edit:q{self.quantize}", instruction, [image, *references], lambda: self._run(cmd, out)
         )

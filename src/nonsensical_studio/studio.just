@@ -173,6 +173,14 @@ auto topic *shots:
 wan-profile *args:
     {{studio}} wan-profile "$@"
 
+# median seconds, model load, compute and swap per kind of model call: `just perf`
+perf *args:
+    {{studio}} perf "$@"
+
+# replay the agent's recorded steps: `just trajectory <topic> --shot 5`
+trajectory topic *args:
+    {{studio}} trajectory {{topic}} {{args}}
+
 # time each model on fixed inputs: `just bench` or `just bench flux --tag flux-worker`
 bench *args:
     {{studio}} bench "$@"

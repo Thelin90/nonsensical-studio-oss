@@ -64,6 +64,19 @@ What it means for the code:
 - `free()` between heavy stages, such as between two expert models and before the video decode.
 - A fixed seed for anything sampled, so old and new runs compare.
 
+## Memory and serving
+
+The Mac has one pool of memory for every model, so a model that starts beside another swaps both in and out. A Wan
+take that started that way swapped out 78 GB and spent 149 s a step.
+
+- **Admission:** before Wan, Qwen-Edit or FLUX starts, `adapters/project/memory.admit` checks free memory against
+  the model's peak (`config.MODEL_MEMORY`) plus 3 GB. If it does not fit, the warm vision model is unloaded and the
+  job waits until it fits. A model larger than the machine starts with everything else unloaded.
+- **Warm vision model:** Ollama keeps qwen3-vl loaded between the agent's calls. Admission unloads it only when a
+  heavy model needs the room.
+- **Measured per call:** every trace span records `swap_out_gb`, the swap that call cost. `just perf` prints the
+  median seconds, load, compute stages and swap per kind of call.
+
 ## Where the time goes
 
 Every model call is a span in `logs/traces.jsonl` with its total `seconds` and its `stages`. For the vision model,
