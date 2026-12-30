@@ -148,6 +148,12 @@ and asks the vision model whether this is the same individual, part by part with
 and build. A no fails the still, and edits and redraws draw the animal from the frozen shot. The trait questions alone
 passed animals with other markings and leg colours, because each trait was loosely true.
 
+### Era Rules As Questions
+
+Each never-show rule of a line's era brief, like a wrong uniform or a later insignia, becomes its own yes/no question
+on the still. One long judge prompt carried the same rules and still passed a wrong uniform. A rule that fires on my
+look shots is dropped as a misfire. A broken rule fails the still as a scene fault, so it goes to a redraw.
+
 ### One Look Per Short
 
 `style_shots` in `refs/subject.yaml` names my look shots, and `check_still` compares each still's saturation, warmth

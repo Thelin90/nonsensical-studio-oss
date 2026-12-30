@@ -151,3 +151,15 @@ def ask_same(still: Path, anchors: list[Path]) -> str:
     schema = {"type": "object", "properties": props, "required": list(props)}
     answer = ask_json(prompt, [still, *anchors], kind="same_subject", schema=schema)
     return "" if answer.get("same") else str(answer.get("differs") or "another individual")
+
+
+def ask_shows(image: Path, rules: list[str]) -> list[str]:
+    """The never-show rules a picture breaks, one yes/no each: one long judge prompt passed a uniform its rules name."""
+    if not rules:
+        return []
+    prompt = "Look at the whole picture, people and their clothes included. Answer true only if the picture shows it.\n"
+    prompt += "\n".join(f"r{i}: Does the picture show {r.rstrip('.')}?" for i, r in enumerate(rules))
+    keys = [f"r{i}" for i in range(len(rules))]
+    schema = {"type": "object", "properties": {k: {"type": "boolean"} for k in keys}, "required": keys}
+    answer = ask_json(prompt, [image], kind="never_show", schema=schema)
+    return [r for k, r in zip(keys, rules, strict=True) if answer.get(k) is True]
