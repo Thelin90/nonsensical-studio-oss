@@ -12,7 +12,7 @@ A design to build in small PRs. Generation stays local until hosting starts.
 | Lake explorer API + UI, jobs API | `just up` (container `explorer`), or `just lake-ui` on the host |
 | LLM / VLM | Ollama on the host; vLLM through `LLM_API="openai"` |
 | Wan, FLUX, Qwen-Image-Edit, Chatterbox | `*_worker.py` in their own venvs, Apple MPS |
-| State | `takes/manifest.jsonl`, `logs/<topic>-agent.jsonl`, the lake |
+| State | `takes/manifest.jsonl`, `machine.db` (progress, trajectory, outbox), the lake |
 
 ## Local: Docker Compose for the tools
 
@@ -55,7 +55,7 @@ Built once we host; the shape is fixed now so the code grows into it.
    topic after N tries. Idempotency keys make a redelivery harmless: `take_id`, or shot + seed + still hash for a take.
    Results and the next event commit in one transaction through the same outbox.
 4. **The agent becomes a saga:** every tool call is a persisted step, so a stopped run resumes at its last step.
-   `domain/agent/policy.py` and the budgets run unchanged; `logs/<topic>-agent.jsonl` becomes the step table.
+   `domain/agent/policy.py` and the budgets run unchanged; `trajectory_steps` in `machine.db` is the step table.
 5. **Fairness:** a quota and budget per user and run, priority lanes (previews before full renders), GPU workers
    scaled on queue depth (KEDA), one heavy model per GPU.
 
