@@ -85,14 +85,9 @@ def create_app(
     jobs = Jobs()
 
     def accepted(job: dict[str, Any]) -> JSONResponse:
-        """Asynchronous request-reply: 202 + job id; poll the status URL or subscribe to its events."""
-        url = f"/api/jobs/{job['id']}"
-        body = {"id": job["id"], "status": job["status"], "status_url": url, "events_url": url + "/events"}
-        return JSONResponse(body, status_code=202, headers={"Location": url})
-
-    @app.post("/api/jobs/query", status_code=202)
-    def submit_query(body: Sql) -> JSONResponse:
-        return accepted(jobs.submit("query", {"sql": body.sql}, lambda progress: _plain(q.query(body.sql))))
+        """Asynchronous request-reply: 202 + job id and the URL of its server-sent events."""
+        url = f"/api/jobs/{job['id']}/events"
+        return JSONResponse({"id": job["id"], "status": job["status"], "events_url": url}, status_code=202)
 
     @app.post("/api/jobs/lake", status_code=202)
     def submit_lake() -> JSONResponse:
@@ -141,16 +136,6 @@ def create_app(
         if projects is None:
             raise HTTPException(404, "no projects folder")
         return status(projects.parent, projects) | {"explorer": jobs.recent(10)}
-
-    @app.get("/api/jobs")
-    def list_jobs() -> list[dict[str, Any]]:
-        return jobs.recent()
-
-    @app.get("/api/jobs/{job_id}")
-    def job_status(job_id: str) -> dict[str, Any]:
-        if (job := jobs.get(job_id)) is None:
-            raise HTTPException(404, "unknown job")
-        return job
 
     @app.get("/api/jobs/{job_id}/events")
     def job_events(job_id: str) -> StreamingResponse:

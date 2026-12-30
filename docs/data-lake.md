@@ -175,8 +175,7 @@ renders a version and lets you pause, type a note and press Enter, which labels 
 
 ## Jobs
 
-Slow work returns `202 Accepted` with a job id straight away. Poll `GET /api/jobs/{id}` or follow its server-sent
-events. The jobs tab answers what is running and when it is done, whether the latest takes worked, and whether the
+Slow work returns `202 Accepted` with a job id straight away, and the page follows its server-sent events. The jobs tab answers what is running and when it is done, whether the latest takes worked, and whether the
 GPU and memory are OK. Every page answers its main question first in one sentence and keeps the numbers one click away.
 
 # 7. Settings
