@@ -8,8 +8,10 @@ Guidance for Claude Code in this repo. Read `README.md`, then `docs/architecture
 
 ## Writing
 
-Write every doc, comment, prompt, lesson and PR text short, concise and positive: say what to do, in the fewest
-words. One fact per line, plain words, numbers over adjectives. Use the precise term: immutable, append-only, idempotent.
+Write docs, READMEs and PR text in the owner's own voice, as in their other repos: first person ("In this repo I
+show how…", "we choose X over Y because…"), Title Case headings (`# Pre Requisites`, `# Setup`), one short lead line
+and one command per bash block, `*` bullets, backticks around tool names, a `NOTE!` line for gotchas. Plain, positive
+sentences with numbers; tables only for real tabular data. Comments, prompts and lessons stay short and precise.
 Diagrams are hand-drawn PNGs from `docs/media/diagrams/*.mmd`, rendered with `just diagrams`; each doc opens with one
 high-level drawing.
 Code, comments, tests, prompts and docs stay generic; project specifics live in the user's repo.
@@ -56,7 +58,7 @@ trait in `refs/subject.yaml`, trusting those the reference answers right. Per-sh
 lists what the owner liked. Steps go to `machine.db` (`just trajectory <topic>`), open shots to
 `logs/<topic>-open.md`. It stops before upload. Heavy models start once they fit in memory (`config.MODEL_MEMORY`).
 
-**Models:** `research`, `era`, `think`, the judges and the agent use the open model in Ollama (README "Open models").
+**Models:** `research`, `era`, `think`, the judges and the agent use the open model in Ollama (README "Ollama").
 `shots`, `voice`, `edit` and `animate` load large local models (an `animate` take runs up to an hour): ask before
 starting them. Verify code with `just check`.
 

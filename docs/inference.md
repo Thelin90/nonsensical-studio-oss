@@ -1,14 +1,14 @@
-# Inference in workers
+# Inference In Workers
 
 ![How a worker runs a model](media/diagrams/inference.png)
 
-Every model runs in a worker (`adapters/**/*_worker.py`) in its own virtual environment. Workers only run models;
-nothing in them trains. These rules make them fast, light on memory and portable.
+Every model runs in a worker (`adapters/**/*_worker.py`) in its own virtual environment. The workers only run
+models, nothing in them trains. Here I explain the rules we follow so they stay fast, light on memory and portable.
 
-## Any hardware
+# Any Hardware
 
-`adapters/project/torch_runtime.py` picks the hardware once per process. The choice itself is pure and tested
-(`domain/project/hardware.py`).
+`adapters/project/torch_runtime.py` picks the hardware once per process. The choice itself is a pure, tested
+function in `domain/project/hardware.py`.
 
 | Present | `DEVICE` | `HALF` | DataLoader default |
 |---|---|---|---|
@@ -16,75 +16,70 @@ nothing in them trains. These rules make them fast, light on memory and portable
 | Apple GPU | `mps` | fp16 | decode in line (`num_workers=0`) |
 | CPU only | `cpu` | fp32 | up to 4 loader processes on Linux |
 
-- Override each choice with `STUDIO_DEVICE`, `STUDIO_BATCH`, `STUDIO_LOADER_WORKERS` and `STUDIO_THREADS`.
-- The Docker image picks the torch build (CUDA or CPU). Helm values set the variables per machine.
-- A worker uses `DEVICE`, `HALF`, `loader()`, `free()` and `sync()`, and names no device itself.
+* You can override each choice with `STUDIO_DEVICE`, `STUDIO_BATCH`, `STUDIO_LOADER_WORKERS` and `STUDIO_THREADS`.
+* The Docker image picks the torch build (CUDA or CPU), and the Helm values set the variables per machine.
+* A worker uses `DEVICE`, `HALF`, `loader()`, `free()` and `sync()`, and never names a device itself.
 
-## `torch.inference_mode()` instead of `torch.no_grad()`
+# `torch.inference_mode()` Over `torch.no_grad()`
 
-Both turn off gradient recording. `inference_mode` also skips the bookkeeping autograd would need later.
-
-| | `no_grad` | `inference_mode` |
-|---|---|---|
-| Records the graph for backward | no | no |
-| Bumps each tensor's version counter on in-place writes | yes | no |
-| Tracks views of tensors for autograd | yes | no |
-| Tensors it creates can enter autograd later | yes | no: they are inference tensors |
-| Cost per operation | small overhead | the least overhead |
-
-Why workers use it:
-
-- A worker never calls `backward()`, so the skipped bookkeeping is pure saving: less time per operation and less
-  memory per tensor. It matters most in many small operations, such as per-frame scoring loops.
-- It states the intent: this code only infers.
+Both turn off gradient recording, but `inference_mode` also skips the bookkeeping autograd would need later: it
+does not bump version counters on in-place writes and does not track views. A worker never calls `backward()`, so
+that is a pure saving in time and memory, and it matters most in many small operations like per-frame scoring loops.
+It also says clearly that this code only infers.
 
 What it means for the code:
 
-- Wrap every forward pass: `with torch.inference_mode(): out = model(**inputs)`.
-- Use the outputs as values: to the CPU, into numpy, into JSON.
-- An output that must later be changed in place outside the block, or used in a gradient, needs `.clone()` first
-  (PyTorch raises an error otherwise).
-- Training code keeps normal gradients. Its evaluation passes may use `inference_mode` when the results are only
+* Wrap every forward pass in `with torch.inference_mode():`, and call `model.eval()` too, since that is a separate
+  switch for dropout and normalisation layers.
+* Use the outputs as values: to the CPU, into numpy, into JSON.
+* An output you must change in place outside the block, or use in a gradient, needs a `.clone()` first. PyTorch
+  raises an error otherwise.
+* Training code keeps normal gradients. Its evaluation passes can use `inference_mode` when the results are only
   measured and logged.
-- `model.eval()` is a separate switch: it sets dropout and normalisation layers to inference behaviour. Call both.
 
-## Batching
+# Batching
 
-- Many items go through a `Dataset` and a `DataLoader` with `loader(batch)`: one forward per batch, input order
-  kept by writing each result to its input index.
-- Results move to the CPU once per batch; no `.item()` or `.cpu()` per item, since each one waits for the GPU.
-- Single-input workers (one still, one clip) stay plain.
-- Measured on an Apple GPU: embeddings for 140 stills went from 25.8 s to 5.3 s, a likeness check of 30 stills from
-  44.5 s to 9.9 s, with equal outputs.
+* Many items go through a `Dataset` and a `DataLoader` with `loader(batch)`: one forward per batch, and each result is
+  written to its input index, so the order is kept.
+* Results move to the CPU once per batch. No `.item()` or `.cpu()` per item, since each one waits for the GPU.
+* Workers with a single input (one still, one clip) stay plain.
 
-## Precision, attention and memory
+Measured on an Apple GPU with equal outputs: embeddings for 140 stills went from 25.8 s to 5.3 s, and a likeness check
+of 30 stills from 44.5 s to 9.9 s.
 
-- `HALF` where outputs stay within tolerance of fp32; a worker whose scores must stay identical keeps fp32.
-- SDPA attention: `attn_implementation="sdpa"`.
-- `free()` between heavy stages, such as between two expert models and before the video decode.
-- A fixed seed for anything sampled, so old and new runs compare.
+# Precision, Attention And Memory
 
-## Memory and serving
+* We use `HALF` where the outputs stay within tolerance of fp32. A worker whose scores must stay identical keeps fp32.
+* SDPA attention with `attn_implementation="sdpa"`.
+* `free()` between heavy stages, for example between two expert models and before the video decode.
+* A fixed seed for anything sampled, so old and new runs compare.
 
-The Mac has one pool of memory for every model, so a model that starts beside another swaps both in and out. A Wan
-take that started that way swapped out 78 GB and spent 149 s a step.
+# Memory And Serving
 
-- **Admission:** before Wan, Qwen-Edit or FLUX starts, `adapters/project/memory.admit` checks free memory against
-  the model's peak (`config.MODEL_MEMORY`) plus 3 GB. If it does not fit, the warm vision model is unloaded and the
-  job waits until it fits. A model larger than the machine starts with everything else unloaded.
-- **Warm vision model:** Ollama keeps qwen3-vl loaded between the agent's calls. Admission unloads it only when a
-  heavy model needs the room.
-- **Measured per call:** every trace span records `swap_out_gb`, the swap that call cost. `just perf` prints the
-  median seconds, load, compute stages and swap per kind of call.
+The Mac has one pool of memory for every model, so a model that starts next to another swaps both in and out. A Wan
+take that started that way swapped out 78 GB and spent 149 s a step!
 
-## Where the time goes
+* **Admission**: before Wan, Qwen-Image-Edit or FLUX starts, `adapters/project/memory.admit` checks the free memory
+  against the model's peak (`config.MODEL_MEMORY`) plus 3 GB. If it does not fit, the warm vision model is unloaded
+  and the job waits until it fits. A model larger than the machine starts with everything else unloaded.
+* **Warm vision model**: Ollama keeps qwen3-vl loaded between the agent's calls, and admission only unloads it when
+  a heavy model needs the room.
+* **Measured per call**: every trace span records `swap_out_gb`, the swap that call cost.
 
-Every model call is a span in `logs/traces.jsonl` with its total `seconds` and its `stages`. For the vision model,
-these are Ollama's own `load`, `prompt_eval` and `eval` times. For an image edit, they are the denoise time from
-mflux's progress bar, and the rest of `seconds` is loading and saving. Read them before changing how a model is
+To see the median seconds, load, compute stages and swap per kind of call:
+
+```bash
+just perf
+```
+
+# Where The Time Goes
+
+Every model call is a span in `logs/traces.jsonl` with its total `seconds` and its `stages`. For the vision model
+these are Ollama's own `load`, `prompt_eval` and `eval` times. For an image edit it is the denoise time from mflux's
+progress bar, and the rest of `seconds` is loading and saving. Please read them before you change how a model is
 kept loaded or batched.
 
-## Changing a worker
+# Changing A Worker
 
-Run the old and the new worker on the same real inputs, compare outputs within a stated tolerance and time both.
-Put the table in the PR.
+Run the old and the new worker on the same real inputs, compare the outputs within a stated tolerance, and time
+both. Put that table in the PR.
