@@ -3,11 +3,11 @@
 Here I go through how the studio runs today, how the tools run in Docker, and how I plan to take it to a cluster.
 The generation stays local until hosting starts.
 
-![From one Mac to a cluster](media/diagrams/deployment-overview.png)
+![From one machine to a cluster](media/diagrams/deployment-overview.png)
 
 # In Short
 
-* Today the GPU work runs on the Mac, and `just up` runs the lake and explorer in Docker.
+* Today the GPU work runs on the host, and `just up` runs the lake and explorer in Docker.
 * `just up-k8s` runs the same services as a Helm release.
 * Hosting later uses a transactional outbox and the agent as a saga.
 
@@ -16,15 +16,15 @@ The generation stays local until hosting starts.
 * The object store (VersityGW) and the lake explorer run in Docker with `just up`, or on the host with
   `just lake-server` and `just lake-ui`.
 * The LLM runs in Ollama on the host, or in vLLM through `LLM_API="openai"`.
-* Wan, FLUX, Qwen-Image-Edit and Chatterbox run as workers in their own venvs, on Apple MPS.
+* Wan, FLUX, Qwen-Image-Edit and Chatterbox run as workers in their own venvs, on whichever GPU the host has.
 * The state lives in `takes/manifest.jsonl`, `machine.db` and the lake.
 
 # Docker Compose
 
 ![Docker Compose](media/diagrams/deployment-compose.png)
 
-The containers hold the services that need no GPU. The GPU work stays on the host, since Docker on macOS has no MPS,
-and the containers reach it at `host.docker.internal`. Configuration comes from the environment, and secrets from env
+The containers hold the services that need no GPU. The GPU work stays on the host, since Docker on macOS has no GPU and
+on Linux it needs the NVIDIA toolkit, and the containers reach it at `host.docker.internal`. Configuration comes from the environment, and secrets from env
 files mounted at run time, never baked into an image.
 
 `tools/docker/studio/` holds the engine and `just` (non-root, every version an `ARG`, base images by digest), and

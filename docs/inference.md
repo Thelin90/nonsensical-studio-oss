@@ -52,8 +52,8 @@ stills from 44.5 s to 9.9 s.
 
 # Memory And Serving
 
-The Mac has one pool of memory, so a model that starts next to another swaps both. A Wan take that started that way
-swapped out 78 GB and spent 149 s a step!
+On a machine with one pool of memory, like an Apple GPU, a model that starts next to another swaps both. A Wan take that
+started that way swapped out 78 GB and spent 149 s a step!
 
 So before Wan, Qwen-Image-Edit or FLUX starts, `adapters/project/memory.admit` checks free memory against the model's
 peak in `config.MODEL_MEMORY` plus 3 GB. If it does not fit, the warm vision model is unloaded and the job waits.
