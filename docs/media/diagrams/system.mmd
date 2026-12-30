@@ -5,6 +5,7 @@ flowchart LR
     AG --> A{"Admission<br/>fits in memory?"}
     A -->|"unload the open model,<br/>wait for room"| O
     A -->|"one JSON line back"| W["GPU workers, one at a time<br/>FLUX · Qwen-Edit · Wan · Chatterbox"]
-    AG <--> M[("machine.db<br/>progress · trajectory · outbox")]
+    AG -->|"every step and its model calls,<br/>one transaction"| T[("Trajectory store<br/>machine.db")]
+    T -->|"a killed run carries on"| AG
     CLI <--> F[("projects/ + knowledge/<br/>stills, takes, lessons")]
-    M --> L[("Data lake")] --> X["Explorer<br/>just lake-ui"]
+    T -->|"outbox"| L[("Data lake")] --> X["Explorer<br/>just lake-ui"]

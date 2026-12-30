@@ -57,10 +57,26 @@ I think of it as five layers.
 * **Serving** in `adapters/project/memory.py`. A heavy model starts once it fits in memory, and the open model stays
   warm until a heavy one needs its room.
 * **Models**. FLUX, Qwen-Image-Edit, Wan and Chatterbox run in workers, Qwen3-VL runs in Ollama.
-* **State** in `machine.db`, with the shot progress, every agent step and the outbox to the lake.
+* **State** in the trajectory store, `machine.db`, with every agent step, the shot progress and the outbox to the
+  lake.
 * **Knowledge** in the [lake](docs/data-lake.md), with takes, labels, traces, lessons and model weights by sha256.
 
-`just perf` shows where time and swap go per kind of model call, and `just trajectory <topic>` replays what the agent did.
+`just perf` shows where time and swap go per kind of model call.
+
+## Trajectory Store
+
+Every agent step is a row in `machine.db` `trajectory_steps`, with the tool, the instruction, why it chose it, the
+result, the still's sha and the ids of the model calls it made. The step, the shot's progress and its outbox event are
+written in one transaction, so a killed run carries on from its last step and nothing is written twice. `agent_runs`
+holds each run's engine version and models, and the prompts and answers of each call sit in `logs/traces.jsonl`.
+
+To replay what the agent did on one shot
+
+```bash
+just trajectory <topic> --shot 5
+```
+
+This is the record we learn from. The steps become agent cases, and later the rewards and training sets.
 
 ## The Code
 

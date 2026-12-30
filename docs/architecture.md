@@ -149,14 +149,19 @@ the look is only reported. A scene fault can redraw the scene up to 2 times.
 * A line ending in `?` passes a caption mismatch, since no picture shows a question.
 * A shot whose clip still passes today's gate with no label against it only needs a still check and `finish`.
 
-### State
+## Trajectory Store
 
-Every step is a row in `machine.db` `trajectory_steps` with the tool, instruction, result, still sha and the ids of
-its model calls. It is written in one transaction with the shot's progress and its outbox event, so a killed run
-carries on from its last step with nothing written twice. `agent_runs` holds each run's engine version and models.
+The runner owns the record of each attempt, one shot in one run. Every step is a row in `machine.db`
+`trajectory_steps` with the run id, step number, tool, instruction, why, result, the still's sha and the ids of its
+model calls, whose prompts, answers and stages sit in `logs/traces.jsonl`. `agent_runs` holds each run's engine version
+and models, and `just trajectory <topic> --shot N` replays it.
 
-The outbox feeds the continuity judge. A consumer reads past its high-water mark and writes its findings and the new
-mark in one transaction. An open finding fails the shot's still check, and re-opens a shot at most twice per run.
+The step is written in one transaction with the shot's progress (`shot_progress`) and its outbox event. So a killed
+run carries on from its last step, with its budget, history and look tries, and nothing is written twice.
+
+The outbox feeds the continuity judge and the lake. A consumer reads past its high-water mark and writes its findings
+and the new mark in one transaction. An open finding fails the shot's still check, and re-opens a shot at most twice
+per run. Next we put a versioned reward on each attempt and load the steps into the lake.
 
 ## Better With Every Run
 
