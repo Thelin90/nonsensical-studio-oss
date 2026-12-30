@@ -169,8 +169,10 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   over half the picture marks a new still, which becomes the original.
 - **One look per Short:** `style_shots` in `refs/subject.yaml` names the owner's look shots. `check_still` compares
   each still's saturation, warmth and line density with theirs (10% margin; fewer lines are fine). An off-look still
-  climbs a ladder: colours matched to the look shots, then redrawn from a look shot with the shot's scene and colours
-  matched, keeping the best of 3 seeds by trait questions, then the still judge (the scene shows its line), then
+  climbs a ladder: colours matched to the look shots, then a redraw that repaints the shot's own scene (Picture 1) in
+  a look shot's style (Picture 2) with the reference subject (Picture 3), colours matched. The judge's findings reach it
+  as one positive target the thinker writes (`polish`), and negated clauses are dropped (`positive`): named faults were
+  drawn again. It keeps keeping the best of 3 seeds by trait questions, then the still judge (the scene shows its line), then
   the look. The ladder has its own limit, so the
   edit budget stays for the subject. A scene fault with the traits right, or 2 edits that leave a trait wrong,
   redraws the scene the same way, up to 2 times: a blended edit keeps the scene, so a wrong-era detail left by a redraw needs a

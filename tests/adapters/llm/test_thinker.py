@@ -13,3 +13,10 @@ def test_the_agent_step_drops_chinese_the_model_slipped_into(tmp_path: Path, mon
     state = SimpleNamespace(line="a line", keep=[], history=[])
     step = thinker.Thinker(tmp_path / "CLAUDE.md").step(tmp_path / "s.png", state, {"edit_still": "edit"})
     assert step["instruction"] == "Keep the in the trench."
+
+
+def test_polish_turns_findings_into_one_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(thinker, "ask_json", lambda prompt, *a, **k: seen.append(prompt) or {"fix": "A grey plume."})
+    fix = thinker.Thinker(tmp_path / "CLAUDE.md").polish(tmp_path / "s.png", "a trench", ["comic sparks"])
+    assert fix == "A grey plume." and "findings: comic sparks" in seen[0]

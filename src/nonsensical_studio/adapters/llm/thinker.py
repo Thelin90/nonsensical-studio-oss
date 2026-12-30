@@ -7,7 +7,7 @@ from typing import Any
 
 from nonsensical_studio.adapters.llm.llm import ask_json
 from nonsensical_studio.domain.animation.prompt_rules import RULES
-from nonsensical_studio.domain.llm.plan_schema import plan_schema
+from nonsensical_studio.domain.llm.plan_schema import MAX_TEXT, object_schema, plan_schema
 
 CJK = re.compile(r"[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]+")  # the 8B slips into Chinese mid-sentence
 
@@ -51,6 +51,24 @@ Answer with only JSON: {{"prompt": str, "checks": [str], "risks": [str], "still_
 "gate": object | null}}"""
         plan: dict[str, Any] = ask_json(prompt, [still], kind="thinker", schema=plan_schema())
         return plan
+
+    def polish(self, still: Path, scene: str, findings: list[str]) -> str:
+        """The findings as one positive edit target: the Qwen-Image-Edit guide rewrites edit prompts with a vision
+        model, and a list of faults in the prompt drew them again. Labelled sections, as H3 lays out a prompt."""
+        prompt = f"""task: turn a picture judge's findings into an image-edit target that says what the picture shows.
+inputs:
+- Picture 1: the current still (attached).
+- scene: "{scene}"
+- findings: {"; ".join(findings)}
+rules:
+- Describe each fix as the look it must have, in concrete visual words: shape, material, colour, light.
+- Name only things that belong in the picture, as the scene describes them.
+- One or two sentences, under 40 words, in English.
+output: JSON {{"fix": str}}"""
+        answer = ask_json(
+            prompt, [still], kind="polish", schema=object_schema({"fix": {"type": "string", "maxLength": MAX_TEXT}})
+        )
+        return CJK.sub("", str(answer.get("fix", ""))).strip()
 
     def step(self, still: Path, state: Any, tools: dict[str, str], traits: str = "") -> dict[str, Any]:
         """The agent's next action for one shot: one of the allowed tools, with an instruction (an edit to make, or
