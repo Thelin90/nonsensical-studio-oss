@@ -5,17 +5,29 @@ of everything we know, and each prompt gets only what it needs.
 
 ![The lake in one picture](media/diagrams/data-lake-overview.png)
 
-# 1. Four Layers
+# In Short
+
+* Raw and processed files are non-tabular, bronze tables keep the full history, and silver is the feature store with
+  only current facts.
+* `just lake` builds it, `just lake-ui` explores it on http://127.0.0.1:8766.
+* Prompts read silver through `domain/llm/context.py`.
+* Everything is local on VersityGW, and a cloud bucket stops at half the free tier.
+
+# 1. Files, Bronze And Silver
+
+The lake has two kinds of storage. The files are non-tabular, and the tables describe them.
 
 | Layer | Holds | Format | History |
 |---|---|---|---|
 | raw files | stills, takes, voice, music | files under `raw/` | immutable |
-| bronze | metadata about every file, label, prompt and model | Delta tables `brz_*` | SCD2, every change a new row |
 | processed files | contact sheets, frames, render archives | files under `processed/` | a new version is a new file |
-| feature store | the current truth the prompts use | Delta `entity_*`, `asset_*`, `feat_*`, one Lance table | SCD1, overwritten |
+| bronze | metadata about every file, label, prompt and model | Delta tables `brz_*` | SCD2, every change a new row |
+| silver, the feature store | the current truth the prompts use | Delta `entity_*`, `asset_*`, `feat_*`, one Lance table | SCD1, overwritten |
 
-The history lives once, in bronze, so a prompt can never hold two versions of the same fact. Tables never hold the
-bytes of a picture or video, only a `uri` pointing to the file.
+The history lives once, in bronze, and silver only keeps the current version of each fact, so a prompt can never hold
+two versions of the same fact. The OBT views and the explorer read silver.
+
+`NOTE!` Tables never hold the bytes of a picture or video, only a `uri` pointing to the raw or processed file.
 
 # 2. The Tables
 

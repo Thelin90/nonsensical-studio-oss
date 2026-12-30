@@ -84,7 +84,7 @@ The code is hexagonal. Rules are pure functions, and everything that touches a m
 behind a port, so the tests run on fakes. Every layer uses the same stage folders (`research`, `stills`,
 `animation`, `render`, `agent` and so on).
 
-![The code layers](docs/media/diagrams/code-layers.png)
+![The code layers](docs/media/diagrams/hexagonal.png)
 
 * [`models/`](src/nonsensical_studio/models) holds the dataclasses
 * [`domain/`](src/nonsensical_studio/domain) holds the pure rules, all unit tested
@@ -94,6 +94,12 @@ behind a port, so the tests run on fakes. Every layer uses the same stage folder
 * [`main.py`](src/nonsensical_studio/main.py) and [`studio.just`](src/nonsensical_studio/studio.just) are the CLI and its recipes
 * [`config.py`](src/nonsensical_studio/config.py) is the one place for paths, model settings and profiles
 * [`tests/`](tests) mirrors `src/` and runs without any model
+
+## For Agents
+
+If you are a coding agent, start with [AGENTS.md](AGENTS.md) (the same file as `CLAUDE.md`) for the commands, the code
+rules and the ground rules. [llms.txt](llms.txt) lists every doc with one line on what it holds, and each doc opens
+with an In Short section. Run `just check` before any commit, it needs no model.
 
 ## Read More
 

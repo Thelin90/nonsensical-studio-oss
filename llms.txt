@@ -1,0 +1,31 @@
+# Nonsensical Studio
+
+> A local, open-model studio that turns a history topic into an animated, narrated YouTube Short. An agent runs each
+> shot (check the still, edit it, plan the motion, animate, gate) until it passes, and every human review note becomes
+> a label, a lesson and an eval case. Python 3.12, hexagonal layout, `just` recipes, tests on fakes.
+
+Start with AGENTS.md for the rules and commands. Code lives in src/nonsensical_studio, tests in tests/ mirror it.
+
+## Docs
+
+- [README](README.md): what it does, setup, making a Short, Docker and Helm
+- [AGENTS.md](AGENTS.md): commands, code rules, layout, lessons and ground rules for coding agents
+- [Architecture](docs/architecture.md): pipeline, code layout, learning loop, the agent, trajectory store, the machine
+- [Evaluation](docs/evaluation.md): what each check catches, how labels score it, release criteria
+- [Data lake](docs/data-lake.md): raw and processed files, bronze and silver tables, the explorer and queries
+- [Inference](docs/inference.md): workers, hardware, batching, memory admission and `just perf`
+- [Deployment](docs/deployment.md): Docker Compose, Helm and the transactional outbox
+- [Research](docs/research.md): the papers behind the judges, the agent and the prompts
+
+## Code
+
+- [ports.py](src/nonsensical_studio/ports.py): every interface the application needs from outside
+- [domain/agent/policy.py](src/nonsensical_studio/domain/agent/policy.py): which tools the agent may use, and budgets
+- [config.py](src/nonsensical_studio/config.py): paths, model settings, animate profiles, model memory
+- [studio.just](src/nonsensical_studio/studio.just): every studio command
+
+## Optional
+
+- [Inference A/B](docs/inference-ab.md): Wan profiles compared on one shot
+- [CHANGELOG](CHANGELOG.md): what changed in each release
+- [CONTRIBUTING](CONTRIBUTING.md): branches, pull requests, commit messages

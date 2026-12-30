@@ -3,6 +3,13 @@
 Here I collect the papers and guides behind our choices, each with the number that matters and what we take from it.
 If your PR adds a design choice, please add its row.
 
+# In Short
+
+* Crop the subject before any identity comparison.
+* A judge blocks only once it agrees with human labels.
+* One schema-constrained call per model answer.
+* Prompts follow each model's own guide, positive and without negatives.
+
 # Subject Consistency Across Shots
 
 | Source | Number | What we take |

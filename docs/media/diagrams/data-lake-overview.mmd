@@ -1,5 +1,7 @@
 flowchart LR
-    F(["Files and labels<br/>from every run"]) --> B["Bronze<br/>full history"]
-    B --> FS["Feature store<br/>current facts only"]
-    FS --> C["Prompt context<br/>thinker + judge"]
-    FS --> X["Explorer<br/>just lake-ui"]
+    F(["Files and labels<br/>from every run"]) --> R[("Raw and processed files<br/>non-tabular, by uri")]
+    F --> B["Bronze<br/>full history, SCD2"]
+    R -. uri .-> B
+    B --> S["Silver, the feature store<br/>current facts only, SCD1"]
+    S --> C["Prompt context<br/>thinker + judge"]
+    S --> X["OBT views and the explorer<br/>just lake-ui"]

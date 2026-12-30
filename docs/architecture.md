@@ -2,6 +2,14 @@
 
 ![Layers and the agent loop](media/diagrams/architecture-overview.png)
 
+# In Short
+
+* Paint first, then animate. Each shot is a still, then Wan takes, then the gate and the judge.
+* The agent in `just auto` picks one tool at a time, and `domain/agent/policy.py` allows it or not.
+* Every step goes to the trajectory store in `machine.db`, so a killed run carries on.
+* Code is hexagonal, rules in `domain/`, use cases in `application/`, all I/O in `adapters/`.
+* Read [The Agent](#the-agent) before changing the loop, and [Trajectory Store](#trajectory-store) before touching state.
+
 The studio turns a history topic into an animated YouTube Short on one Mac (M5 Pro, 24 GB) with open models only.
 
 The core idea is **paint first, then animate**. Every shot starts as a still that a human approves or the still judge

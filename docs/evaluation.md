@@ -2,6 +2,13 @@
 
 ![How quality is checked](media/diagrams/evaluation-overview.png)
 
+# In Short
+
+* Every check is scored against labels from human reviews, per version.
+* `just eval-gate` replays every labelled take, `just eval-agent` every agent case.
+* A release needs both green, and no score lower than the last release.
+* A new review note becomes a label first, then a check that catches it.
+
 The studio makes Shorts with frozen open models, and we check every step with something else. Each check is in turn
 measured against the labels from my reviews. Here I show how we prove the quality before a release, and how we will
 watch it once the studio runs for other people.
