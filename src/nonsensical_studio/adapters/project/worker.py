@@ -26,3 +26,14 @@ def run_worker(
 
     row = json.loads(lines[-1])
     return checked_one(row, model, worker.name) if model else row
+
+
+def make(cmd: list[str], out: Path, model: str, failed: str) -> str:
+    """Run a heavy model's command once it fits in memory; its stderr, or RuntimeError when `out` is missing."""
+    from nonsensical_studio.adapters.project.memory import heavy
+
+    heavy(model)
+    result = subprocess.run(cmd, env=tool_env(), capture_output=True, text=True)
+    if result.returncode != 0 or not out.exists():
+        raise RuntimeError(f"{failed}: {result.stderr[-800:]}")
+    return result.stderr
