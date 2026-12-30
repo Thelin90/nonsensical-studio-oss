@@ -176,7 +176,7 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   the look. The ladder has its own limit, so the
   edit budget stays for the subject. A scene fault with the traits right, or 2 edits that leave a trait wrong,
   redraws the scene the same way, up to 2 times: a blended edit keeps the scene, so a wrong-era detail left by a redraw needs a
-  new one. Once every rung is spent the look is reported only. Fitted on 9 owner-judged stills: all 9 right.
+  new one. After both redraws, a scene edit keeps the whole edit as the shot's new original instead of blending. Once every rung is spent the look is reported only. Fitted on 9 owner-judged stills: all 9 right.
   CLIP and VGG style features scored the two look shots as far apart as off-look ones.
 - **The agent animates at 576x1024** (`a14b-576`): the 480p profile morphed free hands between frames.
 - **Words the traits rule out of motion are dropped:** `refs/subject.yaml` can list `avoid_in_motion` (such as

@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.7.2
+A scene edit with the subject's traits right keeps the whole edit: a blend kept the wrong-era detail it was meant to remove.
+
 ## v0.7.1
 A look redraw repaints the shot's own scene in a look shot's style, so it keeps the line. The judge's findings reach the image editor as one positive target: a negated fault was drawn again.
 
