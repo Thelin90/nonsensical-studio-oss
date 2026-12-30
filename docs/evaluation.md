@@ -61,7 +61,7 @@ The same loop, with more watching:
 
 - **Every Short is reviewed by a person before it is published.** The gate and the judges filter; they do not approve.
 - **Per-run report:** the shots the agent left open (`logs/<topic>-open.md`), and every step in the trajectory store
-  (`studio trajectory <topic> --shot N` replays it).
+  (`just trajectory <topic> --shot N` replays it).
   An open shot goes to a person, not into the Short.
 - **Drift:** watch the distribution of gate scores and judge verdicts per model version. A shift with no code change
   means a model or input changed.

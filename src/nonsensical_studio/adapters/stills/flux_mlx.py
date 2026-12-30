@@ -3,6 +3,7 @@
 import subprocess
 from pathlib import Path
 
+from nonsensical_studio.adapters.project.memory import heavy
 from nonsensical_studio.config import STYLE, VENV_BIN, tool_env
 
 
@@ -17,6 +18,7 @@ class FluxSchnell:
         cmd = [str(VENV_BIN / "mflux-generate"), "--model", "schnell", "-q", str(self.quantize),
                "--steps", str(self.steps), "--seed", str(seed), "--width", str(self.width),
                "--height", str(self.height), "--output", str(out), "--prompt", f"{STYLE} {prompt}"]  # fmt: skip
+        heavy("flux")
         result = subprocess.run(cmd, env=tool_env(), capture_output=True, text=True)
         if result.returncode != 0 or not out.exists():
             raise RuntimeError(f"image generation failed for {out.name}: {result.stderr[-800:]}")

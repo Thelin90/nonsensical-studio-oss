@@ -101,6 +101,11 @@ def tool_env() -> dict[str, str]:
 ACE_STEP_DIR = Path.home() / "code" / "ace-step"
 
 
+# Peak memory per heavy model in GB (adapters/project/memory.admit waits until it fits). Wan from `just wan-profile`
+# (gpu_peak, a14b-576); the others are first estimates until `just perf` measures them.
+MODEL_MEMORY = {"wan": 27.8, "qwen-edit": 20.0, "flux": 14.0}
+
+
 # Wan animation profiles (`animate --profile`); chosen by the inference A/B (docs/inference-ab.md).
 # base = today's quality reference; fastwan = FastVideo's DMD-distilled TI2V-5B (Apache 2.0), 3 steps, no CFG.
 _FAST: dict[str, object] = {"guidance": 1.0, "cache": 0.0, "width": 704, "height": 1280}

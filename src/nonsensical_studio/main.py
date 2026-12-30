@@ -313,7 +313,6 @@ def _missing_part(repo: FsProject) -> str:
 def cmd_animate(a: argparse.Namespace) -> None:
     from nonsensical_studio.application.animation.animate_shots import animate_shots
 
-    os.environ.setdefault("LLM_KEEP_ALIVE", "0")  # free the judge's memory before each Wan take
     repo = _project(a.project)
     prompts = repo.animation_prompts()
     if missing := [s for s in a.shots if s not in prompts]:
@@ -616,7 +615,6 @@ def _agent(a: argparse.Namespace) -> list[int]:
     )
     from nonsensical_studio.domain.stills.verdicts import passes
 
-    os.environ["LLM_KEEP_ALIVE"] = "0"  # one heavy model at a time: the thinker unloads before Wan or Qwen-Edit
     repo = _project(a.project)
     era, lines = _require_era(repo), _lines(repo)
     thinker, still_judge, scorer = _thinker(repo), _still_judge(repo), _scorer(repo)
@@ -833,7 +831,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
             open_shots.append(f"- shot {shot:02d}: {outcome}\n" + "\n".join(f"  {h}" for h in state.history))
     report = LOGS / f"{a.project}-open.md"
     report.write_text("# Shots the agent left open\n\n" + ("\n".join(open_shots) or "None.") + "\n")
-    print(f"open shots: {left} (see {report}); every step: studio trajectory {a.project}")
+    print(f"open shots: {left} (see {report}); every step: just trajectory {a.project}")
     return left
 
 
@@ -1148,6 +1146,15 @@ def cmd_wan_profile(a: argparse.Namespace) -> None:
     print(table(summarise(rows)) if rows else f"no profiles yet in {PROFILES}: animate a take first")
 
 
+def cmd_perf(a: argparse.Namespace) -> None:
+    """Median seconds, load and compute stages, and swap per kind of model call, from logs/traces.jsonl."""
+    from nonsensical_studio.adapters.llm.trace import TRACES
+    from nonsensical_studio.domain.project.perf import summarise, table
+
+    spans = [json.loads(line) for line in TRACES.read_text().splitlines()[-a.last :]] if TRACES.exists() else []
+    print(table(summarise(spans)) if spans else f"no model calls yet in {TRACES}")
+
+
 def cmd_used(a: argparse.Namespace) -> None:
     JsonBacklog(RESEARCH).mark_used(a.name)
     print(f"marked used: {a.name}")
@@ -1300,6 +1307,8 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
     ("wan-profile", cmd_wan_profile, False,
      "median seconds per phase and swap per Wan setting (logs/wan_profile.jsonl)",
      [o("--last", type=int, default=200, help="only the last N takes")]),
+    ("perf", cmd_perf, False, "where time and swap go per kind of model call (logs/traces.jsonl)",
+     [o("--last", type=int, default=2000, help="only the last N calls")]),
     ("bench", cmd_bench, False, "time each model on fixed inputs (logs/timings.jsonl)",
      [o("models", nargs="*", default=["flux", "voice", "whisper", "music"]),
       o("--tag", default="baseline", help="label for this run, e.g. baseline or flux-worker")]),

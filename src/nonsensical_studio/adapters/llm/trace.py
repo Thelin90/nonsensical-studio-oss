@@ -43,8 +43,10 @@ def traced(kind: str, model: str, prompt: str, images: list[Path], call: Callabl
                             "kind": kind or "unlabelled", "model": model,
                             "prompt_sha": hashlib.sha1(prompt.encode()).hexdigest()[:12], "prompt": prompt,
                             "images": [{"path": str(p), "sha": file_sha(p)} for p in seen]}  # fmt: skip
+    from nonsensical_studio.adapters.project.memory import swapped_out_gb
+
     STEP.append(span["trace_id"])
-    start = time.perf_counter()
+    start, swap = time.perf_counter(), swapped_out_gb()
     try:
         answer = call()
         span |= {"ok": True, "answer": answer}
@@ -56,6 +58,7 @@ def traced(kind: str, model: str, prompt: str, images: list[Path], call: Callabl
         from nonsensical_studio.adapters.llm.llm import TIMING
 
         span["seconds"] = round(time.perf_counter() - start, 2)
+        span["swap_out_gb"] = round(swapped_out_gb() - swap, 2)  # what this call cost in swap
         span |= {"stages": dict(TIMING)} if span.get("ok") and TIMING else {}
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a") as f:
