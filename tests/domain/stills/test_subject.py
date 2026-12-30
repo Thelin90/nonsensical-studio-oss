@@ -1,4 +1,5 @@
 from nonsensical_studio.domain.stills.subject import (
+    OTHER,
     positive,
     redraw_text,
     reference_shot,
@@ -47,6 +48,11 @@ def test_only_questions_the_reference_answers_right_are_trusted():
 def test_a_subject_edit_names_the_traits_and_keeps_the_scene():
     text = subject_edit({"must": ["a short tail"]}, ["has a long tail"])
     assert "a short tail" in text and "replace a long tail with a short tail" in text and "the scene" in text
+
+
+def test_another_individual_is_repainted_as_the_main_character():
+    text = subject_edit({"must": ["a short tail"]}, [f"{OTHER}: white legs"])
+    assert text.startswith("Repaint the animal as the exact individual in picture 2") and "leg colours" in text
 
 
 def test_a_wrong_trait_leads_with_the_matching_must_trait():

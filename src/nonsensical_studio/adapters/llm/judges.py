@@ -136,3 +136,18 @@ def ask_traits(image: Path, questions: dict[str, str]) -> dict[str, bool]:
     schema = {"type": "object", "properties": {k: {"type": "boolean"} for k in questions}, "required": list(questions)}
     answer: dict[str, bool] = ask_json(prompt, [image], kind="traits", schema=schema)
     return answer
+
+
+def ask_same(still: Path, anchors: list[Path]) -> str:
+    """Empty when the main animal of `still` is the individual in the anchor pictures, else the parts that differ.
+    The trait questions passed a tricolour dog and a red boxer next to a brindle one: each trait was loosely true."""
+    prompt = (
+        f"Pictures 2 to {len(anchors) + 1} show one animal, the main character of this story. Compare the main animal "
+        "in Picture 1 with it part by part: coat colours and their pattern, the colour of each leg down to the paws, "
+        "face and head markings, ears, tail, build and size. Style and pose may differ. same: true only if it is "
+        "that individual. differs: the parts that do not match."
+    )
+    props = {"same": {"type": "boolean"}, "differs": {"type": "string"}}
+    schema = {"type": "object", "properties": props, "required": list(props)}
+    answer = ask_json(prompt, [still, *anchors], kind="same_subject", schema=schema)
+    return "" if answer.get("same") else str(answer.get("differs") or "another individual")

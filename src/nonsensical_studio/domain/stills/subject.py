@@ -8,6 +8,7 @@ as the reference made every check accept a long tail.
 import re
 from typing import Any
 
+OTHER = "another individual than the main character"  # domain words for a still whose subject is not the anchor
 NEGATION = re.compile(r"\b(no|not|never|without|avoid\w*|instead of|nor|don't)\b", re.I)
 
 
@@ -51,6 +52,10 @@ def subject_edit(traits: dict[str, Any], wrong: list[str]) -> str:
     must = traits.get("must") or []
     fixes = []
     for w in wrong:
+        if w.startswith(OTHER):
+            fixes.append("Repaint the animal as the exact individual in picture 2: its coat pattern, leg colours, "
+                         "face markings and build.")  # fmt: skip
+            continue
         words = {x for x in w.lower().split() if len(x) > 3}
         good = next((m for m in must if words & {x for x in m.lower().split() if len(x) > 3}), "")
         fixes.append(f"Change only this: replace {w.removeprefix('has ')} with {good}." if good else f"Fix: {w}.")

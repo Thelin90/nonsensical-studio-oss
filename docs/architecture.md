@@ -140,6 +140,14 @@ lesson into another subject's edit. Please add a case for every wrong turn you f
   wags once".
 * On a shot with my `keep` list the traits decide, and a wrong trait gets an edit built in code (`subject_edit`).
 
+### One Main Character
+
+`subject_shots` in `refs/subject.yaml` names the shots whose animal I approved. The engine freezes them in `refs/` on
+first use, so a later edit of those shots never moves the subject. Every other still shows the frozen shots beside it
+and asks the vision model whether this is the same individual, part by part with coat pattern, leg colours, markings
+and build. A no fails the still, and edits and redraws draw the animal from the frozen shot. The trait questions alone
+passed a tricolour dog and a red boxer next to a brindle one, because each trait was loosely true.
+
 ### One Look Per Short
 
 `style_shots` in `refs/subject.yaml` names my look shots, and `check_still` compares each still's saturation, warmth
