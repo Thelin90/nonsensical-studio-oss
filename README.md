@@ -101,6 +101,9 @@ If you are a coding agent, start with [AGENTS.md](AGENTS.md) (the same file as `
 rules and the ground rules. [llms.txt](llms.txt) lists every doc with one line on what it holds, and each doc opens
 with an In Short section. Run `just check` before any commit, it needs no model.
 
+While `just lake-ui` runs, the lake, every take's verdicts and the agent's trajectory are read-only MCP tools at
+http://127.0.0.1:8766/mcp (docs/data-lake.md, "For Agents").
+
 ## Read More
 
 * [Architecture](docs/architecture.md), the pipeline, the learning loop and the agent

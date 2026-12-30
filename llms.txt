@@ -12,7 +12,8 @@ Start with AGENTS.md for the rules and commands. Code lives in src/nonsensical_s
 - [AGENTS.md](AGENTS.md): commands, code rules, layout, lessons and ground rules for coding agents
 - [Architecture](docs/architecture.md): pipeline, code layout, learning loop, the agent, trajectory store, the machine
 - [Evaluation](docs/evaluation.md): what each check catches, how labels score it, release criteria
-- [Data lake](docs/data-lake.md): raw and processed files, bronze and silver tables, the explorer and queries
+- [Data lake](docs/data-lake.md): raw and processed files, bronze and silver tables, the explorer, queries, and its
+  read-only MCP tools at http://127.0.0.1:8766/mcp
 - [Inference](docs/inference.md): workers, hardware, batching, memory admission and `just perf`
 - [Deployment](docs/deployment.md): Docker Compose, Helm and the transactional outbox
 - [Research](docs/research.md): the papers behind the judges, the agent and the prompts

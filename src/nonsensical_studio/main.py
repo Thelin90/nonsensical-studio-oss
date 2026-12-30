@@ -37,7 +37,16 @@ from nonsensical_studio.application.render.render_video import render_video
 from nonsensical_studio.application.research.refresh_benchmarks import benchmark_digest, refresh_benchmarks
 from nonsensical_studio.application.research.research_topics import research_topics
 from nonsensical_studio.application.stills.generate_shots import generate_shots
-from nonsensical_studio.config import ANIMATE_PROFILES, LOGS, PROJECTS, RESEARCH, ROOT, prompt_file, prompt_files
+from nonsensical_studio.config import (
+    ANIMATE_PROFILES,
+    LOGS,
+    MACHINE_DB,
+    PROJECTS,
+    RESEARCH,
+    ROOT,
+    prompt_file,
+    prompt_files,
+)
 from nonsensical_studio.domain.agent.continuity import EVENTS
 from nonsensical_studio.domain.agent.policy import ShotState
 from nonsensical_studio.domain.animation.coverage import still_shots
@@ -488,7 +497,7 @@ def cmd_lake_ui(a: argparse.Namespace) -> None:
     print(f"lake explorer on {url}  (Ctrl-C to stop)", flush=True)
     if not a.no_open:
         subprocess.Popen(["open", url])
-    uvicorn.run(create_app(engine, PROJECTS, ROOT), host=a.host, port=a.port, log_level="warning")
+    uvicorn.run(create_app(engine, PROJECTS, ROOT, MACHINE_DB), host=a.host, port=a.port, log_level="warning")
 
 
 def _still_labels(root: Path) -> list[dict[str, Any]]:
@@ -1162,7 +1171,6 @@ def cmd_used(a: argparse.Namespace) -> None:
 
 def _machine() -> Any:
     from nonsensical_studio.adapters.machine.store import SqliteMachine
-    from nonsensical_studio.config import MACHINE_DB
 
     return SqliteMachine(MACHINE_DB)
 
