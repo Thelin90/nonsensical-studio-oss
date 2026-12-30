@@ -1,7 +1,11 @@
 # Changelog
 
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
-`nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
+`nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
+1.0.0 comes with the first Short the studio makes good enough to publish on its own.
+
+## v0.7.3
+Every judge and thinker prompt uses H3's labelled sections. Motion prompts follow Wan's image-to-video formula, motion then camera. Edit instructions say what the picture shows.
 
 ## v0.7.2
 A scene edit with the subject's traits right keeps the whole edit: a blend kept the wrong-era detail it was meant to remove.
