@@ -1,4 +1,4 @@
-"""Change sets for the lake (docs/data-lake.md, "Four Layers").
+"""Change sets for the lake (docs/data-lake.md, "Files, Bronze And Silver").
 
 SCD2 (bronze): every change closes the current row and opens a new one, so history is kept.
 SCD1 (feature store): one current row per key, overwritten in place, no history.

@@ -173,7 +173,8 @@ Wan 2.2 animates an approved still and follows the picture far more than the tex
 - **Generated files** (rewritten by their command): `docs/gate-results.md` and `datasets/preference_pairs.jsonl`
   (`just eval-gate`); `logs/judge_scores.jsonl` and `datasets/finetune_opportunities.jsonl` (appended by
   `just eval-gate` and `just judge-stills <topic> --labels`).
-- **Lake layers:** raw, bronze (full history, SCD2), processed, feature store (current versions, SCD1). Retire files
+- **Lake layers:** raw and processed files (non-tabular), bronze tables (full history, SCD2) and silver, the
+  feature store (current versions, SCD1). Retire files
   with `just lake --retire <media_id> --reason "..."`; pinned files stay.
 - **Data contracts:** give each new file format a Pandera schema in `models/<stage>/contracts.py` and read or write it
   through `adapters/project/contract_files.py`; optional fields stay `nullable` so older files load.

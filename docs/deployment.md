@@ -5,6 +5,12 @@ The generation stays local until hosting starts.
 
 ![From one Mac to a cluster](media/diagrams/deployment-overview.png)
 
+# In Short
+
+* Today the GPU work runs on the Mac, and `just up` runs the lake and explorer in Docker.
+* `just up-k8s` runs the same services as a Helm release.
+* Hosting later uses a transactional outbox and the agent as a saga.
+
 # Today
 
 * The object store (VersityGW) and the lake explorer run in Docker with `just up`, or on the host with

@@ -1,8 +1,32 @@
-flowchart TB
-    CLI["main.py + justfile"] --> APP["application<br/>generate_shots · animate_shots · render_video ..."]
-    APP --> DOM["domain: pure rules<br/>gate · timing · captions · policy"]
-    DOM --> MOD["models: dataclasses<br/>Shot · Timeline · ClipScore"]
-    APP --> PORTS["ports.py<br/>ImageGenerator · VideoAnimator · Lake ..."]
-    ADP["adapters<br/>flux · qwen_edit · wan · ffmpeg · lake"] -. implements .-> PORTS
-    ADP -->|subprocess| W["worker scripts<br/>own venvs, torch"]
-    ADP -->|S3 API| S3[("object store")]
+flowchart LR
+    subgraph DRIVE["Driving side, who calls us"]
+        direction TB
+        CLI["just and main.py<br/>the CLI"]
+        API["Explorer API<br/>just lake-ui"]
+        MACH["launchd<br/>studio machine"]
+    end
+    subgraph HEX["The hexagon, src/nonsensical_studio"]
+        direction TB
+        APP{{"application/<br/>use cases, run_agent, render_video"}}
+        DOM{{"domain/<br/>pure rules, gate, policy, timing"}}
+        MOD{{"models/<br/>dataclasses"}}
+        PORTS[/"ports.py<br/>Protocols and Callables"/]
+        APP --> DOM --> MOD
+        APP --> PORTS
+    end
+    subgraph DRIVEN["Driven side, adapters/"]
+        direction TB
+        GPU["GPU workers<br/>FLUX · Qwen-Edit · Wan · Chatterbox"]
+        LLM["Open model<br/>Ollama or vLLM"]
+        FF["ffmpeg render"]
+        STORE[("machine.db, the lake,<br/>project files")]
+        FAKE["tests/fakes.py<br/>the same ports, no models"]
+    end
+    CLI --> APP
+    API --> APP
+    MACH --> APP
+    PORTS -. implemented by .-> GPU
+    PORTS -.-> LLM
+    PORTS -.-> FF
+    PORTS -.-> STORE
+    PORTS -.-> FAKE

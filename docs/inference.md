@@ -2,6 +2,13 @@
 
 ![How a worker runs a model](media/diagrams/inference.png)
 
+# In Short
+
+* Every model runs in a worker in its own venv and prints one JSON line.
+* A worker takes `DEVICE`, `HALF`, `loader()` and `free()` from `adapters/project/torch_runtime.py`.
+* Heavy models start only once they fit in memory (`adapters/project/memory.py`).
+* `just perf` shows time and swap per kind of call.
+
 Every model runs in a worker (`adapters/**/*_worker.py`) in its own virtual environment, and the workers only run
 models, they never train. These are the rules we follow so they stay fast, light on memory and portable.
 
