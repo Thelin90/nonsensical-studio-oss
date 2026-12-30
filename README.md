@@ -1,185 +1,312 @@
 # Nonsensical Studio
 
-A local, open-model studio that turns a history topic into an animated, narrated and captioned YouTube Short. An
-agent runs each shot: it checks the still, edits it, plans the motion, animates and gates, until the shot passes.
-Every human review note becomes a label, a lesson and an eval case.
+In this repo I show how I make animated history Shorts for YouTube on one Mac, with open models only.
+
+You give it a history topic, and it gives you back a narrated, captioned and animated Short. An agent works on each
+shot by itself: it checks the still, edits it, plans the motion, animates it and runs a quality gate, until the shot
+passes. Every note I write when I review a Short becomes a label, a lesson and an eval case, so the next run is
+better.
 
 ![What it does, end to end](docs/media/diagrams/overview.png)
 
 ![The agent harness, step by step](docs/media/pipeline.gif)
 
-## Example
+# Example
 
-The first 10 seconds of a Short made with the studio (sound off in the GIF).
+The first 10 seconds of a Short made with the studio (the GIF has no sound).
 
 <img src="docs/media/example-short.gif" width="240" alt="The first 10 seconds of an example Short">
 
-## How it works
+# How It Works
 
-1. **Research** (`just topics`): ranks topics by Wikipedia pageviews, Google Trends and outlier views.
-2. **Era dossier** (`just era`): dated events, people, places, dress and myths, each citing a Wikipedia page.
-3. **Script and voice:** your cloned voice (Chatterbox) with word timings (faster-whisper).
-4. **Stills:** FLUX paints each shot; the still judge ranks the tries against the line and the era.
-5. **Agent** (`just auto`): per shot, the thinker picks the next tool from the results so far:
+* `just topics` ranks topics by Wikipedia pageviews, Google Trends and outlier views.
+* `just era` builds an era dossier: dated events, people, places, dress and myths, each with its Wikipedia source.
+* `just voice` reads the script in your own cloned voice (Chatterbox) and gets word timings (faster-whisper).
+* `just shots` paints each shot with FLUX, and the still judge picks the try that fits the line and the era.
+* `just auto` starts the agent. For each shot the thinker looks at the results so far and picks the next tool:
+    * `check_still` runs the still judge, plus yes/no trait questions against `refs/subject.png`
+    * `edit_still` edits the still with Qwen-Image-Edit, keeping what you said to keep
+    * `plan_motion` writes a motion prompt and its checks
+    * `animate` makes Wan 2.2 takes and runs them through the metric gate (motion, shape, identity, drift, regrowth)
+    * `finish` or `give_up`, where a given up shot lands in `logs/<topic>-open.md`
+* The render puts the timeline, crossfades, captions and music (ACE-Step) together at -14 LUFS.
+* Then you review it.
 
-   | Tool | What it does |
-   |---|---|
-   | `check_still` | still judge, plus yes/no trait questions against `refs/subject.png` |
-   | `edit_still` | Qwen-Image-Edit with the reference and the keep-list |
-   | `plan_motion` | a motion prompt and its checks |
-   | `animate` | Wan 2.2 takes through the metric gate: motion, shape, identity, drift, regrowth |
-   | `finish`, `give_up` | done, or listed in `logs/<topic>-open.md` |
+The model picks the tool, but the code decides which tools are allowed and how many tries each shot gets. More on that
+in [the agent](docs/architecture.md#the-agent).
 
-   Code sets the allowed tools and a budget per shot ([the agent](docs/architecture.md#the-agent)).
-6. **Render:** timeline, crossfades, captions and music (ACE-Step) at -14 LUFS.
-7. **Human review:** `just review <topic> "0:23 a third leg" -c limb_loss` labels the take, and
-   `--keep motion` keeps its good part. `just eval-gate` and `just eval-agent` then score the gate and the agent on
-   every label and case.
+To label a take while you review:
 
-Every take, verdict and label stays in `takes/manifest.jsonl` as eval and preference data. The data lake
-(`just lake`, `just lake-ui`) versions takes, prompts and lessons.
+```bash
+just review <topic> "0:23 a third leg" -c limb_loss
+```
 
-## Architecture
+If the take was bad but its motion was good, add `--keep motion` and the agent keeps that part.
 
-### The system
+Every take, verdict and label stays in `takes/manifest.jsonl`. That file is both the eval set and the training data
+later on. The data lake (`just lake`, `just lake-ui`) versions the takes, prompts and lessons.
 
-Everything runs on one Mac. One CLI runs the small models itself, sends the heavy models to worker scripts in
-their own virtual environments, and asks the open model in Ollama for plans, verdicts and next steps.
+# Architecture
+
+## The System
+
+Everything runs on one Mac. One CLI runs the small models itself, sends the heavy models to worker scripts that
+live in their own virtual environments, and asks the open model in Ollama for plans, verdicts and next steps.
 
 ![The system](docs/media/diagrams/system.png)
 
-| Layer | What it does | Where |
-|---|---|---|
-| Agents | per shot, the thinker picks a tool; rules in code allow it | `application/agent/`, `domain/agent/` |
-| Serving | a heavy model starts once it fits in memory; the open model stays warm until a heavy one needs its room | `adapters/project/memory.py`, `config.MODEL_MEMORY` |
-| Models | FLUX, Qwen-Edit, Wan, Chatterbox in worker scripts; Qwen3-VL in Ollama | `adapters/*/…_worker.py` |
-| State | `machine.db`: shot progress, every agent step with its model calls, the outbox to the lake | `adapters/machine/store.py` |
-| Knowledge | the lake: takes, labels, traces, lessons, model weights by sha256 | [docs/data-lake.md](docs/data-lake.md) |
+I think of it as five layers:
 
-`just perf` shows where time and swap go per kind of model call; `just trajectory <topic>` replays what the agent did.
+* **Agents** (`application/agent/`, `domain/agent/`): for each shot the thinker picks a tool, and the rules in code
+  allow it or not.
+* **Serving** (`adapters/project/memory.py`): a heavy model only starts once it fits in memory. The open model
+  stays warm until a heavy model needs its room.
+* **Models**: FLUX, Qwen-Image-Edit, Wan and Chatterbox run in worker scripts, and Qwen3-VL runs in Ollama.
+* **State** (`adapters/machine/store.py`): `machine.db` holds the shot progress, every agent step with its model
+  calls, and the outbox to the lake.
+* **Knowledge**: the lake holds the takes, labels, traces, lessons and model weights by sha256. See
+  [docs/data-lake.md](docs/data-lake.md).
 
-### The code
+To see where the time and swap go per kind of model call:
 
-Hexagonal: rules are pure functions, and everything that touches a model, a file or the network sits behind a port,
-so tests run on fakes. Each layer uses the same stage folders (`research`, `script`, `audio`, `stills`,
-`animation`, `render`, `llm`, `agent`, `machine`, `publish`, `lake`, `explorer`, `project`).
+```bash
+just perf
+```
+
+To replay what the agent did on a topic:
+
+```bash
+just trajectory <topic>
+```
+
+## The Code
+
+The code is hexagonal. The rules are pure functions, and everything that touches a model, a file or the network
+sits behind a port, so the tests run on fakes. Every layer uses the same stage folders (`research`, `script`,
+`audio`, `stills`, `animation`, `render`, `llm`, `agent`, `machine`, `publish`, `lake`, `explorer`, `project`), so one
+stage has the same name everywhere.
 
 ![The code layers](docs/media/diagrams/code-layers.png)
 
-| Where | Holds | Rule |
-|---|---|---|
-| [`models/`](src/nonsensical_studio/models) | dataclasses: `Shot`, `Timeline`, `ClipScore`, `Verdict` ... | data only |
-| [`domain/`](src/nonsensical_studio/domain) | gate thresholds, agent policy, timing, captions, prompt lint | pure, unit tested |
-| [`ports.py`](src/nonsensical_studio/ports.py) | what the application needs from outside | interfaces |
-| [`application/`](src/nonsensical_studio/application) | use cases: `run_agent`, `animate_shots`, `render_video` ... | ports and domain only |
-| [`adapters/`](src/nonsensical_studio/adapters) | FLUX, Wan, Chatterbox, ffmpeg, Ollama, the lake, workers | all I/O lives here |
-| [`main.py`](src/nonsensical_studio/main.py), [`studio.just`](src/nonsensical_studio/studio.just) | the CLI and its recipes | heavy imports inside each command |
-| [`config.py`](src/nonsensical_studio/config.py) | paths, model settings, animate profiles | the one place for machine paths |
-| [`tests/`](tests) | pytest with fakes, mirroring `src/` | `just check`, model-free |
+* [`models/`](src/nonsensical_studio/models) holds the dataclasses (`Shot`, `Timeline`, `ClipScore`, `Verdict`), data only.
+* [`domain/`](src/nonsensical_studio/domain) holds the gate thresholds, agent policy, timing, captions and prompt lint. All pure and unit tested.
+* [`ports.py`](src/nonsensical_studio/ports.py) says what the application needs from the outside.
+* [`application/`](src/nonsensical_studio/application) holds the use cases (`run_agent`, `animate_shots`, `render_video`), using only ports and domain.
+* [`adapters/`](src/nonsensical_studio/adapters) is where all the I/O lives: FLUX, Wan, Chatterbox, ffmpeg, Ollama, the lake and the workers.
+* [`main.py`](src/nonsensical_studio/main.py) and [`studio.just`](src/nonsensical_studio/studio.just) are the CLI and its recipes. Heavy imports go inside each command.
+* [`config.py`](src/nonsensical_studio/config.py) is the one place for paths, model settings and animate profiles.
+* [`tests/`](tests) mirrors `src/` and runs with `just check`, without any model.
 
-### Read more
+## Read More
 
-| Topic | Where |
-|---|---|
-| Pipeline, stage by stage | [architecture §1](docs/architecture.md#1-pipeline) |
-| Code layout | [architecture §2](docs/architecture.md#2-code-layout-hexagonal) |
-| The learning loop | [architecture §3](docs/architecture.md#3-the-learning-loop-thinker--generate--gate--judge--human--eval) |
-| The agent: tools, rules, memory | [architecture, The agent](docs/architecture.md#the-agent) |
-| How we know it works | [docs/evaluation.md](docs/evaluation.md) |
-| Research behind the judges and the agent | [docs/research.md](docs/research.md) |
-| Timeline, project files, runtime | [architecture §4–6](docs/architecture.md#4-timeline-and-transitions) |
-| Data lake | [docs/data-lake.md](docs/data-lake.md) |
-| Deployment: Docker, Helm, many requests | [docs/deployment.md](docs/deployment.md) |
-| Inference: memory budget, warm models, hardware, batching | [docs/inference.md](docs/inference.md) |
-| Code rules | [CLAUDE.md](CLAUDE.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
+* [Architecture](docs/architecture.md): the pipeline, the code layout, the learning loop and the agent
+* [Evaluation](docs/evaluation.md): how we know it works
+* [Research](docs/research.md): the papers behind the judges and the agent
+* [Data lake](docs/data-lake.md)
+* [Deployment](docs/deployment.md): Docker, Helm and many requests
+* [Inference](docs/inference.md): memory budget, warm models, hardware and batching
+* [CLAUDE.md](CLAUDE.md) and [CONTRIBUTING.md](CONTRIBUTING.md) for the code rules
 
-## Quick start
+# Pre Requisites
 
-```bash
-just setup                    # .venv (uv) and pre-commit hooks
-just up                       # Docker Desktop: the lake's S3 store (:9000) and the lake explorer (:8766)
-just check                    # ruff, mypy, pytest on fakes
-just new <topic>              # scaffold projects/<topic>
-just era <topic>              # sourced era dossier
-just voice <topic>            # narration + word timings
-just shots <topic>            # stills; --only 3 5 --tries 4 for more tries
-just auto <topic> [shots]     # the agent runs every shot, then renders a draft and the thumbnail
-just review <topic> "0:23 a third leg" -c limb_loss
-just make <topic> --mode video   # voice, stills, agent, render, thumbnail; fresh work is skipped
-just machine --once           # the machine: one step for the oldest open topic; --status, --add
-just review-queue             # Shorts awaiting review -> logs/review-queue.md
-just approve <topic>          # publish it on the next machine step
-just reject <topic> "0:23 a third leg" -c limb_loss   # label the take; the agent redoes that shot
-```
+* An Apple Silicon Mac. I built it on an M5 Pro with 24 GB, close other apps for long Wan runs.
+* [`just`](https://github.com/casey/just) and [`uv`](https://github.com/astral-sh/uv)
+* [Docker Desktop](https://www.docker.com/products/docker-desktop/) for `just up` (free for personal use and small businesses)
+* [Helm](https://helm.sh) if you want `just up-k8s`
+* Worker virtual environments for the heavy models: `~/code/video-gen`, `~/code/chatterbox` and `~/code/ace-step`.
+  Each worker prints one JSON line back, so the studio itself never imports torch.
 
-### Local services (Docker Desktop)
+## Ollama
 
-`just up` builds the studio image from your workspace's pinned engine and starts the always-on services:
-
-| Service | Where | State |
-|---|---|---|
-| `lake-s3` (VersityGW, Apache-2.0) | `127.0.0.1:9000`, web UI `:9001` | `$LAKE_DATA` on the host |
-| `explorer` (`just lake-ui`) | `127.0.0.1:8766` | your workspace folder |
-
-Two images, each with its own Dockerfile and no fixed command: `tools/docker/studio/` (the pinned engine and `just`)
-and `tools/docker/explorer/` (the studio image plus CPU torch for ANN search). Run any recipe in the studio image:
-`docker compose -f <engine>/tools/docker/compose.yaml run --rm studio just machine --once`.
-
-`just down` stops them and keeps every file; a rebuilt image finds the same lake and workspace. The heavy models
-(Wan, Qwen-Edit, FLUX, Ollama) stay on the Mac: Docker on macOS has no Apple GPU. Files: `tools/docker/`.
-
-The same services as a Helm chart (`tools/k8s/helm/nonsensical-studio/`): turn on Kubernetes in Docker Desktop, then
-`just up-k8s` (`just down-k8s` removes the release and keeps the data). `local/values.yaml` mounts the same host folders;
-`values.yaml` is the base for a real cluster, with PersistentVolumeClaims kept on uninstall.
-
-`just --list` shows every step on its own (`judge-stills`, `think`, `animate`, `render` ...). `just auto` stops
-before upload: you review the Short, and the next run reads your labels.
-
-## Use it from your own repo
-
-Keep projects, lessons and research in your own repo and install the engine pinned to a tag:
-
-```toml
-# pyproject.toml
-dependencies = ["nonsensical-studio[explorer] @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.4.0"]
-```
-
-The `explorer` extra adds FastAPI and uvicorn for `just lake-ui`. Run `python -m nonsensical_studio <command>` from
-that repo (or set `STUDIO_HOME`). The engine reads `projects/`, `knowledge/`, `research/` and `CLAUDE.md` there and
-writes `logs/` there. Files in your `prompts/` replace the shipped ones of the same name; `knowledge/queries.sql` adds saved queries.
-Import `nonsensical_studio/studio.just` from your `justfile` for the recipes.
-
-## Requirements
-
-- An Apple Silicon Mac; built on an M5 Pro with 24 GB. Close other apps for long Wan runs.
-- [`just`](https://github.com/casey/just) and [`uv`](https://github.com/astral-sh/uv).
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) for `just up` (free for personal use and small
-  businesses); [Helm](https://helm.sh) for `just up-k8s`.
-- Worker virtual environments for the heavy models (`~/code/video-gen`, `~/code/chatterbox`, `~/code/ace-step`); each
-  worker prints one JSON line, so the studio stays torch-free.
-- Optional voice clean-up: with `~/code/deepfilter/.venv`, `just voice` cleans each narration with DeepFilterNet3
-  and keeps the raw take as `*-echo.wav`:
-  `uv venv -p 3.11 ~/code/deepfilter/.venv && uv pip install --python ~/code/deepfilter/.venv/bin/python
-  torch==2.6.0 torchaudio==2.6.0 deepfilternet==0.5.6`
-
-### Open models (Ollama)
-
-Research, the era dossier, the agent and the judges use Qwen3-VL-8B Instruct, served by Ollama with a 16k-token
-context. Every answer follows a JSON Schema. Everything runs on your Mac, free.
+Research, the era dossier, the agent and the judges all use Qwen3-VL-8B Instruct, served by Ollama with a 16k
+context. Every answer follows a JSON Schema, and it all runs on your Mac for free.
 
 ```bash
 brew install ollama
-ollama serve                      # or open the Ollama app
-ollama pull qwen3-vl:8b-instruct  # about 6 GB, once (the Instruct tag answers directly)
 ```
 
-For another server, such as vLLM on a GPU host, set `LLM_API=openai`, `LLM_ENDPOINT`, `LLM_MODEL` and, if needed,
-`LLM_API_KEY`. A judge's version includes the model name, so a new model re-judges cached takes. Run judges between
-`animate` jobs: both need the Mac's memory.
+Start it (or open the Ollama app):
 
-## Models
+```bash
+ollama serve
+```
 
-Every model runs locally under a licence that allows commercial use. Weights download from Hugging Face at run time.
+Pull the model once, it is about 6 GB:
+
+```bash
+ollama pull qwen3-vl:8b-instruct
+```
+
+We use the Instruct tag because it answers directly. For another server, for example vLLM on a GPU host, set
+`LLM_API=openai`, `LLM_ENDPOINT`, `LLM_MODEL` and `LLM_API_KEY` if it needs one. A judge's version includes the model
+name, so a new model judges the cached takes again.
+
+## Voice Clean-Up (Optional)
+
+If `~/code/deepfilter/.venv` exists, `just voice` cleans each narration with DeepFilterNet3 and keeps the raw take
+as `*-echo.wav`.
+
+```bash
+uv venv -p 3.11 ~/code/deepfilter/.venv
+```
+
+```bash
+uv pip install --python ~/code/deepfilter/.venv/bin/python torch==2.6.0 torchaudio==2.6.0 deepfilternet==0.5.6
+```
+
+# Setup
+
+```bash
+just setup
+```
+
+This makes the `.venv` with `uv` and installs the pre-commit hooks.
+
+Start the local services in Docker Desktop, the lake's S3 store on `:9000` and the lake explorer on `:8766`:
+
+```bash
+just up
+```
+
+Run lint, types and tests:
+
+```bash
+just check
+```
+
+# Make A Short
+
+Scaffold a new topic under `projects/<topic>`:
+
+```bash
+just new <topic>
+```
+
+Then the era dossier, the voice and the stills:
+
+```bash
+just era <topic>
+```
+
+```bash
+just voice <topic>
+```
+
+```bash
+just shots <topic>
+```
+
+Want more tries on some shots? `just shots <topic> --only 3 5 --tries 4`.
+
+Now let the agent run every shot. It renders a draft and the thumbnail at the end:
+
+```bash
+just auto <topic>
+```
+
+Or do all of it in one go. Work that is already fresh gets skipped:
+
+```bash
+just make <topic> --mode video
+```
+
+`just --list` shows every step on its own (`judge-stills`, `think`, `animate`, `render` and so on).
+
+`NOTE!` `just auto` stops before the upload. You review the Short, and the next run reads your labels.
+
+## The Machine
+
+The machine moves each topic one step at a time, from idea to published. To run one step for the oldest open topic:
+
+```bash
+just machine --once
+```
+
+Use `--status` to see where every topic is, and `--add <topic>` to add one.
+
+To see the Shorts waiting for you (it writes `logs/review-queue.md`):
+
+```bash
+just review-queue
+```
+
+Approve one, and it gets published on the next machine step:
+
+```bash
+just approve <topic>
+```
+
+Or reject it with a note. That labels the take, and the agent redoes the shot:
+
+```bash
+just reject <topic> "0:23 a third leg" -c limb_loss
+```
+
+# Docker
+
+`just up` builds the studio image from the engine your workspace pins and starts two services:
+
+* `lake-s3` ([VersityGW](https://github.com/versity/versitygw), Apache-2.0) on `127.0.0.1:9000`, web UI on `:9001`.
+  The data lives in `$LAKE_DATA` on the host.
+* `explorer` (`just lake-ui`) on `127.0.0.1:8766`, reading your workspace folder.
+
+There are two images, each with its own Dockerfile and no fixed command:
+
+* `tools/docker/studio/` holds the pinned engine and `just`
+* `tools/docker/explorer/` is the studio image plus CPU torch for the ANN search
+
+You can run any recipe in the studio image:
+
+```bash
+docker compose -f <engine>/tools/docker/compose.yaml run --rm studio just machine --once
+```
+
+To stop them (every file is kept, and a rebuilt image finds the same lake and workspace):
+
+```bash
+just down
+```
+
+The heavy models (Wan, Qwen-Image-Edit, FLUX, Ollama) stay on the Mac, since Docker on macOS has no Apple GPU.
+
+## Kubernetes
+
+The same services also come as a Helm chart in `tools/k8s/helm/nonsensical-studio/`. Turn on Kubernetes in Docker
+Desktop, then:
+
+```bash
+just up-k8s
+```
+
+To remove the release and keep the data:
+
+```bash
+just down-k8s
+```
+
+`local/values.yaml` mounts the same host folders. `values.yaml` is the base for a real cluster, with
+PersistentVolumeClaims that are kept on uninstall.
+
+# Use It From Your Own Repo
+
+I keep my own projects, lessons and research in a private repo, and install the engine pinned to a tag:
+
+```toml
+# pyproject.toml
+dependencies = ["nonsensical-studio[explorer] @ git+https://github.com/Thelin90/nonsensical-studio-oss@v0.7.7"]
+```
+
+The `explorer` extra adds FastAPI and uvicorn for `just lake-ui`.
+
+Run `python -m nonsensical_studio <command>` from that repo, or set `STUDIO_HOME`. The engine reads `projects/`,
+`knowledge/`, `research/` and `CLAUDE.md` there and writes `logs/` there. A file in your own `prompts/` replaces the
+shipped one with the same name, and `knowledge/queries.sql` adds saved queries. Import
+`nonsensical_studio/studio.just` from your `justfile` to get the recipes.
+
+# Models
+
+Every model runs locally, under a licence that allows commercial use. The weights download from Hugging Face the
+first time they are used.
 
 | Stage | Model | Licence |
 |---|---|---|
@@ -193,24 +320,24 @@ Every model runs locally under a licence that allows commercial use. Weights dow
 | Gate | OWLv2, SAM 2.1, CLIP, DINOv2 | Apache 2.0 / MIT |
 | Research, dossier, agent, judges | Qwen3-VL-8B Instruct (via Ollama, MIT) | Apache 2.0 |
 
-Check each model card before commercial use; licences can change.
+Please check each model card yourself before commercial use, licences can change.
 
-## Please note
+# Please Note
 
-- **Voice cloning:** clone your own voice, or one you have clear consent to use. The reference goes in
-  `research/voices/owner_ref.wav` (git-ignored).
-- **Research tools read public pages:** keep it light and throttled (`yt-dlp --sleep-requests 1`), follow each
-  site's terms, and use the YouTube Data API for a service. Research uses metadata only.
-- **Lessons:** `knowledge/lessons.yaml` starts with general lessons; your own reviews make the judges fit your content.
-- **Media stays out of git:** text is versioned (prompts, scores, labels), plus the GIFs in `docs/media/`.
-- **You review every Short before it ships.** The gate, the judges and the agent filter; you approve.
+* Only clone your own voice, or one you have clear consent to use. The reference goes in
+  `research/voices/owner_ref.wav`, which git ignores.
+* The research tools read public pages. Keep it light and throttled (`yt-dlp --sleep-requests 1`), follow each
+  site's terms, and use the YouTube Data API for a service. Research only uses metadata.
+* `knowledge/lessons.yaml` starts with general lessons. Your own reviews are what make the judges fit your content.
+* Media stays out of git. We version the text (prompts, scores, labels) and the GIFs in `docs/media/`.
+* You review every Short before it ships. The gate, the judges and the agent filter, but you approve.
 
-## Licence
+# Licence
 
-[MIT](LICENSE) for the code. Models keep their own licences (above). Fonts in `src/nonsensical_studio/fonts/` are
-under the SIL Open Font Licence.
+[MIT](LICENSE) for the code. The models keep their own licences (see above). The fonts in
+`src/nonsensical_studio/fonts/` are under the SIL Open Font Licence.
 
-## Contributing
+# Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers branches and reviews. Report security problems privately
-([SECURITY.md](SECURITY.md)).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for branches and reviews. Please report security problems privately, see
+[SECURITY.md](SECURITY.md).
