@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.10
+One main character throughout. `subject_shots` names the owner's approved subject shots, frozen in `refs/`. Every other still is asked whether it shows that same individual, coat, legs and markings included, and edits and redraws draw the animal from the frozen shot.
+
 ## v0.7.9
 The explorer serves its read-only routes as MCP tools at `/mcp` (FastAPI 0.169 `app.mcp()`), so a coding agent reads the lake, every take's verdicts and the agent's trajectory directly. The docs are hardware-generic.
 

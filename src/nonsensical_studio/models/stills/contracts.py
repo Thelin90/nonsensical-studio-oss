@@ -14,6 +14,7 @@ class SubjectTraits(pa.DataFrameModel):
     avoid_in_motion: maybe(TEXTS) = pa.Field(nullable=True)
     identity_threshold: float | None = pa.Field(nullable=True, ge=0, le=1)
     style_shots: maybe(pl.List(pl.Int64)) = pa.Field(nullable=True)  # the owner's look shots: all stills match them
+    subject_shots: maybe(pl.List(pl.Int64)) = pa.Field(nullable=True)  # the owner's subject: every still shows it
 
 
 class IdentityLine(pa.DataFrameModel):

@@ -15,7 +15,7 @@ from typing import Any
 
 from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
 from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
-from nonsensical_studio.adapters.llm.judges import ask_traits, judge_notes
+from nonsensical_studio.adapters.llm.judges import ask_same, ask_traits, judge_notes
 from nonsensical_studio.adapters.llm.llm import model as llm_model
 from nonsensical_studio.adapters.llm.trace import file_sha, step_traces
 from nonsensical_studio.adapters.project.contract_files import append_jsonl, read_era, read_jsonl, read_subject
@@ -211,6 +211,17 @@ def _reference(repo: Any, value: str = "") -> Path:
     if value:
         return Path(value) if Path(value).is_absolute() else repo.root / value
     return _ref_png(repo) or Path(repo.shot_path(1))
+
+
+def _anchors(repo: Any, traits: dict[str, Any]) -> list[Path]:
+    """The owner's subject shots, frozen in refs/ on first use: a later edit of such a shot never moves the subject."""
+    out = []
+    for n in traits.get("subject_shots") or []:
+        frozen, still = repo.root / "refs" / f"subject-shot-{int(n):02d}.png", Path(repo.shot_path(int(n)))
+        if not frozen.exists() and still.exists():
+            shutil.copy(still, frozen)
+        out += [frozen] if frozen.exists() else []
+    return out
 
 
 def _subject_rules(repo: Any) -> str:
@@ -616,6 +627,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
     from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, REDRAWS, SUBJECT_EDITS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import (
+        OTHER,
         redraw_text,
         subject_edit,
         trait_questions,
@@ -636,6 +648,18 @@ def _agent(a: argparse.Namespace) -> list[int]:
     if questions and reference.exists():
         questions = trusted(questions, ask_traits(reference, questions))
         print(f"trait questions the reference answers right: {len(questions)}")
+    anchors, anchored = _anchors(repo, spec_traits), {int(n) for n in spec_traits.get("subject_shots") or []}
+    if len(anchors) > 1 and (differs := ask_same(anchors[1], anchors[:1])):  # the model must see its own anchors agree
+        print(f"subject shots differ to the vision model ({differs}): the same-individual check is off")
+        anchors = []
+    reference = anchors[0] if anchors else reference  # edits and redraws draw the main character from the anchor
+
+    def subject_wrong(shot: int, still: Path) -> list[str]:
+        """Wrong traits, then a subject that is not the anchor's individual, whatever the line tells."""
+        wrong = wrong_traits(spec_traits, ask_traits(still, questions)) if questions else []
+        differs = ask_same(still, anchors) if anchors and shot not in anchored else ""
+        return wrong + ([f"{OTHER}: {differs}"] if differs else [])
+
     editor = timed(QwenImageEdit(steps=8), "qwen-image-edit", "8step")
     profile = argparse.Namespace(profile=a.profile, steps=40, width=704, height=1280, guidance=5.0, cache=0.0)
     animator, frames, spec = _animator(profile), _frames(repo), _json(repo.root / "animate.json")
@@ -678,11 +702,11 @@ def _agent(a: argparse.Namespace) -> list[int]:
         still = repo.shot_path(st.shot)
         _, v = judge_stills({st.shot: still}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
         score = still_identity(subject, reference, [still])[still] if still != reference else 1.0
-        wrong = wrong_traits(spec_traits, ask_traits(still, questions)) if questions else []
+        wrong = subject_wrong(st.shot, still)
         seen = wrong_now.get(st.shot, [])  # edits restart from the run's still, so each one fixes every trait seen
         wrong_now[st.shot], traits_now[st.shot] = seen + [w for w in wrong if w not in seen], wrong
         # with traits, they decide the subject: the likeness score mostly sees colour (it passed a wrong subject)
-        same = not wrong if questions else score is not None and score >= threshold
+        same = not wrong if questions or anchors else score is not None and score >= threshold
         # the owner reviewed this scene and kept parts: their eye outranks the judge's, until a redraw makes a new scene
         edits = repo.root / "edits"  # a redraw leaves redraw-*; before v0.6.3 the ladder left two look-before files
         n = f"{st.shot:02d}"
@@ -721,7 +745,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
                 out = repo.edit_path(st.shot, f"redraw-{seed}")
                 editor.edit(base, text, seed, out, (look_shots[0], reference))
                 match_palette(out, look_shots, out)
-                wrong = wrong_traits(spec_traits, ask_traits(out, questions)) if questions else []
+                wrong = subject_wrong(st.shot, out)
                 _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
                 faults[out] = (len(wrong), not passes(v, st.line, bool(questions)), bool(off_look(palette(out), looks)))
                 if faults[out] == (0, False, False):
