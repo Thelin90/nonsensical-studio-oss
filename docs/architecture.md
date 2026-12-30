@@ -192,6 +192,11 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   caption mismatch on a line ending in `?` is reported only.
 - **Traits decide the subject:** with trait questions, the still judge's `wrong_subject` is reported only. A judge
   called a dog with every trait right another breed on alternate checks. Escalation reads the last check's traits.
+- **Trajectory store:** the runner owns the record of each attempt (one shot in one run). Every step is a row in
+  `machine.db` `trajectory_steps`: run id, step number, tool, instruction, why, result, the still's sha and the ids of
+  the model calls it made (their prompts, answers and stages are in the traces). It is written in one transaction
+  with the shot's progress and its outbox event, so a killed run leaves every step written once. `agent_runs` holds
+  each run's engine version and models. Rewards and the lake tables come next.
 - **A stopped run carries on:** after every step a shot's budget spent, history, look tries and redraws go to
   `machine.db` (`shot_progress`); a killed run resumes them. A finished or given-up shot starts fresh.
 - **An outbox for the continuity judge:** each new still, picked take and finished shot is appended to `machine.db`

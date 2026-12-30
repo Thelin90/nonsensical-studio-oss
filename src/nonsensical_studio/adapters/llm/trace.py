@@ -26,6 +26,15 @@ def file_sha(path: Path | None) -> str:
         return ""
 
 
+STEP: list[str] = []  # trace ids since the agent's last step; the runner takes them with step_traces()
+
+
+def step_traces() -> list[str]:
+    taken = STEP[:]
+    STEP.clear()
+    return taken
+
+
 def traced(kind: str, model: str, prompt: str, images: list[Path], call: Callable[[], Any],
            path: Path = TRACES) -> Any:  # fmt: skip
     """Run call() and record the span, whether it answers, fails or returns junk."""
@@ -34,6 +43,7 @@ def traced(kind: str, model: str, prompt: str, images: list[Path], call: Callabl
                             "kind": kind or "unlabelled", "model": model,
                             "prompt_sha": hashlib.sha1(prompt.encode()).hexdigest()[:12], "prompt": prompt,
                             "images": [{"path": str(p), "sha": file_sha(p)} for p in seen]}  # fmt: skip
+    STEP.append(span["trace_id"])
     start = time.perf_counter()
     try:
         answer = call()

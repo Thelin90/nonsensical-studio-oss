@@ -5,13 +5,14 @@ Each change is one transaction; WAL mode lets the agent and a second process (th
 import json
 import sqlite3
 import time
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from nonsensical_studio.domain.machine.states import allowed
 from nonsensical_studio.domain.project.contract import checked
-from nonsensical_studio.models.machine.contracts import MachineStep, MachineTopic
+from nonsensical_studio.models.machine.contracts import MachineStep, MachineTopic, TrajectoryStep
 
 Row = dict[str, Any]
 SCHEMA = """
@@ -26,6 +27,11 @@ CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, topic T
 CREATE TABLE IF NOT EXISTS consumers (name TEXT PRIMARY KEY, hwm INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS findings (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, shot INTEGER NOT NULL,
     kind TEXT NOT NULL, reason TEXT NOT NULL, "by" TEXT NOT NULL, created TEXT NOT NULL, resolved TEXT);
+CREATE TABLE IF NOT EXISTS agent_runs (run_id TEXT PRIMARY KEY, topic TEXT NOT NULL, engine TEXT NOT NULL,
+    models TEXT NOT NULL, started TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS trajectory_steps (run_id TEXT NOT NULL, topic TEXT NOT NULL, shot INTEGER NOT NULL,
+    n INTEGER NOT NULL, tool TEXT NOT NULL, instruction TEXT NOT NULL, why TEXT NOT NULL, result TEXT NOT NULL,
+    still_sha TEXT NOT NULL, trace_ids TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY (run_id, shot, n));
 """
 
 
@@ -110,6 +116,39 @@ class SqliteMachine:
             else:
                 self.db.execute("INSERT OR REPLACE INTO shot_progress VALUES (?, ?, ?, ?)",
                                 (topic, shot, json.dumps(state), self.now()))  # fmt: skip
+
+    def open_run(self, topic: str, engine: str, models: Row) -> str:
+        """One agent run: its steps carry this id, with the engine and model versions that made them."""
+        run_id = uuid.uuid4().hex[:12]
+        with self.db:
+            self.db.execute("INSERT INTO agent_runs VALUES (?, ?, ?, ?, ?)",
+                            (run_id, topic, engine, json.dumps(models), self.now()))  # fmt: skip
+        return run_id
+
+    def record_step(self, run_id: str, topic: str, shot: int, step: Row, state: Row, event: str = "") -> None:
+        """The runner's record of one step, its shot's progress and its outbox event, in one transaction: a run
+        killed between steps resumes with every step written once."""
+        with self.db:
+            n = self.db.execute("SELECT count(*) FROM trajectory_steps WHERE run_id = ? AND shot = ?",
+                                (run_id, shot)).fetchone()[0] + 1  # fmt: skip
+            self.db.execute("INSERT INTO trajectory_steps VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (run_id, topic, shot, n, step["tool"], step.get("instruction", ""), step.get("why", ""),
+                             step["result"], step["still_sha"], json.dumps(step["trace_ids"]), self.now()))  # fmt: skip
+            self.db.execute("INSERT OR REPLACE INTO shot_progress VALUES (?, ?, ?, ?)",
+                            (topic, shot, json.dumps(state), self.now()))  # fmt: skip
+            if event:
+                self.db.execute(
+                    "INSERT INTO outbox (topic, kind, payload, created) VALUES (?, ?, ?, ?)",
+                    (topic, event, json.dumps({"shot": shot, "result": step["result"]}), self.now()),
+                )
+
+    def trajectory(self, topic: str, shot: int | None = None) -> list[Row]:
+        """Every recorded step, oldest run first, with its run's engine and models: an attempt to replay."""
+        rows = self._rows("SELECT s.*, r.engine, r.models FROM trajectory_steps s JOIN agent_runs r USING (run_id)"
+                          " WHERE s.topic = ? AND coalesce(?, s.shot) = s.shot ORDER BY r.started, s.shot, s.n",
+                          topic, shot)  # fmt: skip
+        rows = [r | {"trace_ids": json.loads(r["trace_ids"]), "models": json.loads(r["models"])} for r in rows]
+        return checked(rows, TrajectoryStep, "machine.db trajectory_steps")
 
     def emit(self, topic: str, kind: str, payload: Row) -> int:
         """Append an event to the outbox (append-only); consumers read past their high-water mark."""
