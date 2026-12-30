@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.16
+Edits and redraws draw the main character from a crop of the frozen subject shot, since a redraw given the whole shot kept its own animal. `just workers` builds the worker venvs from pinned uv locks. The lake gets `brz_trajectory_step`.
+
 ## v0.7.15
 A still showing another individual than the main character goes straight to a redraw, since a blended edit kept only 3 to 5% of the new animal and two edits were wasted per shot. This release also carries v0.7.14's version bump, which that tag missed.
 
