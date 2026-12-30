@@ -1,6 +1,6 @@
 # Nonsensical Studio
 
-In this repo I show how I make animated history Shorts for YouTube on one Mac, with open models only.
+In this repo I show how I make animated history Shorts for YouTube on my own machine, with open models only.
 
 You give it a topic and get back a narrated, captioned and animated Short. An agent works on each shot by itself. It
 checks the still, edits it, plans the motion and animates it until the shot passes the quality gate. Every note from
@@ -46,7 +46,7 @@ The data lake (`just lake`, `just lake-ui`) versions the takes, prompts and less
 
 # Architecture
 
-Everything runs on one Mac. One CLI runs the small models itself, sends the heavy ones to worker scripts in their own
+Everything runs on one machine, an NVIDIA GPU, an Apple GPU or the CPU. One CLI runs the small models itself, sends the heavy ones to worker scripts in their own
 virtual environments, and asks the open model in Ollama for plans, verdicts and next steps.
 
 ![The system](docs/media/diagrams/system.png)
@@ -113,7 +113,9 @@ with an In Short section. Run `just check` before any commit, it needs no model.
 
 # Pre Requisites
 
-* An Apple Silicon Mac. I built it on an M5 Pro with 24 GB.
+* A machine with an NVIDIA GPU or an Apple GPU, about 24 GB or more. I built and measured it on an M5 Pro with 24 GB.
+* The torch workers pick the device themselves. FLUX and Qwen-Image-Edit run through `mflux` today, which needs
+  Apple Silicon, so on NVIDIA plug in a diffusers adapter behind the same port.
 * [`just`](https://github.com/casey/just) and [`uv`](https://github.com/astral-sh/uv)
 * [Docker Desktop](https://www.docker.com/products/docker-desktop/) for `just up`, and [Helm](https://helm.sh) for `just up-k8s`
 * Worker virtual environments in `~/code/video-gen`, `~/code/chatterbox` and `~/code/ace-step`. Each worker prints one
@@ -241,7 +243,7 @@ command, so you can run any recipe in them.
 docker compose -f <engine>/tools/docker/compose.yaml run --rm studio just machine --once
 ```
 
-`just down` stops them and keeps every file. The heavy models stay on the Mac, since Docker on macOS has no Apple GPU.
+`just down` stops them and keeps every file. The heavy models stay on the host, where the GPU is.
 
 ## Kubernetes
 

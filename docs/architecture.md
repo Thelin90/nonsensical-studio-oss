@@ -10,7 +10,7 @@
 * Code is hexagonal, rules in `domain/`, use cases in `application/`, all I/O in `adapters/`.
 * Read [The Agent](#the-agent) before changing the loop, and [Trajectory Store](#trajectory-store) before touching state.
 
-The studio turns a history topic into an animated YouTube Short on one Mac (M5 Pro, 24 GB) with open models only.
+The studio turns a history topic into an animated YouTube Short on one machine with open models only.
 
 The core idea is **paint first, then animate**. Every shot starts as a still that a human approves or the still judge
 picks, and only then do we animate it. Every take goes through a quality gate before we use it.
@@ -221,8 +221,8 @@ The research agent's tools run in order (`build_dossier`, `write_script`, `lint_
 Production skips each sub-step while its output is newer than its input, so a killed run carries on. A reworded line
 only redraws its own still, and a shot with `keep` is never redrawn. Topics fail after 3 failed runs per step.
 
-To run it every 15 minutes, copy `tools/launchd/studio.machine.plist` to `~/Library/LaunchAgents/` and set your
-workspace path in it.
+To run it every 15 minutes, schedule `just machine --once` with cron or a systemd timer. On macOS copy
+`tools/launchd/studio.machine.plist` to `~/Library/LaunchAgents/` and set your workspace path in it.
 
 ```bash
 launchctl load ~/Library/LaunchAgents/studio.machine.plist
@@ -265,7 +265,9 @@ taught every check to accept a long tail.
 
 Each file format has a Pandera schema in `models/<stage>/contracts.py`, and a bad row fails with its file, row and field.
 
-# 6. Runtime On The Mac
+# 6. Runtime
+
+Measured on an M5 Pro with 24 GB.
 
 | Step | Time | Memory peak |
 |---|---|---|
