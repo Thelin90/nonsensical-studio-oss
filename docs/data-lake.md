@@ -38,6 +38,8 @@ two versions of the same fact. The OBT views and the explorer read silver.
 * `raw_file` has one append-only row per file ever seen.
 * `brz_media`, `brz_label`, `brz_prompt`, `brz_query` and `brz_feat_group` keep the full history of files, labels,
   prompts and lessons, saved queries and feature groups, with `valid_from`, `valid_to` and `is_current`.
+* `brz_trace`, `brz_still_label`, `brz_still_verdict`, `brz_era` and `brz_trajectory_step` hold every model call, my
+  still labels, the still judge's verdicts, the era dossier and each agent step, which joins `brz_trace` by trace id.
 * `entity_media` has one row per image or video, with the exact prompt and seed that made it.
 * `asset_sheet` has one row per take's contact sheet, the still plus 6 frames.
 * `feat_media` has one row per video and feature, with the gate scores, the verdicts and my review.

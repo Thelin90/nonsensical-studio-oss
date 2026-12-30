@@ -201,10 +201,11 @@ def sheets(media: list[Row], projects_root: Path, lake: Lake, codec: MediaCodec,
     return out
 
 
-def eval_tables(repo: Path, projects: list[Path]) -> dict[str, list[Row]]:
+def eval_tables(repo: Path, projects: list[Path], steps: list[Row] | None = None) -> dict[str, list[Row]]:
     """The trace store and the still-level evals, as bronze tables (nested values kept as JSON text):
     brz_trace (every model call: prompt, images, answer), brz_still_label (owner still labels), brz_still_verdict
-    (still judge verdicts by image sha + judge version), brz_era (each era dossier entry with its sources)."""
+    (still judge verdicts by image sha + judge version), brz_era (each era dossier entry with its sources),
+    brz_trajectory_step (each agent step from machine.db, joined to brz_trace by its trace ids)."""
     traces = [
         {**{k: t.get(k) for k in ("trace_id", "ts", "kind", "model", "prompt_sha", "prompt", "ok", "seconds")},
          "images": json.dumps(t.get("images", [])), "answer": json.dumps(t.get("answer"), default=str),
@@ -228,7 +229,10 @@ def eval_tables(repo: Path, projects: list[Path]) -> dict[str, list[Row]]:
                 name = item.get("id") or item.get("name") or item.get("who") or item.get("claim") or str(n)
                 era.append({"project_id": p.name, "section": section, "entry": str(name)[:200],
                             "sources": json.dumps(item.get("sources", [])), "body": json.dumps(item)})  # fmt: skip
-    return {"brz_trace": traces, "brz_still_label": labels, "brz_still_verdict": verdicts, "brz_era": era}
+    trajectory = [s | {"trace_ids": json.dumps(s.get("trace_ids", [])), "models": json.dumps(s.get("models", {}))}
+                  for s in steps or []]  # fmt: skip
+    return {"brz_trace": traces, "brz_still_label": labels, "brz_still_verdict": verdicts, "brz_era": era,
+            "brz_trajectory_step": trajectory}  # fmt: skip
 
 
 def label_history(projects: list[Path]) -> list[Row]:
@@ -401,6 +405,7 @@ def build_lake(
     prompt_history: dict[str, History] | None = None,
     embed: Callable[[list[dict[str, str]]], list[list[float]]] | None = None,
     queries: list[Row] | None = None,
+    steps: list[Row] | None = None,
 ) -> list[str]:
     """only: scan just these projects' files (faster); the feature store is always rebuilt from every project."""
     report: list[str] = []
@@ -422,7 +427,7 @@ def build_lake(
     if labels_table != lake.read("brz_label"):
         lake.write("brz_label", labels_table)
     report.append(_counts("brz_label", labels_table))
-    for table, rows in eval_tables(repo, projects).items():
+    for table, rows in eval_tables(repo, projects, steps or []).items():
         if rows and not _same(rows, lake.read(table)):
             lake.write(table, rows)
         report.append(f"{table}: {len(rows)} rows")
