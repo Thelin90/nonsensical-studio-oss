@@ -653,7 +653,10 @@ def _agent(a: argparse.Namespace) -> list[int]:
         print(f"trait questions the reference answers right: {len(questions)}")
     anchors, anchored = _anchors(repo, spec_traits), {int(n) for n in spec_traits.get("subject_shots") or []}
     same_bar = float(spec_traits.get("same_threshold", SAME))
-    reference = anchors[0] if anchors else reference  # edits and redraws draw the main character from the anchor
+    crop = anchors[0].with_name(f"{anchors[0].stem}-crop.png") if anchors else reference
+    if anchors and not crop.exists():
+        still_identity(subject, anchors[0], [], crop)  # the animal alone: given the whole shot, a redraw kept its own
+    reference = crop  # edits and redraws draw the animal from the anchor
 
     def subject_wrong(shot: int, still: Path) -> list[str]:
         """Wrong traits, then a subject that is not the anchor's individual, whatever the line tells."""

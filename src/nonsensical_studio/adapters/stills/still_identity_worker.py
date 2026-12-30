@@ -1,6 +1,7 @@
 """Runs inside ~/code/video-gen/.venv (torch, transformers), never imported by the studio.
 
-usage: python still_identity_worker.py SUBJECT REFERENCE.png STILL.png [STILL.png ...]  -> one JSON line
+usage: python still_identity_worker.py [--crop OUT.png] SUBJECT REFERENCE.png STILL.png ...  -> one JSON line
+--crop saves the reference's subject crop: an edit model given the whole scene as its subject picture copies nothing.
 
 Is the recurring subject the same animal in every still? OWLv2 (Apache 2.0) finds SUBJECT in each picture and
 DINOv2-small (Apache 2.0) embeds the crop: DINO features separate individual animals and breeds far better than
@@ -37,7 +38,8 @@ class Pictures(Dataset[Image.Image]):
 
 
 def main() -> None:
-    subject, reference, stills = sys.argv[1], sys.argv[2], sys.argv[3:]
+    crop_to, args = (sys.argv[2], sys.argv[3:]) if sys.argv[1] == "--crop" else ("", sys.argv[1:])
+    subject, reference, stills = args[0], args[1], args[2:]
     owl_p, owl = Owlv2Processor.from_pretrained(DETECTOR), Owlv2ForObjectDetection.from_pretrained(DETECTOR)
     dino_p, dino = AutoImageProcessor.from_pretrained(EMBEDDER), AutoModel.from_pretrained(EMBEDDER)
     owl, dino = owl.eval().to(DEVICE), dino.eval().to(DEVICE)
@@ -55,6 +57,8 @@ def main() -> None:
             if len(hit["scores"]):
                 x0, y0, x1, y1 = (float(v) for v in hit["boxes"][int(hit["scores"].argmax())])
                 crops[k] = image.crop((max(0, x0), max(0, y0), min(image.width, x1), min(image.height, y1)))
+        if crop_to and not vectors and 0 in crops:  # the first batch holds the reference
+            crops[0].save(crop_to)
         vecs = {}
         if crops:
             with torch.inference_mode():
