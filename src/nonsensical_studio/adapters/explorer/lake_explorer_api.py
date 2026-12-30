@@ -1,5 +1,6 @@
 """The lake explorer (docs/data-lake.md, "The Explorer"): one page, a catalog tree, a SQL editor with BM25, ANN
-and hybrid search, results with media, and an Inspector per row. Localhost only, read-only."""
+and hybrid search, results with media, and an Inspector per row. Localhost only, read-only. The read-only routes
+marked `@mcp.tool` are also MCP tools at /mcp, for coding agents; writes stay with the owner."""
 
 import json
 import mimetypes
@@ -76,8 +77,11 @@ def _bad_request(code: int = 400) -> Iterator[None]:
         raise HTTPException(code, str(e)) from e
 
 
-def create_app(q: LakeQuery, projects: Path | None = None, root: Path | None = None) -> FastAPI:
+def create_app(
+    q: LakeQuery, projects: Path | None = None, root: Path | None = None, machine: Path | None = None
+) -> FastAPI:
     app = FastAPI(title="Lake explorer")
+    app.state.mcp = mcp = app.mcp(mask_error_details=False)  # an agent sees why a query failed
     jobs = Jobs()
 
     def accepted(job: dict[str, Any]) -> JSONResponse:
@@ -128,6 +132,7 @@ def create_app(q: LakeQuery, projects: Path | None = None, root: Path | None = N
 
         return {"categories": CATEGORY_WORDS, "gate": GATE_WORDS}
 
+    @mcp.tool
     @app.get("/api/inference")
     def inference() -> dict[str, Any]:
         """Model workers and studio jobs running on this machine, plus the explorer's own jobs."""
@@ -174,8 +179,10 @@ def create_app(q: LakeQuery, projects: Path | None = None, root: Path | None = N
     def page() -> FileResponse:
         return FileResponse(PAGE, headers={"Cache-Control": "no-store"})
 
+    @mcp.tool
     @app.get("/api/catalog")
     def catalog() -> list[dict[str, Any]]:
+        """Every lake table (bronze history, silver feature store, OBT views) with its columns."""
         return q.catalog()
 
     @app.post("/api/refresh")
@@ -205,6 +212,11 @@ def create_app(q: LakeQuery, projects: Path | None = None, root: Path | None = N
                                 "ms": result["ms"]}) + "\n")  # fmt: skip
         return _plain(result)
 
+    @mcp.tool
+    def lake_query(sql: str) -> dict[str, Any]:
+        """Read-only DuckDB SQL over bronze.*, feature_store.* and the OBT views, plus bm25(), ann() and hybrid()."""
+        return run(Sql(sql=sql))
+
     @app.post("/api/corpus")
     def corpus(body: Corpus) -> dict[str, Any]:
         with _bad_request():
@@ -226,13 +238,27 @@ def create_app(q: LakeQuery, projects: Path | None = None, root: Path | None = N
             raise HTTPException(404, "unknown project")
         return projects / name
 
+    @mcp.tool
     @app.get("/api/shorts")
     def list_shorts() -> list[str]:
+        """Every project with takes."""
         return short_projects(projects) if projects else []
 
+    @mcp.tool
     @app.get("/api/shorts/{project}")
     def shorts(project: str) -> dict[str, Any]:
+        """A project's shots with every take, its gate and judge verdicts and the owner's labels."""
         return _plain(compare(q, _project(project)))
+
+    @mcp.tool
+    @app.get("/api/trajectory/{topic}")
+    def trajectory(topic: str, shot: int | None = None) -> list[dict[str, Any]]:
+        """What the agent did on a topic or one shot, step by step: tool, why, result and model calls per run."""
+        from nonsensical_studio.adapters.machine.store import SqliteMachine
+
+        if machine is None or not machine.exists():
+            raise HTTPException(404, "no machine.db")
+        return _plain(SqliteMachine(machine).trajectory(topic, shot))
 
     render_lock = threading.Lock()
 
@@ -315,6 +341,7 @@ def create_app(q: LakeQuery, projects: Path | None = None, root: Path | None = N
         lines = HISTORY.read_text().splitlines()[-200:] if HISTORY.exists() else []
         return [json.loads(line) for line in reversed(lines)]
 
+    @mcp.tool
     @app.get("/api/saved")
     def saved() -> list[dict[str, str]]:
         """The current version of each saved query (bronze.brz_query, built by `just lake`)."""

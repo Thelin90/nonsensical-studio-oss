@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nonsensical-studio"
-version = "0.7.8"
+version = "0.7.9"
 description = "Local open-model pipeline for animated history Shorts, with a quality gate and vision judges"
 requires-python = "==3.12.*"
 dependencies = [
@@ -26,7 +26,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-explorer = ["fastapi==0.169.0", "uvicorn==0.58.0"]  # `just lake-ui` only
+explorer = ["fastapi[mcp]==0.169.0", "fastmcp-slim==4.2.12", "mcp==2.4.1", "uvicorn==0.58.0"]  # `just lake-ui`
 dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0", "pre-commit==4.7.0"]
 
 [tool.hatch.build.targets.wheel]

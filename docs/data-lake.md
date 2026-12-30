@@ -133,6 +133,26 @@ tiles. Details need per-frame or cropped embeddings.
 
 The page runs on DuckDB over the bucket, read-only, at most 5,000 rows and 60 s per query, on localhost only.
 
+## For Agents
+
+The explorer also serves its read-only routes as MCP tools at http://127.0.0.1:8766/mcp (Streamable HTTP, FastAPI's
+`app.mcp()`). A coding agent can then ask the lake and the studio directly.
+
+* `catalog`, `lake_query` and `saved` for the tables, read-only SQL with `bm25()`, `ann()` and `hybrid()`, and the
+  saved queries
+* `list_shorts` and `shorts` for every take with its gate and judge verdicts and my labels
+* `trajectory` for what the agent did on a topic or shot, step by step
+* `inference` for the workers and jobs running now
+
+To connect Claude Code while `just lake-ui` runs
+
+```bash
+claude mcp add --transport http studio-lake http://127.0.0.1:8766/mcp
+```
+
+`NOTE!` FastAPI dependencies do not apply to MCP tools, so the tools are read-only and the server listens on
+127.0.0.1. Review, choose, render and lake builds stay in the page, with me.
+
 | Kind | Write |
 |---|---|
 | SQL | `SELECT … FROM feature_store.feat_media` |
