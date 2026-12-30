@@ -57,16 +57,15 @@ def subject_edit(traits: dict[str, Any], wrong: list[str]) -> str:
     """The still edit for wrong traits, built in code from the traits: a free-form instruction from the agent once
     moved a kept scene to another place while the subject stayed wrong (2026-12-24). Each wrong trait leads with its
     matching `must` trait (same body part): a long "look like picture 2" list left big ears unchanged in 5 edits."""
-    must = traits.get("must") or []
-    fixes = []
+    must, fixes = traits.get("must") or [], dict[str, None]()  # once each, in order
     for w in wrong:
-        if w.startswith(OTHER):
-            fixes.append("Repaint the animal as the exact individual in picture 2: its coat pattern, leg colours, "
-                         "face markings and build.")  # fmt: skip
-            continue
         words = {x for x in w.lower().split() if len(x) > 3}
         good = next((m for m in must if words & {x for x in m.lower().split() if len(x) > 3}), "")
-        fixes.append(f"Change only this: replace {w.removeprefix('has ')} with {good}." if good else f"Fix: {w}.")
+        if w.startswith(OTHER):
+            fixes["Repaint the animal as the exact individual in picture 2: its coat pattern, leg colours, face "
+                  "markings and build."] = None  # fmt: skip
+        elif good:  # a trait with no matching must is left to the right look below: models draw the words they read
+            fixes[f"Change only this: replace {w.removeprefix('has ')} with {good}."] = None
     return (
         " ".join(fixes) + f" The animal in picture 2 shows the right look: {'; '.join(must)}. "
         "Keep its pose, the scene, the people and the painted style exactly the same."

@@ -61,6 +61,11 @@ def test_a_subject_unlike_every_subject_shot_is_another_individual():
     assert not_anchor([0.48, 0.5]).startswith(OTHER) and "0.50" in not_anchor([0.48, 0.5])
 
 
+def test_each_fix_is_said_once_and_only_positively():
+    text = subject_edit({"must": ["a short tail"]}, [f"{OTHER} (0.6)", f"{OTHER} (0.7)", "has a toy-sized body"])
+    assert text.count("Repaint the animal") == 1 and "toy-sized" not in text
+
+
 def test_a_wrong_trait_leads_with_the_matching_must_trait():
     text = subject_edit({"must": ["a short tail", "small ears folded back"]}, ["has large ears standing straight up"])
     assert text.startswith("Change only this: replace large ears standing straight up with small ears folded back")
