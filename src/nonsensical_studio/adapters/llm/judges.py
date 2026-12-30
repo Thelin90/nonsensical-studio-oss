@@ -138,21 +138,6 @@ def ask_traits(image: Path, questions: dict[str, str]) -> dict[str, bool]:
     return answer
 
 
-def ask_same(still: Path, anchors: list[Path]) -> str:
-    """Empty when the main animal of `still` is the individual in the anchor pictures, else the parts that differ.
-    Trait questions passed an animal with other markings and leg colours: each trait was loosely true."""
-    prompt = (
-        f"Pictures 2 to {len(anchors) + 1} show one animal, the main character of this story. Compare the main animal "
-        "in Picture 1 with it part by part: coat colours and their pattern, the colour of each leg down to the paws, "
-        "face and head markings, ears, tail, build and size. Style and pose may differ. same: true only if it is "
-        "that individual. differs: the parts that do not match."
-    )
-    props = {"same": {"type": "boolean"}, "differs": {"type": "string"}}
-    schema = {"type": "object", "properties": props, "required": list(props)}
-    answer = ask_json(prompt, [still, *anchors], kind="same_subject", schema=schema)
-    return "" if answer.get("same") else str(answer.get("differs") or "another individual")
-
-
 def ask_shows(image: Path, rules: list[str]) -> list[str]:
     """The never-show rules a picture breaks, one yes/no each: one long judge prompt passed a uniform its rules name."""
     if not rules:

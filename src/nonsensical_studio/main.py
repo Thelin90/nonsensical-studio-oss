@@ -15,7 +15,7 @@ from typing import Any
 
 from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
 from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
-from nonsensical_studio.adapters.llm.judges import ask_same, ask_shows, ask_traits, judge_notes
+from nonsensical_studio.adapters.llm.judges import ask_shows, ask_traits, judge_notes
 from nonsensical_studio.adapters.llm.llm import model as llm_model
 from nonsensical_studio.adapters.llm.trace import file_sha, step_traces
 from nonsensical_studio.adapters.project.contract_files import append_jsonl, read_era, read_jsonl, read_subject
@@ -627,7 +627,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
     from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, REDRAWS, SUBJECT_EDITS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import (
-        OTHER,
+        SAME,
+        not_anchor,
         redraw_text,
         subject_edit,
         trait_questions,
@@ -649,16 +650,16 @@ def _agent(a: argparse.Namespace) -> list[int]:
         questions = trusted(questions, ask_traits(reference, questions))
         print(f"trait questions the reference answers right: {len(questions)}")
     anchors, anchored = _anchors(repo, spec_traits), {int(n) for n in spec_traits.get("subject_shots") or []}
-    if len(anchors) > 1 and (differs := ask_same(anchors[1], anchors[:1])):  # the model must see its own anchors agree
-        print(f"subject shots differ to the vision model ({differs}): the same-individual check is off")
-        anchors = []
+    same_bar = float(spec_traits.get("same_threshold", SAME))
     reference = anchors[0] if anchors else reference  # edits and redraws draw the main character from the anchor
 
     def subject_wrong(shot: int, still: Path) -> list[str]:
         """Wrong traits, then a subject that is not the anchor's individual, whatever the line tells."""
         wrong = wrong_traits(spec_traits, ask_traits(still, questions)) if questions else []
-        differs = ask_same(still, anchors) if anchors and shot not in anchored else ""
-        return wrong + ([f"{OTHER}: {differs}"] if differs else [])
+        if anchors and shot not in anchored:
+            other = not_anchor([still_identity(subject, a, [still])[still] for a in anchors], same_bar)
+            wrong += [other] if other else []
+        return wrong
 
     look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
     rules = sorted({r for n in range(1, len(lines) + 1) for r in line_brief(era, n)["never"]})

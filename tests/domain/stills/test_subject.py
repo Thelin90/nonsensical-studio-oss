@@ -1,5 +1,6 @@
 from nonsensical_studio.domain.stills.subject import (
     OTHER,
+    not_anchor,
     positive,
     redraw_text,
     reference_shot,
@@ -53,6 +54,11 @@ def test_a_subject_edit_names_the_traits_and_keeps_the_scene():
 def test_another_individual_is_repainted_as_the_main_character():
     text = subject_edit({"must": ["a short tail"]}, [f"{OTHER}: white legs"])
     assert text.startswith("Repaint the animal as the exact individual in picture 2") and "leg colours" in text
+
+
+def test_a_subject_unlike_every_subject_shot_is_another_individual():
+    assert not_anchor([0.62, 0.83]) == "" and not_anchor([None, None]) == ""
+    assert not_anchor([0.48, 0.5]).startswith(OTHER) and "0.50" in not_anchor([0.48, 0.5])
 
 
 def test_a_wrong_trait_leads_with_the_matching_must_trait():

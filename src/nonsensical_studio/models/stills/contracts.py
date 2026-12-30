@@ -15,6 +15,7 @@ class SubjectTraits(pa.DataFrameModel):
     identity_threshold: float | None = pa.Field(nullable=True, ge=0, le=1)
     style_shots: maybe(pl.List(pl.Int64)) = pa.Field(nullable=True)  # the owner's look shots: all stills match them
     subject_shots: maybe(pl.List(pl.Int64)) = pa.Field(nullable=True)  # the owner's subject: every still shows it
+    same_threshold: float | None = pa.Field(nullable=True, ge=0, le=1)  # likeness to the subject shots
 
 
 class IdentityLine(pa.DataFrameModel):
