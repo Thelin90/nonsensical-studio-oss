@@ -1,4 +1,4 @@
-"""Versions of a short and how the harness compares with the owner (docs/data-lake.md, "Shorts and the pick eval").
+"""Versions of a short and how the harness compares with the owner (docs/data-lake.md, "Shorts").
 
 A version is a lineup (shot -> take) after a burst of picks: one job run, or one review session by eye. Replaying
 the manifest's pick events in order rebuilds every short we effectively had. The harness lineup is the job's own

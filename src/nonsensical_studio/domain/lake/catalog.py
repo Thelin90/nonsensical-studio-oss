@@ -1,4 +1,4 @@
-"""Rules for the lake explorer (docs/data-lake.md, "Explore and query"): which schema a table belongs to, which SQL
+"""Rules for the lake explorer (docs/data-lake.md, "The Explorer"): which schema a table belongs to, which SQL
 is allowed, and which values point at media."""
 
 import re

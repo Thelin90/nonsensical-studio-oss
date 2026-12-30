@@ -71,7 +71,7 @@ class Lake(Protocol):
 
 
 class LakeQuery(Protocol):
-    """SQL over the lake (docs/data-lake.md, "Explore and query"): Delta and Lance read natively, plus search."""
+    """SQL over the lake (docs/data-lake.md, "The Explorer"): Delta and Lance read natively, plus search."""
 
     def catalog(self) -> list[dict[str, Any]]: ...  # [{schema, table, format, columns: [{name, type}]}]
     def query(self, sql: str) -> dict[str, Any]: ...  # {columns, rows, truncated, ms} or raises ValueError
@@ -80,7 +80,7 @@ class LakeQuery(Protocol):
 
 
 class MediaCodec(Protocol):
-    """Checksums and the storage transcodes (docs/data-lake.md, "Storage and codecs")."""
+    """Checksums and the storage transcodes (docs/data-lake.md, "Storage")."""
 
     def sha256(self, path: Path) -> str: ...
     def to_webp(self, src: Path, dest: Path, lossless: bool) -> Path: ...

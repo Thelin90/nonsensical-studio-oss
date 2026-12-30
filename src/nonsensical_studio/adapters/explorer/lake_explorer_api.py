@@ -1,4 +1,4 @@
-"""The lake explorer (docs/data-lake.md, "Explore and query"): one page, a catalog tree, a SQL editor with BM25, ANN
+"""The lake explorer (docs/data-lake.md, "The Explorer"): one page, a catalog tree, a SQL editor with BM25, ANN
 and hybrid search, results with media, and an Inspector per row. Localhost only, read-only."""
 
 import json

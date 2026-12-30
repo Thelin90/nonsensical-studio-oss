@@ -1,4 +1,4 @@
-"""Everything about one entity or asset, for the explorer's Inspector (docs/data-lake.md, "Explore and query"):
+"""Everything about one entity or asset, for the explorer's Inspector (docs/data-lake.md, "The Explorer"):
 the media, what made it (exact prompt, seed, still), its lineage, its features and its history."""
 
 from typing import Any

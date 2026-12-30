@@ -1,5 +1,5 @@
 """The feature-group registry: which model or classifier, at which revision, with which code and params, made each
-feature (docs/data-lake.md, "Words used"). group_version hashes all of it, so any change re-versions the group."""
+feature (docs/data-lake.md, "The Tables"). group_version hashes all of it, so any change re-versions the group."""
 
 import subprocess
 from pathlib import Path

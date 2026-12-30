@@ -1,5 +1,5 @@
 """One big tables (OBT): SQL views on top of the feature store, run on the spot by the explorer (docs/data-lake.md,
-"Explore the corpus"). One view per granularity: obt.obt_images, obt.obt_videos, obt.obt_assets (later obt_clips,
+"The Explorer"). One view per granularity: obt.obt_images, obt.obt_videos, obt.obt_assets (later obt_clips,
 obt_audios, from the entity type), one wide row per item with every feature as a column. Plus the filter rules the
 explorer's sliders and chips compile to."""
 
@@ -81,7 +81,7 @@ def quote(v: Any) -> str:
         return "NULL"
     if isinstance(v, bool):
         return "true" if v else "false"
-    if isinstance(v, (int, float)) and math.isfinite(v):
+    if isinstance(v, int | float) and math.isfinite(v):
         return repr(v)
     return "'" + str(v).replace("'", "''") + "'"
 

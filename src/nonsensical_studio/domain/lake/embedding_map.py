@@ -1,4 +1,4 @@
-"""The embedding map (docs/data-lake.md, "Explore the corpus"): CLIP vectors laid out in 2D with t-SNE, then
+"""The embedding map (docs/data-lake.md, "The Explorer"): CLIP vectors laid out in 2D with t-SNE, then
 grouped with k-means on that layout, so a cluster is a group you can see. Each cluster is named by the text
 nearest its centre. Pure numpy and seeded, so the same vectors give the same map. Exact t-SNE is O(n^2), fine up
 to a few thousand points."""

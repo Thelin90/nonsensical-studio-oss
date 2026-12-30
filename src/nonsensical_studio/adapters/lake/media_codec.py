@@ -1,4 +1,4 @@
-"""Transcode before storing (docs/data-lake.md, "Storage and codecs"): lossless WebP for approved stills, WebP q90
+"""Transcode before storing (docs/data-lake.md, "Storage"): lossless WebP for approved stills, WebP q90
 for the rest, takes as Wan wrote them, the final render as H.264 CRF 23 + AAC 128k."""
 
 import hashlib

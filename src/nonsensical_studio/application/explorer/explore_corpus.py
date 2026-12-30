@@ -1,4 +1,4 @@
-"""Explore the whole corpus (docs/data-lake.md, "Explore the corpus"): facets with counts for the one big tables
+"""Explore the whole corpus (docs/data-lake.md, "The Explorer"): facets with counts for the one big tables
 (sliders, chips, boxes), the rows that pass the filters, and the embedding map with search hits highlighted."""
 
 from collections import Counter
