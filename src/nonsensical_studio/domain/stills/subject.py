@@ -68,14 +68,13 @@ def positive(text: str) -> str:
     return kept + "." if kept and kept[-1] not in ".!?" else kept
 
 
-def redraw_text(scene: str, must: list[str], fix: str) -> str:
-    """A redraw of the shot's own scene (Picture 1) in the look of Picture 2, with the subject of Picture 3. Each
-    picture has one role, as H3's retention analysis assigns them: a redraw from the look shot copied its scene."""
-    subject = f"The animal is the individual in Picture 3: {'; '.join(must) or 'as shown'}."
+def redraw_text(scene: str, line: str, must: list[str], fix: str) -> str:
+    """A redraw of the shot's own scene (Picture 1) in the look of Picture 2, with the subject of Picture 3, showing
+    the moment its line tells. Each picture has one role: a redraw from the look shot copied its scene."""
     return (
         "Repaint Picture 1 in the painting style of Picture 2: its brushwork, soft shading, muted colours and thin "
-        f"lines. Keep the composition, poses and people of Picture 1. The scene: {positive(scene)} {subject} "
-        + positive(fix)
+        f"lines. Keep the composition, poses and people of Picture 1. The scene: {positive(scene)} It shows the moment "
+        f'"{line.strip()}" The animal is the individual in Picture 3: {"; ".join(must) or "as shown"}. {positive(fix)}'
     ).strip()
 
 

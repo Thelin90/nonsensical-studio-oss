@@ -59,7 +59,9 @@ def test_positive_keeps_only_what_the_picture_shows():
     assert positive(text) == "a grenade exploding as a dark plume of earth, doughboys ducking."
 
 
-def test_a_redraw_gives_each_picture_one_role():
-    text = redraw_text("A dog in a trench, never cartoon.", ["a stub tail"], "A grey plume of smoke.")
+def test_a_redraw_gives_each_picture_one_role_and_keeps_the_line():
+    line = "A grenade wounded him in the leg."
+    text = redraw_text("A dog in a trench, never cartoon.", line, ["a stub tail"], "A grey plume of smoke.")
+    assert f'It shows the moment "{line}"' in text
     assert text.startswith("Repaint Picture 1 in the painting style of Picture 2")
     assert "Picture 3: a stub tail." in text and "A grey plume of smoke." in text and "cartoon" not in text
