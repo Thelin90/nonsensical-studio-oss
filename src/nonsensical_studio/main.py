@@ -1,6 +1,7 @@
 """Composition root: wires adapters into use cases. Run through the justfile."""
 
 import argparse
+import importlib.metadata
 import json
 import os
 import re
@@ -16,6 +17,7 @@ from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
 from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
 from nonsensical_studio.adapters.llm.judges import ask_traits, judge_notes
 from nonsensical_studio.adapters.llm.llm import model as llm_model
+from nonsensical_studio.adapters.llm.trace import file_sha, step_traces
 from nonsensical_studio.adapters.project.contract_files import append_jsonl, read_era, read_jsonl, read_subject
 from nonsensical_studio.adapters.project.fs_project import FsProject, animate_spec
 from nonsensical_studio.adapters.project.timed import timed
@@ -630,7 +632,6 @@ def _agent(a: argparse.Namespace) -> list[int]:
     editor = timed(QwenImageEdit(steps=8), "qwen-image-edit", "8step")
     profile = argparse.Namespace(profile=a.profile, steps=40, width=704, height=1280, guidance=5.0, cache=0.0)
     animator, frames, spec = _animator(profile), _frames(repo), _json(repo.root / "animate.json")
-    log_path = LOGS / f"{a.project}-agent.jsonl"
     blending = spec_traits.get("blend_edits", True)
     look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
@@ -638,7 +639,6 @@ def _agent(a: argparse.Namespace) -> list[int]:
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
-        _log(log_path, event)
 
     def origin(shot: int) -> Path:
         """The shot's still before the agent's first edit: every edit blends into this scene."""
@@ -797,6 +797,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
                               "animate": animate}  # fmt: skip
     open_shots, left = [], []
     store = _machine()
+    models = {"thinker": llm_model(), "still_judge": still_judge.version, "editor": "qwen-image-edit-2509"}
+    run_id = store.open_run(a.project, importlib.metadata.version("nonsensical-studio"), models)
     progress = store.progress(a.project)  # per open shot: budget spent, history, look tries, redraws
     for shot in a.shots or range(1, len(lines) + 1):
         entry = spec.get(str(shot))
@@ -816,12 +818,11 @@ def _agent(a: argparse.Namespace) -> list[int]:
 
         def step(e: dict[str, Any], n: int = shot, s: ShotState = state) -> None:
             log({"shot": n} | e)
-            if kind := EVENTS.get(e.get("tool", "")):  # a new still or take: the continuity judge reads it
-                if kind == "still_changed":
-                    store.resolve(a.project, n)
-                store.emit(a.project, kind, {"shot": n, "result": e["result"]})
-            store.save_progress(a.project, n, {"spent": s.spent, "history": s.history, "redraws": redraws.get(n, 0),
-                                               "look_tries": look_tries.get(n, 0)})  # fmt: skip
+            if (kind := EVENTS.get(e.get("tool", ""), "")) == "still_changed":  # the continuity judge reads it afresh
+                store.resolve(a.project, n)
+            seen = {"still_sha": file_sha(repo.shot_path(n)), "trace_ids": step_traces()}  # what the step saw and asked
+            store.record_step(run_id, a.project, n, e | seen, {"spent": s.spent, "history": s.history,
+                              "redraws": redraws.get(n, 0), "look_tries": look_tries.get(n, 0)}, kind)  # fmt: skip
 
         outcome = run_agent(state, decide, tools, step)
         store.save_progress(a.project, shot, None)  # a finished or given-up shot starts fresh next run
@@ -832,7 +833,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
             open_shots.append(f"- shot {shot:02d}: {outcome}\n" + "\n".join(f"  {h}" for h in state.history))
     report = LOGS / f"{a.project}-open.md"
     report.write_text("# Shots the agent left open\n\n" + ("\n".join(open_shots) or "None.") + "\n")
-    print(f"open shots: {left} (see {report}); every step: {log_path}")
+    print(f"open shots: {left} (see {report}); every step: studio trajectory {a.project}")
     return left
 
 
@@ -869,6 +870,15 @@ def _script(topic: str) -> str:
     tools = script_tools(root, writer, dossier, NARRATOR_WORDS_PER_SECOND)
     return run_script(script_state(root, topic, brief), writer.step, tools,
                       lambda e: _log(LOGS / f"{topic}-script.jsonl", e))  # fmt: skip
+
+
+def cmd_trajectory(a: argparse.Namespace) -> None:
+    """Replay the agent's recorded steps for a topic (or one shot): run, engine, tool, result, model calls."""
+    for r in _machine().trajectory(a.project, a.shot):
+        print(
+            f"{r['run_id']} v{r['engine']} shot {r['shot']:02d} #{r['n']} {r['tool']}: {r['result'][:160]}"
+            f" [{len(r['trace_ids'])} model calls, still {r['still_sha']}]"
+        )
 
 
 def cmd_eval_agent(a: argparse.Namespace) -> None:
@@ -1293,6 +1303,8 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
     ("bench", cmd_bench, False, "time each model on fixed inputs (logs/timings.jsonl)",
      [o("models", nargs="*", default=["flux", "voice", "whisper", "music"]),
       o("--tag", default="baseline", help="label for this run, e.g. baseline or flux-worker")]),
+    ("trajectory", cmd_trajectory, True, "replay the agent's recorded steps (machine.db trajectory_steps)",
+     [o("--shot", type=int)]),
     ("eval-agent", cmd_eval_agent, False, "does the thinker pick a right tool in known situations?", []),
     ("eval-gate", cmd_eval_gate, False, "re-check gate + judge on every labelled take -> docs/gate-results.md",
      [o("projects", nargs="*"), o("--no-judge", action=F)]),

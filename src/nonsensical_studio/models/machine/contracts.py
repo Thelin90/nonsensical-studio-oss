@@ -1,4 +1,4 @@
-"""Data contracts for the rows machine.db exports: one per topic, one per step run."""
+"""Data contracts for the rows machine.db exports: one per topic, one per step run, one per agent step."""
 
 import pandera.polars as pa
 
@@ -23,3 +23,16 @@ class MachineStep(pa.DataFrameModel):
     end: str | None = pa.Field(nullable=True)
     result: str | None = pa.Field(nullable=True)
     error: str | None = pa.Field(nullable=True)
+
+
+class TrajectoryStep(pa.DataFrameModel):
+    """One agent step in one run: what it saw (the still's sha), did, got, and the model calls it made."""
+
+    run_id: str
+    topic: str
+    shot: int = pa.Field(ge=1)
+    n: int = pa.Field(ge=1)
+    tool: str
+    result: str
+    still_sha: str
+    engine: str

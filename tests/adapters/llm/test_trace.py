@@ -25,3 +25,11 @@ def test_a_span_keeps_the_stages_of_its_answer(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setattr(llm, "TIMING", {"load": 4.1, "eval": 2.0})
     traced("traits", "m", "p", [], lambda: {}, log)
     assert _json.loads(log.read_text())["stages"] == {"load": 4.1, "eval": 2.0}
+
+
+def test_the_runner_takes_the_trace_ids_of_its_step(tmp_path: Path) -> None:
+    from nonsensical_studio.adapters.llm.trace import step_traces
+
+    step_traces()
+    traced("traits", "m", "p", [], lambda: {}, tmp_path / "t.jsonl")
+    assert len(step_traces()) == 1 and step_traces() == []

@@ -46,3 +46,30 @@ def test_a_consumer_reads_past_its_mark_and_findings_stay_open_until_resolved(tm
     assert [(f["shot"], f["by"]) for f in SqliteMachine(tmp_path / "machine.db").findings("a-topic")] == [(1, "judge")]
     store.resolve("a-topic", 1)
     assert store.findings("a-topic") == []
+
+
+def test_a_step_is_recorded_with_its_progress_and_event_and_replays_in_order(tmp_path: Path) -> None:
+    store = SqliteMachine(tmp_path / "m.db")
+    run = store.open_run("t", "0.7.5", {"thinker": "m"})
+    step = {
+        "tool": "edit_still",
+        "instruction": "x",
+        "why": "y",
+        "result": "edited",
+        "still_sha": "ab",
+        "trace_ids": ["1"],
+    }
+    store.record_step(run, "t", 5, step, {"spent": {"edit_still": 1}}, "still_changed")
+    store.record_step(run, "t", 5, step | {"tool": "check_still", "trace_ids": []}, {"spent": {}})
+    rows = store.trajectory("t", 5)
+    assert [(r["n"], r["tool"]) for r in rows] == [(1, "edit_still"), (2, "check_still")]
+    assert rows[0]["trace_ids"] == ["1"] and rows[0]["engine"] == "0.7.5" and rows[0]["models"] == {"thinker": "m"}
+    assert store.progress("t")[5] == {"spent": {}} and [e["kind"] for e in store.events("judge")] == ["still_changed"]
+
+
+def test_a_new_run_after_a_kill_starts_its_own_steps(tmp_path: Path) -> None:
+    store = SqliteMachine(tmp_path / "m.db")
+    step = {"tool": "check_still", "result": "ok", "still_sha": "ab", "trace_ids": []}
+    for run in (store.open_run("t", "1", {}), SqliteMachine(tmp_path / "m.db").open_run("t", "1", {})):
+        store.record_step(run, "t", 1, step, {})
+    assert [r["n"] for r in store.trajectory("t")] == [1, 1]
