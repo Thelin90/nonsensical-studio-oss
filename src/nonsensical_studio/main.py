@@ -728,7 +728,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
     def edit_still(st: ShotState, instruction: str) -> str:
         if rung := rungs.get(st.shot):
             return restyle(st, rung)
-        stuck = wrong_last.get(st.shot) and st.spent.get("edit_still", 0) >= SUBJECT_EDITS
+        scene_fault = blending and not traits_now.get(st.shot)  # traits right: a blend keeps the scene, redraw at once
+        stuck = wrong_last.get(st.shot) and (scene_fault or st.spent.get("edit_still", 0) >= SUBJECT_EDITS)
         if stuck and look_shots and redraws.get(st.shot, 0) < REDRAWS:  # a blend keeps the scene: redraw it instead
             redraws[st.shot] = redraws.get(st.shot, 0) + 1
             return restyle(st, "redraw")

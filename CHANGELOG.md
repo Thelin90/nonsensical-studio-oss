@@ -3,6 +3,9 @@
 One entry per release tag, newest first, at most 50 words each (a test checks it). Install a tag with
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`.
 
+## v0.7.0
+A scene fault on a still with the right traits is redrawn at once. Saved queries live in the lake with history. Docker Desktop and Helm start the lake store and explorer. docs/research.md lists the papers behind the judges and agent.
+
 ## v0.6.14
 The agent drops Chinese the 8B slips into an edit instruction. machine.db gains an outbox, consumer marks and findings: an open finding fails a still check, the base for the continuity judge.
 
