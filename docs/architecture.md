@@ -169,7 +169,8 @@ runs a ReAct-style loop: look at the still and the results so far, pick one tool
   over half the picture marks a new still, which becomes the original.
 - **One look per Short:** `style_shots` in `refs/subject.yaml` names the owner's look shots. `check_still` compares
   each still's saturation, warmth and line density with theirs (10% margin; fewer lines are fine). An off-look still
-  climbs a ladder: colours matched to the look shots, then a redraw that repaints the shot's own scene (Picture 1) in
+  climbs a ladder: colours matched to the look shots, then a redraw that repaints the shot's own scene (Picture 1: its still from before the first look rung, kept as
+  `edits/NN-scene.png`; an older redraw had already replaced the scene in the later stills) in
   a look shot's style (Picture 2) with the reference subject (Picture 3), colours matched. The judge's findings reach it
   as one positive target the thinker writes (`polish`), and negated clauses are dropped (`positive`): named faults were
   drawn again. It keeps keeping the best of 3 seeds by trait questions, then the still judge (the scene shows its line), then

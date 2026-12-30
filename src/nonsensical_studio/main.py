@@ -706,8 +706,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
             seen = now + [w for w in wrong_last.get(st.shot, []) if w not in now]
             fix = thinker.polish(repo.shot_path(st.shot), scene, seen) if seen else ""  # findings as positive targets
             text = redraw_text(scene, spec_traits.get("must") or [], fix)
-            if not (base := repo.edit_path(st.shot, "redraw-base")).exists():  # the shot's own scene, before any redraw
-                shutil.copy(origin(st.shot), base)
+            if not (base := repo.edit_path(st.shot, "scene")).exists():  # the still before its first look rung, kept:
+                shutil.copy(min(repo.root.glob(f"edits/{st.shot:02d}-look-before-*.png")), base)  # later stills drift
             for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
                 out = repo.edit_path(st.shot, f"redraw-{seed}")
                 editor.edit(base, text, seed, out, (look_shots[0], reference))
