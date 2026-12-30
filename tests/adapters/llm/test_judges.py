@@ -77,9 +77,9 @@ def test_still_judge_asks_for_a_compact_answer(tmp_path: Path, monkeypatch: pyte
 
 def test_a_still_is_compared_with_the_owners_subject_shots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[list[Path]] = []
-    answers = iter([{"same": True, "differs": ""}, {"same": False, "differs": "white legs, tricolour coat"}])
+    answers = iter([{"same": True, "differs": ""}, {"same": False, "differs": "white legs, other coat pattern"}])
     monkeypatch.setattr(judges, "ask_json", lambda prompt, images, **kw: sent.append(images) or next(answers))
     still, one, two = tmp_path / "s.png", tmp_path / "1.png", tmp_path / "2.png"
     assert judges.ask_same(still, [one, two]) == ""
-    assert judges.ask_same(still, [one, two]) == "white legs, tricolour coat"
+    assert judges.ask_same(still, [one, two]) == "white legs, other coat pattern"
     assert sent[0] == [still, one, two]
