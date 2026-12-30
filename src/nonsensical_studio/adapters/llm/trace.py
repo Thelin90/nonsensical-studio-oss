@@ -43,7 +43,10 @@ def traced(kind: str, model: str, prompt: str, images: list[Path], call: Callabl
         span |= {"ok": False, "error": f"{type(e).__name__}: {str(e)[:500]}"}
         raise
     finally:
+        from nonsensical_studio.adapters.llm.llm import TIMING
+
         span["seconds"] = round(time.perf_counter() - start, 2)
+        span |= {"stages": dict(TIMING)} if span.get("ok") and TIMING else {}
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("a") as f:
             f.write(json.dumps(span, default=str) + "\n")
