@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.8
+A look redraw now carries the shot's narration line, so it keeps the moment the line tells. One helper runs every heavy model. The docs are in the owner's voice, with the trajectory store, the hexagon, silver as the feature store, `AGENTS.md` and `llms.txt`.
+
 ## v0.7.7
 A look redraw starts from the shot's still from before its first look rung, kept as `edits/NN-scene.png`: the later stills already held another shot's scene from an older redraw.
 
