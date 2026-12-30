@@ -35,20 +35,23 @@ NODES = {
     "stills": (455, 70, 130, "Stills", "FLUX, 4 tries"),
     "thinker": (40, 172, 150, "Thinker", "picks the next tool"),
     "policy": (40, 240, 150, "Policy", "allowed tools, budgets"),
-    "check": (230, 172, 165, "check_still", "judge + trait questions"),
-    "edit": (410, 172, 165, "edit_still", "Qwen edit + reference"),
+    "check": (230, 172, 165, "check_still", "judge, traits, one look"),
+    "edit": (410, 172, 165, "edit_still", "Qwen edit, look ladder"),
     "plan": (230, 240, 165, "plan_motion", "prompt + its checks"),
     "animate": (410, 240, 165, "animate", "Wan 2.2 + metric gate"),
-    "finish": (320, 308, 165, "finish / give_up", "done, or open for you"),
+    "serving": (40, 308, 150, "Serving", "starts once it fits"),
+    "finish": (230, 308, 165, "finish / give_up", "done, or open for you"),
+    "state": (410, 308, 165, "Trajectory store", "every step, resumable"),
     "render": (20, 410, 130, "Render", "captions, music"),
     "review": (165, 410, 130, "Human review", "labels, --keep"),
-    "lessons": (310, 410, 130, "Lessons + cases", "what it learned"),
+    "lessons": (310, 410, 130, "studio learn", "cases, lessons"),
     "evals": (455, 410, 130, "Evals", "eval-gate, eval-agent"),
 }
-ORDER = ["research", "era", "script", "stills", "thinker", "check", "edit", "plan", "animate", "finish",
-         "render", "review", "lessons", "evals"]  # fmt: skip
+ORDER = ["research", "era", "script", "stills", "thinker", "check", "edit", "plan", "animate", "serving", "finish",
+         "state", "render", "review", "lessons", "evals"]  # fmt: skip
 ARROWS = [("research", "era"), ("era", "script"), ("script", "stills"), ("thinker", "check"), ("check", "edit"),
-          ("plan", "animate"), ("render", "review"), ("review", "lessons"), ("lessons", "evals")]  # fmt: skip
+          ("plan", "animate"), ("finish", "state"), ("render", "review"), ("review", "lessons"),
+          ("lessons", "evals")]  # fmt: skip
 
 
 def box(d: ImageDraw.ImageDraw, key: str, state: str) -> None:
@@ -77,7 +80,7 @@ def diagram(d: ImageDraw.ImageDraw, step: int) -> None:
     d.text((20, 14), "NONSENSICAL STUDIO", font=TITLE, fill=TEXT)
     d.text((265, 24), "history Shorts, made locally, run by an agent, checked by evals", font=BODY, fill=SUB)
     d.rounded_rectangle((20, 146, 605, 372), 10, outline="#4b5563", width=2)
-    d.text((32, 153), "AGENT PER SHOT  ·  just auto", font=BOLD, fill=NOW if 4 <= step <= 9 else SUB)
+    d.text((32, 153), "AGENT PER SHOT  ·  just auto", font=BOLD, fill=NOW if 4 <= step <= 11 else SUB)
     for a, b in ARROWS:
         arrow(d, mid(a, "r"), mid(b, "l"))
     arrow(d, mid("stills", "b"), (520, 146))
@@ -85,15 +88,16 @@ def diagram(d: ImageDraw.ImageDraw, step: int) -> None:
     arrow(d, mid("thinker", "r"), mid("check", "l"))
     arrow(d, mid("check", "b"), mid("plan", "t"))
     arrow(d, mid("policy", "r"), mid("plan", "l"))
-    arrow(d, mid("animate", "b"), (492, 308))
+    arrow(d, mid("animate", "b"), mid("state", "t"))
+    arrow(d, mid("policy", "b"), mid("serving", "t"))
     arrow(d, (85, 372), mid("render", "t"))
     arrow(d, mid("evals", "t"), (520, 372))
     for i, key in enumerate(ORDER):
         box(d, key, "now" if i == step else "done" if i < step else "")
     thinker = ORDER.index("thinker")
     box(d, "policy", "now" if step == thinker else "done" if step > thinker else "")
-    d.text((20, 532), "Every still, take, verdict and label stays on disk as eval and preference data.", font=SMALL,
-           fill=SUB)  # fmt: skip
+    d.text((20, 532), "Every still, take, verdict, label and agent step is kept, as evals now and training data later.",
+           font=SMALL, fill=SUB)  # fmt: skip
 
 
 def card(img: Image.Image, d: ImageDraw.ImageDraw, title: str, lines: list[tuple[str, str]],
@@ -135,33 +139,39 @@ def main(project: Path, out: Path) -> None:
     line = (project / "narration.txt").read_text().splitlines()[0]
     g, w, r, y = DONE, TEXT, BAD, NOW
     cards = [
-        ("1. Research", [("Topics ranked by outlier views:", w), ("Odd law           ██████████", y),
+        ("1. Research", [("Topics ranked by outlier views", w), ("Odd law           ██████████", y),
                          ("Old feud          ████", SUB), ("Failed invention  ███", SUB)], None),
-        ("2. Era dossier", [("Dated events, people, places, dress, myths.", w),
+        ("2. Era dossier", [("Dated events, people, places, dress.", w),
                             ("Each entry cites a Wikipedia page.", w), ("Every script line ties to one event.", g)],
          None),
         ("3. Script + voice", [(line[:40], y), (line[40:80], y), ("Your cloned voice, with word timings.", w)],
          waveform(project / "voice" / "narration.wav")),
-        ("4. Stills", [("FLUX paints 4 tries per shot;", w), ("the still judge keeps the best.", w)], still.copy()),
-        ("5. Thinker = agent", [("Reads the line, the still, the history", w), ("and picks one allowed tool:", w),
+        ("4. Stills", [("FLUX paints 4 tries per shot,", w), ("and the still judge keeps the best.", w)], still.copy()),
+        ("5. Thinker = agent", [("Reads the line, the still and the steps", w),
+                                ("so far, and picks one allowed tool.", w),
                                 ("check · edit · plan · animate · finish", y), ("Code sets the order and budgets.", g)],
          None),
-        ("6. check_still", [("Still judge: matches line and era   ✓", g), ("Trait questions vs reference:", w),
-                            ("  short tail?     yes   ✓", g), ("  extra legs?     no    ✓", g)], still.copy()),
-        ("7. edit_still", [("When a trait fails: Qwen-Image-Edit", w), ("redraws only that part, with the", w),
-                           ("reference and the owner's keep-list.", w)], None),
-        ("8. plan_motion", [("• camera: slow push-in", w), ("• subject: ears twitch", w),
+        ("6. check_still", [("Still judge, line and era         ✓", g), ("Trait questions vs the reference", w),
+                            ("  short tail?     yes   ✓", g), ("One look, like the look shots  ✓", g)], still.copy()),
+        ("7. edit_still", [("A wrong trait gets a Qwen edit of", w), ("only the subject, blended back in.", w),
+                           ("An off-look still climbs a ladder,", w), ("colours first, then a redraw.", y)], None),
+        ("8. plan_motion", [("• camera, slow push-in", w), ("• subject, ears twitch", w),
                             ("• one concrete moving thing", w), ("• checks for the gate and judge", g)], None),
-        ("9. animate + gate", [("Wan 2.2 takes, then the metric gate:", w), ("motion ✓  shape ✓  identity ✓", g),
+        ("9. animate + gate", [("Wan 2.2 takes, then the metric gate", w), ("motion ✓  shape ✓  identity ✓", g),
                                ("drift ✓  regrowth ✓", g)], clip),
-        ("10. finish / give_up", [("Passing shot → finish", g), ("Budget spent → logs/<topic>-open.md", r),
-                                  ("for you to look at.", w)], None),
-        ("11. Render", [("Timeline, crossfades, captions,", w), ("music at -14 LUFS.", w)], render),
-        ('12. Human review', [('"0:23 a third leg" -c limb_loss', y), ("--keep motion: keep the good part", y),
-                              ("Every note becomes a label.", w)], None),
-        ("13. Lessons + cases", [("Lessons feed the thinker and judges.", w), ("Wrong turns become agent cases.", w)],
+        ("10. Serving", [("Wan, Qwen-Edit and FLUX start once", w), ("they fit in memory. The vision model", w),
+                         ("stays warm until they need its room.", w), ("just perf shows time and swap per call.", g)],
          None),
-        ("14. Evals", [("eval-gate: every label called right", g), ("eval-agent: right tool per case", g),
+        ("11. finish / give_up", [("Passing shot, finish", g), ("Budget spent, logs/<topic>-open.md", r),
+                                  ("for you to look at.", w)], None),
+        ("12. Trajectory store", [("Every step and its model calls go to", w), ("machine.db in one transaction.", w),
+                                  ("A killed run carries on.", g), ("just trajectory <topic> replays it.", y)], None),
+        ("13. Render", [("Timeline, crossfades, captions,", w), ("music at -14 LUFS.", w)], render),
+        ("14. Human review", [('"0:23 a third leg" -c limb_loss', y), ("--keep motion keeps the good part.", y),
+                              ("Every note becomes a label.", w)], None),
+        ("15. studio learn", [("Steps become agent cases, faults", w), ("become proposed lessons, labels", w),
+                              ("re-fit the thresholds.", w)], None),
+        ("16. Evals", [("eval-gate, every label called right", g), ("eval-agent, right tool per case", g),
                        ("Scores per version, before each release.", w)], None),
     ]  # fmt: skip
     frames = []
