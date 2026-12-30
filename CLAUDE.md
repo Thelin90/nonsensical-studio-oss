@@ -53,8 +53,8 @@ Single steps: `judge-stills`, `pick`, `stills-check`, `think`, `animate`, `rende
 `plan_motion`, `animate`, `finish`, `give_up`) from the results so far. `domain/agent/policy.py` decides which tools
 are allowed: still first, GPU time only on a passing still, a budget per tool. `check_still` asks yes/no questions per
 trait in `refs/subject.yaml`, trusting those the reference answers right. Per-shot `"keep": [...]` in `animate.json`
-lists what the owner liked. Steps go to `logs/<topic>-agent.jsonl`, open shots to `logs/<topic>-open.md`. It stops
-before upload.
+lists what the owner liked. Steps go to `machine.db` (`just trajectory <topic>`), open shots to
+`logs/<topic>-open.md`. It stops before upload. Heavy models start once they fit in memory (`config.MODEL_MEMORY`).
 
 **Models:** `research`, `era`, `think`, the judges and the agent use the open model in Ollama (README "Open models").
 `shots`, `voice`, `edit` and `animate` load large local models (an `animate` take runs up to an hour): ask before

@@ -48,6 +48,16 @@ their own virtual environments, and asks the open model in Ollama for plans, ver
 
 ![The system](docs/media/diagrams/system.png)
 
+| Layer | What it does | Where |
+|---|---|---|
+| Agents | per shot, the thinker picks a tool; rules in code allow it | `application/agent/`, `domain/agent/` |
+| Serving | a heavy model starts once it fits in memory; the open model stays warm until a heavy one needs its room | `adapters/project/memory.py`, `config.MODEL_MEMORY` |
+| Models | FLUX, Qwen-Edit, Wan, Chatterbox in worker scripts; Qwen3-VL in Ollama | `adapters/*/…_worker.py` |
+| State | `machine.db`: shot progress, every agent step with its model calls, the outbox to the lake | `adapters/machine/store.py` |
+| Knowledge | the lake: takes, labels, traces, lessons, model weights by sha256 | [docs/data-lake.md](docs/data-lake.md) |
+
+`just perf` shows where time and swap go per kind of model call; `just trajectory <topic>` replays what the agent did.
+
 ### The code
 
 Hexagonal: rules are pure functions, and everything that touches a model, a file or the network sits behind a port,
@@ -80,7 +90,7 @@ so tests run on fakes. Each layer uses the same stage folders (`research`, `scri
 | Timeline, project files, runtime | [architecture §4–6](docs/architecture.md#4-timeline-and-transitions) |
 | Data lake | [docs/data-lake.md](docs/data-lake.md) |
 | Deployment: Docker, Helm, many requests | [docs/deployment.md](docs/deployment.md) |
-| Inference in workers: hardware, inference mode, batching | [docs/inference.md](docs/inference.md) |
+| Inference: memory budget, warm models, hardware, batching | [docs/inference.md](docs/inference.md) |
 | Code rules | [CLAUDE.md](CLAUDE.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Quick start
