@@ -69,6 +69,10 @@ stills-check topic *args:
 learn topic:
     {{studio}} learn {{topic}}
 
+# the approved subject painted into the poses of refs/real/ (or `--pose "standing"`), accepted only above the best other individual
+poses topic *args:
+    {{studio}} poses "$@"
+
 # thinker: plan prompts, judge checks and still edits -> shot_plans.json: `just think <topic> 5 9`
 think topic *args:
     {{studio}} think "$@"

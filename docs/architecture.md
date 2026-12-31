@@ -161,9 +161,26 @@ from an OWLv2 crop of the frozen shot with Qwen-Image-Edit-2511 and keeps the re
 likeness. The swapped still becomes the scene later redraws start from, and a redraw replaces a still only when a
 seed beats it. When the swaps are spent the shot ends open for my review. A blended edit kept only 3 to 5% of a new
 animal, a redraw given the whole shot kept its own animal, and
-2509 swapped at 0.33 with colour noise where 2511 reached 0.60 with a clean scene. DINOv2 also sees pose, so a held
-animal that looks right scored 0.58 to 0.63 against seated subject shots. Such a shot ends open for my review, with the
-swapped still in place.
+2509 swapped at 0.33 with colour noise where 2511 reached 0.60 with a clean scene.
+
+### A Pose Bank
+
+DINOv2 also sees pose. With every subject shot seated, the right animal standing or held scored 0.58 to 0.64, while
+other individuals reached 0.73, so one bar could not tell them apart. So before it checks any still, the agent builds a
+pose bank once per project.
+
+* Each real picture in `refs/real/` gives a pose. Qwen-Image-Edit-2511 paints the subject crop (image 2) into the pose
+  and framing of the real picture (image 1), best of 3 seeds, as `refs/pose-<name>.png`.
+* Without real pictures it paints the crop into the pose words of `poses` in `refs/subject.yaml`.
+* A pose picture joins the subject shots only when it passes the trait questions, its likeness to the subject shots
+  is at least the best likeness any still I labelled `other_subject` reached, and every such still scores below that
+  against the pose itself. Without such a label nothing joins.
+* Every try goes to `refs/poses.jsonl` with its seed, likeness, bar and reason. The bank is built again when a subject
+  shot, a real picture, `refs/subject.yaml` or my still labels change.
+* A still is then compared with every subject shot and accepted pose in one identity worker call, which loads OWLv2
+  and DINOv2 once, and the closest one counts.
+
+`just poses <topic>` builds the bank again by hand, and `--pose "standing"` gives pose words.
 
 On 9 stills I judged by eye, the same animal scored 0.83 and 0.84 and every other one 0.48 to 0.73. The 8B vision
 model, asked the same question, called every one of them the same animal.

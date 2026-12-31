@@ -63,7 +63,17 @@ from nonsensical_studio.domain.script.packaging import estimate_seconds, spoken
 from nonsensical_studio.domain.script.sentences import split_sentences
 from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD, flagged
 from nonsensical_studio.domain.stills.still_judge import eval_still_judge
-from nonsensical_studio.domain.stills.subject import IDENTITY, LABELS, SAME, fit_bar, reference_shot, traits_text
+from nonsensical_studio.domain.stills.subject import (
+    IDENTITY,
+    LABELS,
+    SAME,
+    fit_bar,
+    reference_shot,
+    trait_questions,
+    traits_text,
+    trusted,
+    wrong_traits,
+)
 from nonsensical_studio.ports import ClipJudge, ClipScorer, Lake
 
 STAMP = "%Y%m%d-%H%M%S"  # file-name timestamps
@@ -223,6 +233,58 @@ def _anchors(repo: Any, traits: dict[str, Any]) -> list[Path]:
             shutil.copy(still, frozen)
         out += [frozen] if frozen.exists() else []
     return out
+
+
+def _main_character(repo: Any) -> tuple[dict[str, Any], str, dict[str, str], list[Path], Path]:
+    """refs/subject.yaml, subject.txt, the trait questions the reference answers right, the subject shots and the
+    subject crop edits draw from."""
+    from nonsensical_studio.adapters.stills.still_identity import still_identity
+
+    spec, reference = read_subject(repo.root / "refs" / "subject.yaml"), _reference(repo)
+    subject, questions = (repo.root / "subject.txt").read_text().strip(), trait_questions(spec)
+    if questions and reference.exists():
+        questions = trusted(questions, ask_traits(reference, questions))
+        print(f"trait questions the reference answers right: {len(questions)}")
+    anchors = _anchors(repo, spec)
+    crop = anchors[0].with_name(f"{anchors[0].stem}-crop.png") if anchors else reference
+    if anchors and not crop.exists():
+        still_identity(subject, anchors[0], [], crop)  # the animal alone: given the whole shot, a redraw kept its own
+    return spec, subject, questions, anchors, crop
+
+
+def _pose_bank(repo: Any, who: Any, editor: Any, poses: tuple[str, ...] = (), force: bool = False) -> list[Path]:
+    """The accepted pose anchors, the bank built again when an input changed. The bar is the owner's other_subject
+    labels, by their cached likeness to the subject shots and by theirs to each pose."""
+    from nonsensical_studio.adapters.stills.still_identity import still_identity
+    from nonsensical_studio.application.stills.pose_bank import pose_anchors, pose_bank, real_pictures, stale
+
+    (spec, subject, questions, anchors, crop), root = who, repo.root
+    inputs = [*anchors, *real_pictures(root), root / "refs" / "subject.yaml", root / "still_labels.jsonl"]
+    if anchors and (force or stale(root, inputs)):
+        others = {p: v for p, v, same in _label_scores(root, subject, anchors) if not same}
+
+        def likeness(pose: Path) -> float | None:
+            return still_identity(subject, anchors, [pose])[pose]
+
+        def near(pose: Path) -> list[float]:  # the other individuals against the pose itself
+            return [x for x in still_identity(subject, pose, [*others]).values() if x is not None]
+
+        def faults(pose: Path) -> list[str]:
+            return wrong_traits(spec, ask_traits(pose, questions)) if questions else []
+
+        must, words = spec.get("must") or [], poses or tuple(spec.get("poses") or [])
+        rows = pose_bank(root, editor, crop, must, likeness, [*others.values()], faults, near, words)
+        print(f"pose bank: {sum(r['accepted'] for r in rows)} of {len(rows)} tries accepted (refs/poses.jsonl)")
+    return pose_anchors(root)
+
+
+def cmd_poses(a: argparse.Namespace) -> None:
+    """The pose bank built again: refs/pose-*.png and refs/poses.jsonl."""
+    from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
+
+    repo = _project(a.project)
+    for p in _pose_bank(repo, _main_character(repo), QwenImageEdit(steps=8), tuple(a.pose or ()), force=True):
+        print(f"  pose anchor {p.relative_to(repo.root)}")
 
 
 def _subject_rules(repo: Any) -> str:
@@ -520,9 +582,9 @@ def _still_labels(root: Path) -> list[dict[str, Any]]:
     return list({e["sha"]: e for e in events if e.get("sha")}.values())
 
 
-def _identity_bar(root: Path, subject: str, anchors: list[Path], fallback: float) -> float:
-    """The main character bar fitted on the owner's identity labels, each scored against its closest subject shot.
-    Scores are cached in still_labels/identity.json by label sha and anchor sha."""
+def _label_scores(root: Path, subject: str, anchors: list[Path]) -> list[tuple[Path, float, bool]]:
+    """The owner's identity labels (picture, likeness to the closest subject shot, same individual), cached in
+    still_labels/identity.json by label sha and anchor sha."""
     import hashlib
 
     from nonsensical_studio.adapters.stills.still_identity import still_identity
@@ -534,9 +596,14 @@ def _identity_bar(root: Path, subject: str, anchors: list[Path], fallback: float
         if todo := [kept / f"{e['sha']}.png" for e in labels if f"{e['sha']}-{key}" not in cache]:
             cache |= {f"{p.stem}-{key}": v for p, v in still_identity(subject, anchor, todo).items()}
             cache_path.write_text(json.dumps(cache, indent=1) + "\n")
-    best = [(v, IDENTITY[e["category"]]) for e in labels
+    return [(kept / f"{e['sha']}.png", v, IDENTITY[e["category"]]) for e in labels
             if (v := max((x for k in keys if (x := cache.get(f"{e['sha']}-{k}")) is not None), default=None))
             is not None]  # fmt: skip
+
+
+def _identity_bar(root: Path, subject: str, anchors: list[Path], fallback: float) -> float:
+    """The main character bar fitted on the owner's identity labels, each scored against its closest subject shot."""
+    best = [(v, same) for _, v, same in _label_scores(root, subject, anchors)]
     bar, why = fit_bar([v for v, s in best if s], [v for v, s in best if not s], fallback)
     print(f"identity bar {bar:.2f} {why}")
     return bar
@@ -663,37 +730,24 @@ def _agent(a: argparse.Namespace) -> list[int]:
         redraw_text,
         subject_edit,
         swap_text,
-        trait_questions,
-        trusted,
-        wrong_traits,
     )
     from nonsensical_studio.domain.stills.verdicts import passes
 
     repo = _project(a.project)
     era, lines = _require_era(repo), _lines(repo)
     thinker, still_judge, scorer = _thinker(repo), _still_judge(repo), _scorer(repo)
-    reference, traits = _reference(repo), _subject_rules(repo)
-    subject = (repo.root / "subject.txt").read_text().strip()
-    spec_traits = read_subject(repo.root / "refs" / "subject.yaml")
+    traits, who = _subject_rules(repo), _main_character(repo)
+    spec_traits, subject, questions, anchors, reference = who  # edits and redraws draw the animal from the crop
     threshold = float(spec_traits.get("identity_threshold", DEFAULT_THRESHOLD))
-    questions = trait_questions(spec_traits)
     wrong_now: dict[int, list[str]] = {}
-    if questions and reference.exists():
-        questions = trusted(questions, ask_traits(reference, questions))
-        print(f"trait questions the reference answers right: {len(questions)}")
-    anchors = _anchors(repo, spec_traits)
     same_bar = _identity_bar(repo.root, subject, anchors, float(spec_traits.get("same_threshold", SAME)))
-    crop = anchors[0].with_name(f"{anchors[0].stem}-crop.png") if anchors else reference
-    if anchors and not crop.exists():
-        still_identity(subject, anchors[0], [], crop)  # the animal alone: given the whole shot, a redraw kept its own
-    reference = crop  # edits and redraws draw the animal from the anchor
 
     def subject_wrong(shot: int, still: Path) -> list[str]:
         """Wrong traits, then a subject that is not the anchor's individual, whatever the line tells. A subject shot
         is held to its own frozen copy, so a redraw of it keeps the approved animal."""
         wrong = wrong_traits(spec_traits, ask_traits(still, questions)) if questions else []
         if anchors:
-            other = not_anchor([still_identity(subject, a, [still])[still] for a in anchors], same_bar)
+            other = not_anchor([still_identity(subject, anchors, [still])[still]], same_bar)
             wrong += [other] if other else []
         return wrong
 
@@ -708,6 +762,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         return [f"shows {r}" for r in ask_shows(still, asked)]
 
     editor = timed(QwenImageEdit(steps=8), "qwen-image-edit", "8step")
+    anchors += _pose_bank(repo, who, editor)  # a still in another pose is compared with a reference in that pose
     profile = argparse.Namespace(profile=a.profile, steps=40, width=704, height=1280, guidance=5.0, cache=0.0)
     animator, frames, spec = _animator(profile), _frames(repo), _json(repo.root / "animate.json")
     blending = spec_traits.get("blend_edits", True)
@@ -822,7 +877,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
             out = repo.edit_path(st.shot, f"swap-{seed}")
             editor.edit(still, swap_text(spec_traits.get("must") or []), seed, out, (reference,))
-            likeness[out] = max((x for a in anchors if (x := still_identity(subject, a, [out])[out])), default=0.0)
+            likeness[out] = still_identity(subject, anchors, [out])[out] or 0.0
             if likeness[out] >= same_bar:
                 break
         best = max(likeness, key=likeness.__getitem__)
@@ -1409,6 +1464,8 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
       o("--tries", action=F, help="rank the current tries of every shot by identity"),
       o("--label", nargs="+", help='N same_subject|other_subject|wrong_subject|good "note": the owner\'s label')]),
     ("learn", cmd_learn, True, "after a run: the identity bar fitted on the owner's labels", []),
+    ("poses", cmd_poses, True, "paint the approved subject into the poses of refs/real/ -> refs/poses.jsonl",
+     [o("--pose", nargs="*", help='pose words when refs/real/ is empty, e.g. "standing on a table"')]),
     ("think", cmd_think, True, "plan motion prompts, judge checks and still edits -> shot_plans.json",
      [o("shots", type=int, nargs="*", help="default: every shot"),
       o("--apply", action=F, help="also write each plan's prompt and checks to animate.json"),

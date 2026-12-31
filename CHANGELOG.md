@@ -7,6 +7,8 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 ## Unreleased
 The main character bar is fitted on my `same_subject` and `other_subject` still labels, halfway between them, and falls back to 0.78 when they overlap. The agent and the new `studio learn <topic>` print the bar and its source. `stills-check` fits its threshold the same way.
 
+A pose bank paints the approved subject into the poses of real pictures. A pose joins the subject shots only at or above every labelled other individual, which must also score lower against the pose. Each still meets every subject shot in one worker call. `just poses <topic>` rebuilds it.
+
 ## v0.7.20
 The subject shots are checked against their frozen copies too, so a look redraw of an approved shot keeps the approved animal.
 

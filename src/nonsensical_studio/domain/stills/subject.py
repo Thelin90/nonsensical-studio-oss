@@ -93,15 +93,42 @@ def positive(text: str) -> str:
     return kept + "." if kept and kept[-1] not in ".!?" else kept
 
 
+def pose_accepted(likeness: float | None, others: list[float], faults: list[str], near: list[float]) -> str:
+    """Empty when a pose picture may join the subject shots, else why not. It must pass the trait checks, match the
+    subject shots at least as well as the best labelled other individual did, and every labelled other must score
+    below that against the pose itself. In one pose only, the right subject standing scored 0.58 to 0.64 while other
+    individuals reached 0.73. Without a labelled other there is no bar."""
+    if not others:
+        return "no labelled other individual to set the bar"
+    if faults or likeness is None:
+        return "; ".join(faults) or "subject not found"
+    if likeness < max(others):
+        return f"likeness {likeness:.2f} below {max(others):.2f} of another individual"
+    return f"another individual scores {max(near):.2f} against this pose" if near and max(near) >= likeness else ""
+
+
+def _same(must: list[str]) -> str:
+    return (f"the same individual, {'; '.join(must) or 'as shown'}, at its full adult size and build, with its coat "
+            "colours and pattern, leg colours and face markings")  # fmt: skip
+
+
+def pose_text(must: list[str], pose: str = "") -> str:
+    """The main character in a new pose: from pose words (the crop is the only image) or from a real picture's pose
+    (image 1) with the crop as image 2. Qwen-Image-Edit-2511 reads its pictures in order."""
+    if pose:
+        return f"The animal from the first image {pose.strip()}: {_same(must)}. Its whole body in frame."
+    return (
+        f"The animal from the second image in the exact pose and framing of the subject in the first image: "
+        f"{_same(must)}. Keep the pose, the camera angle and the place of the first image."
+    )
+
+
 def swap_text(must: list[str]) -> str:
     """The main character painted into the still from its subject crop, everything else kept. Qwen-Image-Edit-2511
     reads its pictures in order; a long style redraw kept the still's own animal."""
     return (
-        "Replace the animal in the first image with the animal from the second image: the same individual, "
-        f"{'; '.join(must) or 'as shown'}, at its full adult size and build, with its coat colours and pattern, leg "
-        "colours and face markings. "
-        "Keep everything else in the first image the same: the people, their clothes, the place, the composition and "
-        "the painted style."
+        f"Replace the animal in the first image with the animal from the second image: {_same(must)}. Keep everything "
+        "else in the first image the same: the people, their clothes, the place, the composition and the painted style."
     )
 
 
