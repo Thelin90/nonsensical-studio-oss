@@ -12,6 +12,18 @@
 
 The studio turns a history topic into an animated YouTube Short on one machine with open models only.
 
+## Design Goal
+
+Anyone runs it on any topic, and it runs on its own until the Short is good enough, then gets better with every run.
+Every change I make follows from that.
+
+* **A fix is a step for every project**. A defect found on one Short becomes a tool, a check or a rule the agent runs
+  on every topic, never a hand fix to that Short.
+* **The agent measures itself**. Bars and thresholds come from my labels in the run, so a hand measurement is only a
+  first look.
+* **The engine stays generic**. It holds no topic, subject or project words, and a project brings its own.
+* **No asks during a run**. Budgets end a shot as open for my review, and a human still approves before anything ships.
+
 The core idea is **paint first, then animate**. Every shot starts as a still that a human approves or the still judge
 picks, and only then do we animate it. Every take goes through a quality gate before we use it.
 
@@ -223,6 +235,9 @@ becomes part of the loop.
 * **Provenance**. Each take records its profile, still, prompt and rule version.
 * **Review by time**. `studio reject <topic> "0:05 the ground explodes" -c chaos` maps the time to the shot.
 * **New models**. The agent may fetch an open, commercial-safe model the measurements call for, and reports why.
+* **Real subject references**. For a real subject the research agent gathers public-domain and CC pictures of it from
+  open archives, with source and licence logged, and the swap model paints the approved subject into each of their
+  poses. A still is then compared with the reference in its own pose.
 
 ## The Machine
 
