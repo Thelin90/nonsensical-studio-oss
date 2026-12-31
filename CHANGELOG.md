@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.22
+A still showing another individual gets its swap before any look rung. A colour match had spent a step on a still that kept the wrong animal.
+
 ## v0.7.21
 The main character bar is fitted on my `same_subject` and `other_subject` labels, 0.78 when they overlap. For a real subject the research agent gathers open-licence pictures (public domain, CC0, CC BY) from Wikimedia Commons into `refs/real/`, each logged with source and licence.
 
