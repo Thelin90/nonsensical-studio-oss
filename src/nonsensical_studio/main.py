@@ -752,9 +752,15 @@ def _agent(a: argparse.Namespace) -> list[int]:
         """The next rung of the look ladder: a redraw repaints the shot's own scene in a look shot's style."""
         n, still = look_tries.get(st.shot, 0) + 1, repo.shot_path(st.shot)
         look_tries[st.shot] = n
-        shutil.copy(still, repo.edit_path(st.shot, f"look-before-{_now(STAMP)}"))
+        shutil.copy(still, before := repo.edit_path(st.shot, f"look-before-{_now(STAMP)}"))
         if rung == "redraw":  # the seed with the fewest wrong traits, then showing the line, then on the look
-            scene, faults = repo.load_script().prompts[st.shot - 1], {}
+
+            def fault(out: Path) -> tuple[int, int, bool]:
+                _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
+                missed = (not passes(v, st.line, bool(questions))) + len(era_wrong(st.shot, out))
+                return len(subject_wrong(st.shot, out)), missed, bool(off_look(palette(out), looks))
+
+            scene, faults = repo.load_script().prompts[st.shot - 1], {before: fault(before)}  # never worse than now
             now = wrong_now.get(st.shot, [])
             seen = now + [w for w in wrong_last.get(st.shot, []) if w not in now]
             fix = thinker.polish(repo.shot_path(st.shot), scene, seen) if seen else ""  # findings as positive targets
@@ -765,10 +771,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
                 out = repo.edit_path(st.shot, f"redraw-{seed}")
                 editor.edit(base, text, seed, out, (look_shots[0], reference))
                 match_palette(out, look_shots, out)
-                wrong = subject_wrong(st.shot, out)
-                _, v = judge_stills({st.shot: out}, lines, era, still_judge, repo.root / "still_verdicts.json")[st.shot]
-                missed = (not passes(v, st.line, bool(questions))) + len(era_wrong(st.shot, out))
-                faults[out] = (len(wrong), missed, bool(off_look(palette(out), looks)))
+                faults[out] = fault(out)
                 if faults[out] == (0, 0, False):
                     break
             shutil.copy(min(faults, key=faults.__getitem__), still)
@@ -779,7 +782,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         for name in ("agent-origin", "agent-start"):  # the new look is the scene later edits start from
             shutil.copy(still, repo.edit_path(st.shot, name))
         st.still_ok, st.clip_ok = None, False
-        best = f"best of {len(faults)} redraws in a look shot's style, " if rung == "redraw" else ""
+        best = f"best of {len(faults) - 1} redraws and the still before, " if rung == "redraw" else ""
         return f"look {rung} (try {n}): {best}colours matched"
 
     def swap(st: ShotState) -> str:
@@ -795,7 +798,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
                 break
         best = max(likeness, key=likeness.__getitem__)
         shutil.copy(best, still)
-        for name in ("agent-origin", "agent-start"):  # later edits start from the swapped still
+        for name in ("agent-origin", "agent-start", "scene"):  # later edits and redraws start from the swapped still
             shutil.copy(still, repo.edit_path(st.shot, name))
         st.spent["edit_still"] = st.spent.get("edit_still", 0) - 1  # the swap has its own limit
         wrong_now.pop(st.shot, None)
