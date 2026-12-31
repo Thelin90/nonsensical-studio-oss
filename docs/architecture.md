@@ -331,7 +331,8 @@ Each file format has a Pandera schema in `models/<stage>/contracts.py`, and a ba
 
 # 6. Runtime
 
-Measured on an M5 Pro with 24 GB.
+Measured on an M5 Pro with 24 GB. `just auto` keeps the machine awake for the whole run, and a closed lid still
+sleeps it.
 
 | Step | Time | Memory peak |
 |---|---|---|
