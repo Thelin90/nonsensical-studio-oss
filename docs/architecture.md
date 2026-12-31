@@ -47,7 +47,7 @@ labels and `datasets/preference_pairs.jsonl`.
 | Gate | CLIP, LAION aesthetic, OpenCV, OWLv2, SAM 2.1 | MIT / Apache 2.0 | `~/code/video-gen/.venv` |
 | Thinker, dossier, judges | Qwen3-VL-8B in Ollama, JSON Schema answers | Apache 2.0 | Ollama |
 | Era sources | Wikipedia and Wikidata, read only | CC BY-SA, CC0 | free, no key |
-| Real subject pictures | Wikimedia Commons, Library of Congress, read only | public domain, CC0, CC BY | free, no key |
+| Real subject pictures | Wikimedia Commons, read only | public domain, CC0, CC BY | free, no key |
 | Render | ffmpeg | LGPL/GPL, called as a program | system |
 | Data lake | Delta, Lance, VersityGW | Apache 2.0 | `.venv`, Homebrew |
 
@@ -271,7 +271,7 @@ The research agent's tools run in order (`build_dossier`, `write_script`, `lint_
 When the subject is a real individual, the stills need more than one photo of it. So `write_subject` also asks the
 model whether the subject is real and what archives call it, and writes `real` and `name` into `refs/subject.yaml`.
 
-* A real subject's pictures come from Wikimedia Commons and the Library of Congress, free and keyless
+* A real subject's pictures come from Wikimedia Commons, free and keyless, and a busy search is tried 3 times
 * Only public domain, CC0 and CC BY pictures are kept (`config.REFERENCE_LICENCES`)
 * Each picture lands in `refs/real/` with one row in `sources.jsonl`, its url, archive, licence, credit and sha256
 * A listed url or sha256 is never fetched or saved again, so a rerun only adds

@@ -7,8 +7,8 @@ from nonsensical_studio.config import REFERENCE_LICENCES
 PICS = [
     {"url": "https://a/1.jpg", "archive": "commons", "title": "one", "licence": "CC0", "credit": "x"},
     {"url": "https://a/2.jpg", "archive": "commons", "title": "two", "licence": "CC BY-NC 2.0", "credit": "x"},
-    {"url": "https://b/3.png", "archive": "loc", "title": "three", "licence": "Public domain", "credit": "y"},
-    {"url": "https://b/4.jpg", "archive": "loc", "title": "same bytes", "licence": "Public domain", "credit": "y"},
+    {"url": "https://b/3.png", "archive": "other", "title": "three", "licence": "Public domain", "credit": "y"},
+    {"url": "https://b/4.jpg", "archive": "other", "title": "same bytes", "licence": "Public domain", "credit": "y"},
 ]
 
 

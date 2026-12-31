@@ -7,7 +7,7 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 ## Unreleased
 The main character bar is fitted on my `same_subject` and `other_subject` still labels, halfway between them, and falls back to 0.78 when they overlap. The agent and the new `studio learn <topic>` print the bar and its source. `stills-check` fits its threshold the same way.
 
-The research agent marks the subject real or fictional. A real subject's open-licence pictures (public domain, CC0, CC BY) come from Wikimedia Commons and the Library of Congress into `refs/real/`, each logged with its source and licence. `just gather <topic>` runs it alone.
+The research agent marks the subject real or fictional. A real subject's open-licence pictures (public domain, CC0, CC BY) come from Wikimedia Commons into `refs/real/`, each logged with its source and licence. `just gather <topic>` runs it alone.
 
 ## v0.7.20
 The subject shots are checked against their frozen copies too, so a look redraw of an approved shot keeps the approved animal.

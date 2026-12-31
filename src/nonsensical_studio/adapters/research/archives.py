@@ -1,5 +1,5 @@
-"""Real pictures of a subject from free open archives, Wikimedia Commons and the Library of Congress: read only,
-no keys, one small request at a time. The licence filter is domain/research/references.py."""
+"""Real pictures of a subject from Wikimedia Commons: read only, no keys, one small request at a time. The licence
+filter is domain/research/references.py."""
 
 import json
 import re
@@ -10,10 +10,11 @@ import urllib.request
 from typing import Any
 
 from nonsensical_studio.adapters.research.wikipedia_pageviews import USER_AGENT
-from nonsensical_studio.config import COMMONS_API, LOC_PHOTOS
+from nonsensical_studio.config import COMMONS_API
 
 PAGE = 20  # results per request
 PAUSE = 1.0  # seconds before each request
+BACKOFF = (10, 30)  # seconds before the 2nd and 3rd try of a busy or failed search
 
 
 def download(url: str) -> bytes:
@@ -47,25 +48,12 @@ def commons(query: str, limit: int) -> list[dict[str, str]]:
     return out
 
 
-def loc(query: str, limit: int) -> list[dict[str, str]]:
-    """Photos whose rights say no known restrictions or public domain, at their largest size."""
-    out = []
-    for r in _json(LOC_PHOTOS, {"q": query, "fo": "json", "c": min(limit, PAGE), "at": "results"}).get("results", []):
-        item = r.get("item") or {}
-        rights = " ".join(str(r.get("rights") or item.get(k) or "") for k in ("rights_information", "rights_advisory"))
-        licence = next((n for n in ("no known restrictions", "public domain") if n in rights.lower()), rights[:80])
-        if images := [urllib.parse.urljoin(LOC_PHOTOS, u.split("#")[0]) for u in r.get("image_url") or []]:
-            out.append({"url": images[-1], "archive": "loc", "title": str(r.get("title", "")), "licence": licence,
-                        "credit": "Library of Congress"})  # fmt: skip
-    return out
-
-
 def search(query: str, limit: int) -> list[dict[str, str]]:
-    """Both archives in turn; an archive that fails is reported and skipped."""
-    found = []
-    for archive in (commons, loc):
+    """Commons, 3 tries with backoff ("search too busy"), then reported and skipped."""
+    for wait in (*BACKOFF, None):
         try:
-            found += archive(query, limit)
+            return commons(query, limit)
         except (OSError, ValueError) as e:
-            print(f"gather: {archive.__name__} failed: {e}", file=sys.stderr)
-    return found
+            print(f"gather: Commons failed: {e}" + (f", again in {wait} s" if wait else ", skipped"), file=sys.stderr)
+            time.sleep(wait or 0)
+    return []

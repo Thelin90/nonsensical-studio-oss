@@ -3,7 +3,7 @@ from nonsensical_studio.domain.research.references import file_name, fresh, lice
 
 
 def test_open_licences_pass_and_nc_nd_sa_fail() -> None:
-    kept = ["Public domain", "PD-US", "PD-old-70", "CC0", "CC BY 4.0", "CC-BY-2.0", "No known restrictions"]
+    kept = ["Public domain", "PD-US", "PD-old-70", "CC0", "CC BY 4.0", "CC-BY-2.0"]
     refused = ["CC BY-SA 4.0", "CC BY-NC 2.0", "CC BY-ND 3.0", "All rights reserved", ""]
     assert all(licence_ok(x, REFERENCE_LICENCES) for x in kept)
     assert not any(licence_ok(x, REFERENCE_LICENCES) for x in refused)
