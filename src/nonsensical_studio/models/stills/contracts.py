@@ -16,6 +16,20 @@ class SubjectTraits(pa.DataFrameModel):
     style_shots: maybe(pl.List(pl.Int64)) = pa.Field(nullable=True)  # the owner's look shots: all stills match them
     subject_shots: maybe(pl.List(pl.Int64)) = pa.Field(nullable=True)  # the owner's subject: every still shows it
     same_threshold: float | None = pa.Field(nullable=True, ge=0, le=1)  # likeness to the subject shots
+    poses: maybe(TEXTS) = pa.Field(nullable=True)  # pose words for the pose bank when refs/real/ is empty
+
+
+class PoseLine(pa.DataFrameModel):
+    """One try in refs/poses.jsonl: the subject painted into a real picture's pose, or into pose words."""
+
+    source: str
+    pose: str | None = pa.Field(nullable=True)  # refs/pose-<source>.png
+    seed: int | None = pa.Field(nullable=True)
+    likeness: float | None = pa.Field(nullable=True)  # best DINOv2 likeness to the subject shots
+    bar: float | None = pa.Field(nullable=True)  # the best likeness a labelled other individual reached
+    near: float | None = pa.Field(nullable=True)  # the best labelled other individual against this pose
+    accepted: bool
+    why: str
 
 
 class IdentityLine(pa.DataFrameModel):

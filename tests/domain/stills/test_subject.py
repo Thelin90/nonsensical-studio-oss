@@ -103,3 +103,35 @@ def test_the_bar_falls_back_but_never_at_an_other_individual():
     assert fit_bar([0.7], [0.8], 0.78) == (0.81, "(fallback: labels overlap)")
     assert fit_bar([], [0.5], 0.78) == (0.78, "(fallback: no same labels)")
     assert fit_bar([0.805], [0.8], 0.5)[0] == 0.81  # a midpoint too close to the other label
+
+
+def test_a_pose_joins_only_at_or_above_the_best_other_individual():
+    from nonsensical_studio.domain.stills.subject import pose_accepted
+
+    assert pose_accepted(0.74, [0.6, 0.73], [], [0.7]) == ""
+    assert pose_accepted(0.73, [0.73], [], []) == ""
+    assert "below 0.73" in pose_accepted(0.70, [0.6, 0.73], [], [])
+    assert pose_accepted(0.9, [0.73], ["missing a short tail"], []) == "missing a short tail"
+    assert pose_accepted(None, [0.73], [], []) == "subject not found"
+
+
+def test_a_pose_another_individual_matches_as_well_stays_out():
+    from nonsensical_studio.domain.stills.subject import pose_accepted
+
+    assert pose_accepted(0.80, [0.73], [], [0.80]) == "another individual scores 0.80 against this pose"
+    assert pose_accepted(0.80, [0.73], [], [0.79, 0.5]) == ""
+
+
+def test_without_a_measured_other_individual_no_pose_joins():
+    from nonsensical_studio.domain.stills.subject import pose_accepted
+
+    assert "no labelled other individual" in pose_accepted(0.99, [], [], [])
+
+
+def test_pose_text_by_image_order():
+    from nonsensical_studio.domain.stills.subject import pose_text
+
+    real = pose_text(["a short tail"])
+    assert real.startswith("The animal from the second image in the exact pose and framing of the subject in the first")
+    assert "a short tail" in real
+    assert pose_text([], "standing on a crate").startswith("The animal from the first image standing on a crate:")

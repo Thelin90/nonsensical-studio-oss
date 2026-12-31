@@ -1,11 +1,12 @@
 """Runs inside ~/code/video-gen/.venv (torch, transformers), never imported by the studio.
 
-usage: python still_identity_worker.py [--crop OUT.png] SUBJECT REFERENCE.png STILL.png ...  -> one JSON line
---crop saves the reference's subject crop: an edit model given the whole scene as its subject picture copies nothing.
+usage: python still_identity_worker.py [--crop OUT.png] [--references K] SUBJECT REFERENCE.png ... STILL.png ...
+-> one JSON line. --crop saves the first reference's subject crop: an edit model given the whole scene as its subject
+picture copies nothing. --references K: the first K pictures are references, and each still scores its closest one.
 
 Is the recurring subject the same animal in every still? OWLv2 (Apache 2.0) finds SUBJECT in each picture and
 DINOv2-small (Apache 2.0) embeds the crop: DINO features separate individual animals and breeds far better than
-CLIP's semantic ones. identity = cosine similarity of each crop to the reference crop (1 = the same picture).
+CLIP's semantic ones. identity = cosine similarity of each crop to the closest reference crop (1 = the same picture).
 A still where the subject is not found gets identity null. Pictures go through a DataLoader in batches.
 """
 
@@ -39,13 +40,14 @@ class Pictures(Dataset[Image.Image]):
 
 def main() -> None:
     crop_to, args = (sys.argv[2], sys.argv[3:]) if sys.argv[1] == "--crop" else ("", sys.argv[1:])
-    subject, reference, stills = args[0], args[1], args[2:]
+    k, args = (int(args[1]), args[2:]) if args[0] == "--references" else (1, args)
+    subject, references, stills = args[0], args[1 : 1 + k], args[1 + k :]
     owl_p, owl = Owlv2Processor.from_pretrained(DETECTOR), Owlv2ForObjectDetection.from_pretrained(DETECTOR)
     dino_p, dino = AutoImageProcessor.from_pretrained(EMBEDDER), AutoModel.from_pretrained(EMBEDDER)
     owl, dino = owl.eval().to(DEVICE), dino.eval().to(DEVICE)
 
-    vectors: list[torch.Tensor | None] = []  # per picture, reference first
-    for images in DataLoader(Pictures([reference, *stills]), collate_fn=list, **loader(BATCH)):
+    vectors: list[torch.Tensor | None] = []  # per picture, references first
+    for images in DataLoader(Pictures([*references, *stills]), collate_fn=list, **loader(BATCH)):
         inputs = owl_p(text=[[subject]] * len(images), images=images, return_tensors="pt").to(DEVICE)
         with torch.inference_mode():
             found = owl(**inputs)
@@ -66,11 +68,11 @@ def main() -> None:
             vecs = dict(zip(crops, torch.nn.functional.normalize(out[:, 0], dim=-1).cpu(), strict=True))
         vectors += [vecs.get(k) for k in range(len(images))]
 
-    ref = vectors[0]
-    if ref is None:
-        raise SystemExit(f"subject {subject!r} not found in the reference {reference}")
-    pairs = zip(stills, vectors[1:], strict=True)
-    scores = {path: None if v is None else round(float(v @ ref), 4) for path, v in pairs}
+    refs = [v for v in vectors[:k] if v is not None]
+    if not refs:
+        raise SystemExit(f"subject {subject!r} not found in the references {references}")
+    pairs = zip(stills, vectors[k:], strict=True)
+    scores = {path: None if v is None else round(max(float(v @ r) for r in refs), 4) for path, v in pairs}
     print(json.dumps({"identity": scores}), flush=True)
 
 
