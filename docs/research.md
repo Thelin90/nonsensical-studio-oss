@@ -47,7 +47,6 @@ If your PR adds a design choice, please add its row.
 | Sutton and Barto, Reinforcement Learning 2nd ed., 17.3 | when the observation is not Markov, build the state from the history | `agent_state` summarises tries, likeness and budgets |
 | Sutton and Barto, Reinforcement Learning 2nd ed., 17.2 and 17.4 | options as temporally extended actions, and reward design | a fix is an option until the next check, and the reward is versioned |
 | [ToolRL](https://arxiv.org/abs/2504.13958) (2025) | fine-grained rewards for tool choice and parameters train tool use better than outcome alone | a shaped step reward next to the terminal one |
-| PORTool (2025) | a policy trained on a tree of tool-call rollouts, each step rewarded | every step keeps its trace ids, so rollouts group per shot |
 
 # Prompting
 

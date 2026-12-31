@@ -667,10 +667,10 @@ def cmd_agent(a: argparse.Namespace) -> None:
 def _agent(a: argparse.Namespace) -> list[int]:
     """Run each shot as an agent (tools chosen by the thinker, allowed by domain/agent/policy.py); the open shots."""
     from nonsensical_studio.adapters.animation.wan_animator import take_tags
+    from nonsensical_studio.adapters.stills import still_identity as identity
     from nonsensical_studio.adapters.stills.edit_blend import blend_edit, remove_marks, still_sharpness
     from nonsensical_studio.adapters.stills.palette import match_palette, palette
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
-    from nonsensical_studio.adapters.stills.still_identity import still_identity
     from nonsensical_studio.application.agent.run_agent import Tool, run_agent
     from nonsensical_studio.application.animation.animate_shots import animate_shots, known_score
     from nonsensical_studio.application.stills.edit_shots import edit_shots
@@ -694,6 +694,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
 
     repo = _project(a.project)
     era, lines = _require_era(repo), _lines(repo)
+    still_identity = timed(identity.still_identity, "still-identity")  # its minutes count as GPU minutes
     thinker, still_judge, scorer = _thinker(repo), _still_judge(repo), _scorer(repo)
     reference, traits = _reference(repo), _subject_rules(repo)
     subject = (repo.root / "subject.txt").read_text().strip()
