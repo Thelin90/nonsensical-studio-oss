@@ -849,18 +849,14 @@ def _agent(a: argparse.Namespace) -> list[int]:
         return f"main character swapped in from the subject shot: best likeness {likeness[best]:.2f} of {len(likeness)}"
 
     def edit_still(st: ShotState, instruction: str) -> str:
-        if rung := rungs.get(st.shot):
-            return restyle(st, rung)
-        if (
-            anchors
-            and redraws.get(st.shot, 0) < REDRAWS
-            and any(w.startswith(OTHER) for w in traits_now.get(st.shot, []))
-        ):
-            return swap(st)
         other = [w for w in traits_now.get(st.shot, []) if w.startswith(OTHER)]
+        if anchors and other and redraws.get(st.shot, 0) < REDRAWS:  # the subject first: a look rung keeps the animal
+            return swap(st)
         if other and anchors:  # swaps spent, and a blend keeps 3-5% of a new animal: open for the owner
             st.done = f"gave up: {other[0]} after {redraws.get(st.shot, 0)} swaps"
             return st.done
+        if rung := rungs.get(st.shot):
+            return restyle(st, rung)
         scene_fault = blending and not traits_now.get(st.shot)  # traits right: a blend keeps the scene, redraw at once
         stuck = wrong_last.get(st.shot) and (scene_fault or other or st.spent.get("edit_still", 0) >= SUBJECT_EDITS)
         if stuck and look_shots and redraws.get(st.shot, 0) < REDRAWS:  # a blend keeps the scene: redraw it instead

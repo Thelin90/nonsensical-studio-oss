@@ -160,7 +160,7 @@ first use, so a later edit of those shots never moves the subject. Every still, 
 cropped by OWLv2 and compared with the frozen shots by DINOv2. Below 0.78 to the closest one it fails. A swap then paints the animal in
 from an OWLv2 crop of the frozen shot with Qwen-Image-Edit-2511 and keeps the rest of the picture, best of 3 seeds by
 likeness. The swapped still becomes the scene later redraws start from, and a redraw replaces a still only when a
-seed beats it. When the swaps are spent the shot ends open for my review. A blended edit kept only 3 to 5% of a new
+seed beats it. A swap comes before any look rung, since a colour match keeps the wrong animal. When the swaps are spent the shot ends open for my review. A blended edit kept only 3 to 5% of a new
 animal, a redraw given the whole shot kept its own animal, and
 2509 swapped at 0.33 with colour noise where 2511 reached 0.60 with a clean scene. DINOv2 also sees pose, so a held
 animal that looks right scored 0.58 to 0.63 against seated subject shots. Such a shot ends open for my review, with the
