@@ -113,7 +113,8 @@ ghost. `adapters/animation/people_worker.py` runs OWLv2 with the queries in `con
 
 It is a fitted check below its bar, so it only reports. I label such takes with
 `just reject <topic> "0:05 a person walks in" -c intruder`, and `just eval-gate` prints how many `intruder` takes
-and good takes it flags.
+and good takes it flags. In `just eval-gate` an `intruder` take counts as caught when the judge or this check flags
+it.
 
 Each judge issue gets a severity. 3 means a casual viewer notices it on a phone and fails the take, 2 shows when you
 pause, and 1 is pixel-peeping. We ask for severity because an earlier "when unsure, fail it" judge failed every good

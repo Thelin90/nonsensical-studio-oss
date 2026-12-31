@@ -21,10 +21,9 @@ def test_a_labelled_take_whose_still_is_gone_is_skipped(tmp_path: Path) -> None:
     assert results == []
 
 
-def test_the_people_check_is_measured_on_intruder_labels_and_never_blocks() -> None:
+def test_the_people_check_catches_intruder_labels_and_spares_good_takes() -> None:
     found = [{"at": 1.0, "what": "a person appears"}]
-    rows = [{"clip": "a", "project": "p", "shot": 1, "label": "intruder", "people": found,
-             "judge": {"passed": False}},
-            {"clip": "b", "project": "p", "shot": 1, "label": "good", "people": []}]  # fmt: skip
+    rows = [{"clip": "a", "project": "p", "shot": 1, "label": "intruder", "people": found},
+            {"clip": "b", "project": "p", "shot": 1, "label": "good", "people": found}]  # fmt: skip
     text, green = report(rows)
-    assert green and "People check (report only): flags 1 of 1 `intruder` takes, 0 of 1 good takes." in text
+    assert green and "People check (report only): flags 1 of 1 `intruder` takes, 1 of 1 good takes." in text

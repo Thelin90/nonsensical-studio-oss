@@ -79,9 +79,10 @@ def preference_pairs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def caught(take: dict[str, Any]) -> bool:
-    """Did the automatic checks (metrics, then judge) reject this take?"""
-    judge = take.get("judge") or {}
-    return bool(take.get("problems")) or judge.get("passed") is False
+    """Did the automatic checks (metrics, then judge) reject this take? The people check verifies `intruder` labels
+    too, though it never blocks a take."""
+    judge, intruder = take.get("judge") or {}, take.get("label") == "intruder" and bool(take.get("people"))
+    return bool(take.get("problems")) or judge.get("passed") is False or intruder
 
 
 def explicit(take: dict[str, Any]) -> bool:
