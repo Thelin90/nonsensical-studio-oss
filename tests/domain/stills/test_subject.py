@@ -1,5 +1,6 @@
 from nonsensical_studio.domain.stills.subject import (
     OTHER,
+    fit_bar,
     not_anchor,
     positive,
     redraw_text,
@@ -89,3 +90,16 @@ def test_a_swap_takes_the_animal_from_the_second_image_and_keeps_the_rest():
     text = swap_text(["a stub tail"])
     assert text.startswith("Replace the animal in the first image with the animal from the second image")
     assert "a stub tail" in text and "Keep everything else in the first image" in text
+
+
+def test_the_bar_sits_between_the_labelled_classes():
+    assert fit_bar([0.83, 0.84], [0.48, 0.73], 0.78) == (0.78, "from 2 same and 2 other labels")
+    assert fit_bar([0.9], [0.7], 0.78)[0] == 0.8
+
+
+def test_the_bar_falls_back_but_never_at_an_other_individual():
+    assert fit_bar([], [], 0.78) == (0.78, "(fallback: no labels)")
+    assert fit_bar([0.9], [], 0.78) == (0.78, "(fallback: no other labels)")
+    assert fit_bar([0.7], [0.8], 0.78) == (0.81, "(fallback: labels overlap)")
+    assert fit_bar([], [0.5], 0.78) == (0.78, "(fallback: no same labels)")
+    assert fit_bar([0.805], [0.8], 0.5)[0] == 0.81  # a midpoint too close to the other label

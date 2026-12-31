@@ -11,6 +11,8 @@ from typing import Any
 OTHER = "another individual than the main character"  # domain words for a still whose subject is not the anchor
 SAME = 0.78  # DINOv2 crop likeness to the closest subject shot. On 9 stills the owner judged by eye, the same animal
 # scored 0.83 and 0.84, every other one 0.48 to 0.73. The 8B vision model called every one of them the same.
+IDENTITY = {"same_subject": True, "other_subject": False}  # the owner's identity labels, the agent's bar
+LABELS = IDENTITY | {"good": True, "wrong_subject": False}  # stills-check also reads its older labels
 NEGATION = re.compile(r"\b(no|not|never|without|avoid\w*|instead of|nor|don't)\b", re.I)
 
 
@@ -51,6 +53,17 @@ def not_anchor(scores: list[float | None], bar: float = SAME) -> str:
     """Empty when the still's subject is the anchor's individual (or not in the picture), else the wrong trait."""
     best = max((x for x in scores if x is not None), default=None)
     return "" if best is None or best >= bar else f"{OTHER} (likeness {best:.2f} to the subject shots, below {bar})"
+
+
+def fit_bar(same: list[float], other: list[float], fallback: float) -> tuple[float, str]:
+    """The likeness bar from the owner's labels: the midpoint when every same still beats every other one, else the
+    fallback. Never at or below an other individual's likeness: missing one costs more than one more swap."""
+    floor = round(max(other) + 0.01, 4) if other else 0.0
+    if same and other and min(same) > max(other):
+        bar = max(floor, round((min(same) + max(other)) / 2, 4))
+        return bar, f"from {len(same)} same and {len(other)} other labels"
+    why = "labels overlap" if same and other else f"no {'same' if other else 'other'} labels" if same or other else ""
+    return max(floor, fallback), f"(fallback: {why or 'no labels'})"
 
 
 def subject_edit(traits: dict[str, Any], wrong: list[str]) -> str:

@@ -168,6 +168,16 @@ swapped still in place.
 On 9 stills I judged by eye, the same animal scored 0.83 and 0.84 and every other one 0.48 to 0.73. The 8B vision
 model, asked the same question, called every one of them the same animal.
 
+The bar comes from my own labels in the run. I mark a still with `studio stills-check <topic> --label N same_subject`
+or `other_subject`, and only that command writes `by: human`.
+
+* Before the shots are checked the agent scores each labelled still against its closest subject shot.
+* When every same still beats every other one, the bar sits halfway between them.
+* When they overlap, or a side has no labels, it keeps 0.78 or `same_threshold`, and always sits above every other
+  individual.
+* The agent and `studio learn <topic>` print the bar and where it came from, like `identity bar 0.81 from 3 same and
+  4 other labels`.
+
 ### Era Rules As Questions
 
 Each never-show rule of a line's era brief, like a wrong uniform or a later insignia, becomes its own yes/no question

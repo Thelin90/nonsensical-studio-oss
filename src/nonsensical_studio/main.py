@@ -61,9 +61,9 @@ from nonsensical_studio.domain.render.transitions import frames_for, segment_sec
 from nonsensical_studio.domain.script.era import line_brief, problems, unhedged
 from nonsensical_studio.domain.script.packaging import estimate_seconds, spoken
 from nonsensical_studio.domain.script.sentences import split_sentences
-from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD, flagged, learn_threshold
+from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD, flagged
 from nonsensical_studio.domain.stills.still_judge import eval_still_judge
-from nonsensical_studio.domain.stills.subject import reference_shot, traits_text
+from nonsensical_studio.domain.stills.subject import IDENTITY, LABELS, SAME, fit_bar, reference_shot, traits_text
 from nonsensical_studio.ports import ClipJudge, ClipScorer, Lake
 
 STAMP = "%Y%m%d-%H%M%S"  # file-name timestamps
@@ -520,6 +520,28 @@ def _still_labels(root: Path) -> list[dict[str, Any]]:
     return list({e["sha"]: e for e in events if e.get("sha")}.values())
 
 
+def _identity_bar(root: Path, subject: str, anchors: list[Path], fallback: float) -> float:
+    """The main character bar fitted on the owner's identity labels, each scored against its closest subject shot.
+    Scores are cached in still_labels/identity.json by label sha and anchor sha."""
+    import hashlib
+
+    from nonsensical_studio.adapters.stills.still_identity import still_identity
+
+    kept, cache_path = root / "still_labels", root / "still_labels" / "identity.json"
+    labels = [e for e in _still_labels(root) if e["category"] in IDENTITY and (kept / f"{e['sha']}.png").exists()]
+    cache, keys = _json(cache_path), [hashlib.sha1(a.read_bytes()).hexdigest()[:12] for a in anchors]
+    for anchor, key in zip(anchors, keys, strict=True):
+        if todo := [kept / f"{e['sha']}.png" for e in labels if f"{e['sha']}-{key}" not in cache]:
+            cache |= {f"{p.stem}-{key}": v for p, v in still_identity(subject, anchor, todo).items()}
+            cache_path.write_text(json.dumps(cache, indent=1) + "\n")
+    best = [(v, IDENTITY[e["category"]]) for e in labels
+            if (v := max((x for k in keys if (x := cache.get(f"{e['sha']}-{k}")) is not None), default=None))
+            is not None]  # fmt: skip
+    bar, why = fit_bar([v for v, s in best if s], [v for v, s in best if not s], fallback)
+    print(f"identity bar {bar:.2f} {why}")
+    return bar
+
+
 def _rank_tries(repo: FsProject, subject: str, reference: Path) -> None:
     """Rank the current tries per shot by identity to the reference; pick with `just pick <topic> <shot> <seed>`."""
     from nonsensical_studio.adapters.stills.still_identity import still_identity
@@ -561,26 +583,33 @@ def cmd_stills_check(a: argparse.Namespace) -> None:
         _rank_tries(repo, subject, _reference(repo, a.reference))
         return
     stills = sorted(repo.root.glob("shots/[0-9][0-9].png"))
-    # identity is learned only from same-subject labels; other still labels (period_wrong, ...) feed the still judge
-    labels = [e for e in _still_labels(repo.root) if e["category"] in ("wrong_subject", "good")]
+    labels = [e for e in _still_labels(repo.root) if e["category"] in LABELS]  # the rest feed the still judge
     labelled = [repo.root / "still_labels" / f"{e['sha']}.png" for e in labels]
     reference = _reference(repo, a.reference)
     scores = still_identity(subject, reference, stills + labelled)
     identity = {int(p.stem): scores[p] for p in stills}
     (repo.root / "still_identity.json").write_text(json.dumps(identity, indent=1) + "\n")
-    by_sha = {e["sha"]: scores[repo.root / "still_labels" / f"{e['sha']}.png"] for e in labels}
-    pairs = [(v, e["category"]) for e in labels if (v := by_sha[e["sha"]]) is not None]
-    threshold = learn_threshold(pairs)
-    print(f"threshold {threshold} (learned from {len(pairs)} labelled stills, against {reference.name})")
+    by_sha = {e["sha"]: scores[p] for e, p in zip(labels, labelled, strict=True)}
+    scored = [(v, LABELS[e["category"]]) for e in labels if (v := by_sha[e["sha"]]) is not None]
+    threshold, why = fit_bar([v for v, s in scored if s], [v for v, s in scored if not s], DEFAULT_THRESHOLD)
+    print(f"threshold {threshold} {why}, against {reference.name}")
     for shot, v in sorted(identity.items()):
         print(f"  {shot:02d}  {v if v is not None else 'not found'}")
     for e in labels:
         v = by_sha[e["sha"]]
-        ok = (v is None or v < threshold) == (e["category"] == "wrong_subject")
+        ok = (v is None or v < threshold) != LABELS[e["category"]]
         print(f"  label still {e['shot']:02d} ({e['sha']}) {e['category']}: identity {v} -> {'ok' if ok else 'WRONG'}")
     bad, ref_arg = flagged(identity, threshold, reference_shot(a.reference)), a.reference or "refs/subject.png"
     edit = f"different subject in stills {bad}: edit them with `just edit {a.project} N --reference {ref_arg}`"
     print(edit if bad else "same subject in every still")
+
+
+def cmd_learn(a: argparse.Namespace) -> None:
+    """After a run: what the next run uses, fitted on the owner's labels."""
+    repo = _project(a.project)
+    traits = read_subject(repo.root / "refs" / "subject.yaml")
+    subject = (repo.root / "subject.txt").read_text().strip()
+    _identity_bar(repo.root, subject, _anchors(repo, traits), float(traits.get("same_threshold", SAME)))
 
 
 def cmd_review(a: argparse.Namespace) -> None:
@@ -630,7 +659,6 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, REDRAWS, SUBJECT_EDITS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import (
         OTHER,
-        SAME,
         not_anchor,
         redraw_text,
         subject_edit,
@@ -654,7 +682,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         questions = trusted(questions, ask_traits(reference, questions))
         print(f"trait questions the reference answers right: {len(questions)}")
     anchors = _anchors(repo, spec_traits)
-    same_bar = float(spec_traits.get("same_threshold", SAME))
+    same_bar = _identity_bar(repo.root, subject, anchors, float(spec_traits.get("same_threshold", SAME)))
     crop = anchors[0].with_name(f"{anchors[0].stem}-crop.png") if anchors else reference
     if anchors and not crop.exists():
         still_identity(subject, anchors[0], [], crop)  # the animal alone: given the whole shot, a redraw kept its own
@@ -1379,7 +1407,8 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
      [o("--reference", default="", help="shot number or picture (default refs/subject.png)"),
       o("--image", help="with --label: label this picture instead of the shot's current still"),
       o("--tries", action=F, help="rank the current tries of every shot by identity"),
-      o("--label", nargs="+", help='N wrong_subject|good "note": the owner\'s label on a still')]),
+      o("--label", nargs="+", help='N same_subject|other_subject|wrong_subject|good "note": the owner\'s label')]),
+    ("learn", cmd_learn, True, "after a run: the identity bar fitted on the owner's labels", []),
     ("think", cmd_think, True, "plan motion prompts, judge checks and still edits -> shot_plans.json",
      [o("shots", type=int, nargs="*", help="default: every shot"),
       o("--apply", action=F, help="also write each plan's prompt and checks to animate.json"),
