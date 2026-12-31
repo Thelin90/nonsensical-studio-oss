@@ -73,3 +73,25 @@ def test_a_new_run_after_a_kill_starts_its_own_steps(tmp_path: Path) -> None:
     for run in (store.open_run("t", "1", {}), SqliteMachine(tmp_path / "m.db").open_run("t", "1", {})):
         store.record_step(run, "t", 1, step, {})
     assert [r["n"] for r in store.trajectory("t")] == [1, 1]
+
+
+def test_a_step_keeps_what_a_learner_needs_and_an_older_database_gains_the_columns(tmp_path: Path) -> None:
+    import sqlite3
+
+    old = sqlite3.connect(tmp_path / "m.db")
+    columns = "run_id, topic, shot, n, tool, instruction, why, result, still_sha, trace_ids, ts"
+    old.execute(f"CREATE TABLE trajectory_steps ({columns}, PRIMARY KEY (run_id, shot, n))")
+    old.commit()
+    store = SqliteMachine(tmp_path / "m.db")
+    run = store.open_run("t", "1", {})
+    plain = {"tool": "check_still", "result": "ok", "still_sha": "ab", "trace_ids": ["t1"]}
+    store.record_step(run, "t", 1, plain, {})  # an older runner's step: its learner fields stay empty
+    learner = {"state": {"fault": "look"}, "action": "edit_still:match", "propensity": 1.0,
+               "decisions": [{"decision": "fix", "arm": "match"}], "gpu_minutes": 2.5, "reward": -0.025,
+               "reward_version": "r1"}  # fmt: skip
+    store.record_step(run, "t", 1, plain | {"tool": "edit_still"} | learner, {})
+    store.set_terminal({(run, 1, 2): 1.0})
+    first, second = store.trajectory("t")
+    assert first["state"] is None and first["reward"] is None and first["trace_ids"] == ["t1"]
+    assert second["state"] == {"fault": "look"} and second["decisions"][0]["arm"] == "match"
+    assert (second["action"], second["gpu_minutes"], second["terminal_reward"]) == ("edit_still:match", 2.5, 1.0)

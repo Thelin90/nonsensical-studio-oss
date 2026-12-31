@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from nonsensical_studio.adapters.llm.trace import SECONDS
 from nonsensical_studio.config import LOGS
 
 TIMINGS = LOGS / "timings.jsonl"
@@ -33,7 +34,7 @@ class Timed:
         return self._call(self._inner, self._inner.__name__, *args, **kwargs)
 
     def _call(self, fn: Any, name: str, *args: Any, **kwargs: Any) -> Any:
-        start, ok = time.perf_counter(), False
+        start, ok, mark = time.perf_counter(), False, len(SECONDS)
         try:
             result = fn(*args, **kwargs)
             ok = True
@@ -41,6 +42,7 @@ class Timed:
         finally:
             settings = {k: getattr(self._inner, k) for k in SETTINGS if hasattr(self._inner, k)}
             seconds = round(time.perf_counter() - start, 2)
+            SECONDS[mark:] = [seconds]  # spans traced inside this call are part of it
             entry = {
                 "ts": time.time(),
                 "model": self._model,

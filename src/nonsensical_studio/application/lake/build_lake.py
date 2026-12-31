@@ -205,7 +205,8 @@ def eval_tables(repo: Path, projects: list[Path], steps: list[Row] | None = None
     """The trace store and the still-level evals, as bronze tables (nested values kept as JSON text):
     brz_trace (every model call: prompt, images, answer), brz_still_label (owner still labels), brz_still_verdict
     (still judge verdicts by image sha + judge version), brz_era (each era dossier entry with its sources),
-    brz_trajectory_step (each agent step from machine.db, joined to brz_trace by its trace ids)."""
+    brz_trajectory_step (each agent step from machine.db with its state, action and rewards, joined to brz_trace by
+    its trace ids)."""
     traces = [
         {**{k: t.get(k) for k in ("trace_id", "ts", "kind", "model", "prompt_sha", "prompt", "ok", "seconds")},
          "images": json.dumps(t.get("images", [])), "answer": json.dumps(t.get("answer"), default=str),
@@ -229,8 +230,8 @@ def eval_tables(repo: Path, projects: list[Path], steps: list[Row] | None = None
                 name = item.get("id") or item.get("name") or item.get("who") or item.get("claim") or str(n)
                 era.append({"project_id": p.name, "section": section, "entry": str(name)[:200],
                             "sources": json.dumps(item.get("sources", [])), "body": json.dumps(item)})  # fmt: skip
-    trajectory = [s | {"trace_ids": json.dumps(s.get("trace_ids", [])), "models": json.dumps(s.get("models", {}))}
-                  for s in steps or []]  # fmt: skip
+    nested = ("trace_ids", "models", "state", "decisions")
+    trajectory = [s | {k: json.dumps(s.get(k)) for k in nested} for s in steps or []]
     return {"brz_trace": traces, "brz_still_label": labels, "brz_still_verdict": verdicts, "brz_era": era,
             "brz_trajectory_step": trajectory}  # fmt: skip
 
