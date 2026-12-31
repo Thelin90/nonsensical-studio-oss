@@ -32,6 +32,7 @@ class TakeEvent(pa.DataFrameModel):
     preferred_over: maybe(TEXTS) = pa.Field(nullable=True)
     scores: maybe(NUMBERS) = pa.Field(nullable=True)
     judge: maybe(VERDICT) = pa.Field(nullable=True)
+    people: maybe(pl.List(pl.Struct({"at": pl.Float64, "what": pl.String}))) = pa.Field(nullable=True)
 
     @pa.check("keep")
     def keeps_known_aspects(cls, data: pa.PolarsData) -> pl.LazyFrame:
@@ -71,3 +72,11 @@ class ClipScoreLine(pa.DataFrameModel):
     subject_motion: float | None = pa.Field(nullable=True)
     identity: float | None = pa.Field(nullable=True)
     identity_drop: float | None = pa.Field(nullable=True)
+
+
+class PeopleLine(pa.DataFrameModel):
+    """The JSON line people_worker.py prints: boxes [score, x0, y0, x1, y1] in the still and in each sampled frame."""
+
+    times: pl.List(pl.Float64)
+    still: pl.List(pl.List(pl.Float64))
+    frames: pl.List(pl.List(pl.List(pl.Float64)))

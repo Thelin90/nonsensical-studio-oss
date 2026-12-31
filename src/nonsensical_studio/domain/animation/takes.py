@@ -4,7 +4,7 @@ The manifest (takes/manifest.jsonl) is an append-only log of events:
   {"event": "take",  "clip": "takes/05/ab12cd34-seed2.mp4", "shot": 5, "seed": 2, "prompt": ..., "scores": ...}
   {"event": "pick",  "clip": ..., "shot": 5}
   {"event": "label", "clip": ..., "shot": 5, "category": "shape_change", "note": "grows upwards", "by": "human"}
-  {"event": "eval",  "clip": ..., "shot": 5, "scores": ..., "problems": [...], "judge": {...}}  (re-scored later)
+  {"event": "eval",  "clip": ..., "shot": 5, "scores": ..., "problems": [...], "judge": {...}, "people": [...]}
 Later events about a clip win over earlier ones.
 """
 
@@ -44,7 +44,7 @@ def latest(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             record["shot"] = e.get("shot", record["shot"])  # a take re-used after the shots were renumbered
             record["picked_by"] = e.get("by", "job")  # owner-by-eye, claude-by-eye, or the job's own best take
         elif e["event"] == "eval":
-            record.update({k: v for k, v in e.items() if k in ("scores", "problems", "judge")})
+            record.update({k: v for k, v in e.items() if k in ("scores", "problems", "judge", "people")})
         elif e["event"] == "label":
             record["label"], record["note"] = e["category"], e.get("note", "")
             record["keep"] = e.get("keep", [])  # aspects the owner wants kept, e.g. ["motion"]
@@ -79,9 +79,10 @@ def preference_pairs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def caught(take: dict[str, Any]) -> bool:
-    """Did the automatic checks (metrics, then judge) reject this take?"""
-    judge = take.get("judge") or {}
-    return bool(take.get("problems")) or judge.get("passed") is False
+    """Did the automatic checks (metrics, then judge) reject this take? The people check verifies `intruder` labels
+    too, though it never blocks a take."""
+    judge, intruder = take.get("judge") or {}, take.get("label") == "intruder" and bool(take.get("people"))
+    return bool(take.get("problems")) or judge.get("passed") is False or intruder
 
 
 def explicit(take: dict[str, Any]) -> bool:

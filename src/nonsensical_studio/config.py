@@ -108,6 +108,8 @@ ACE_STEP_DIR = Path.home() / "code" / "ace-step"
 
 # Peak memory per heavy model in GB (adapters/project/memory.admit waits until it fits). Wan from `just wan-profile`
 # (gpu_peak, a14b-576); the others are first estimates until `just perf` measures them.
+PEOPLE_QUERIES = ("person",)  # what the take's people check looks for (OWLv2 text queries)
+PEOPLE_FRAMES = 12  # sampled frames per take
 MODEL_MEMORY = {"wan": 27.8, "qwen-edit": 20.0, "flux": 14.0}
 
 

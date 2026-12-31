@@ -2,13 +2,15 @@
 
 import shutil
 from dataclasses import asdict, fields
+from pathlib import Path
 from typing import Any
 
 from nonsensical_studio.domain.animation.clip_quality import problems, quality
+from nonsensical_studio.domain.animation.people import people_faults
 from nonsensical_studio.domain.animation.takes import latest, take_key
 from nonsensical_studio.models.animation.clip_score import ClipScore
 from nonsensical_studio.models.animation.verdict import Verdict
-from nonsensical_studio.ports import ClipJudge, ClipScorer, ProjectRepository, VideoAnimator
+from nonsensical_studio.ports import ClipJudge, ClipScorer, PeopleDetector, ProjectRepository, VideoAnimator
 
 
 def known_score(record: dict[str, Any] | None) -> ClipScore | None:
@@ -26,6 +28,18 @@ def known_verdict(record: dict[str, Any] | None, checks: list[str], version: str
     return Verdict(stored["passed"], stored.get("categories", []), stored.get("reasons", ""))
 
 
+def people_check(detect: PeopleDetector | None, record: dict[str, Any] | None, clip: Path, still: Path) -> Any:
+    """The people check's findings ({at, what}), reused from the manifest; None without a detector. Report only."""
+    if detect is None or (known := (record or {}).get("people")) is not None:
+        return known if detect else None
+    try:
+        seen = detect(clip, still)
+    except RuntimeError as e:  # report only: a failed check never stops a take
+        print(f"people check skipped: {str(e)[:200]}")
+        return None
+    return people_faults(seen["still"], seen["frames"], seen["times"])
+
+
 def animate_shots(
     repo: ProjectRepository,
     animator: VideoAnimator,
@@ -36,6 +50,7 @@ def animate_shots(
     judge: ClipJudge | None = None,
     profile: str = "",
     first_seed: int = 1,
+    people: PeopleDetector | None = None,
 ) -> list[str]:
     """Make several takes per shot (seeds 1..N), gate them with metrics, then a judge, keep the best as clips/NN.mp4.
 
@@ -45,6 +60,7 @@ def animate_shots(
     frames: clip length per shot (see domain.render.transitions.frames_for); shots not listed get 49.
     first_seed: start from a known seed, e.g. the seed of a take whose motion the owner wants kept: the same seed and
     prompt on an edited still tends to move the same way.
+    people: the people check, logged and reported, never blocking until it agrees with the owner's labels.
     """
     prompts, checks, gates = repo.animation_prompts(), repo.animation_checks(), repo.animation_gates()
     report = []
@@ -57,12 +73,13 @@ def animate_shots(
         records = latest(repo.take_events())
         seeds = list(range(first_seed, first_seed + candidates))
         paths = [repo.take_path(index, key, seed) for seed in seeds]
-        scores, found = [], []
+        scores, found, seen = [], [], []
         for seed, out in zip(seeds, paths, strict=True):
             if not out.exists():  # resumable: finished takes are kept
                 animator.animate(source, prompts[index], seed, out, length)
             scores.append(known_score(records.get(str(out))) or scorer.score(out, source))
             found.append(problems(scores[-1], gates.get(index)))
+            seen.append(people_check(people, records.get(str(out)), out, source))
         # the judge looks only at takes the cheap metrics let through, best first, and stops at the first it passes:
         # one vision call per shot instead of one per take
         verdicts: list[Verdict | None] = [None] * len(paths)
@@ -77,7 +94,8 @@ def animate_shots(
         for i, out in enumerate(paths):
             event: dict[str, Any] = {"event": "take", "clip": str(out), "shot": index, "seed": seeds[i], "key": key,
                                      **({"profile": profile} if profile else {}), "prompt": prompts[index],
-                                     "frames": length, "scores": asdict(scores[i]), "problems": found[i]}  # fmt: skip
+                                     "frames": length, "scores": asdict(scores[i]), "problems": found[i],
+                                     **({"people": seen[i]} if seen[i] is not None else {})}  # fmt: skip
             verdict = verdicts[i]
             if verdict and judge:
                 event["judge"] = {**asdict(verdict), "checks": shot_checks, "version": judge.version}
@@ -90,6 +108,7 @@ def animate_shots(
                 text = f"ok on metrics, not judged (seed {seeds[pick]} passed first), quality {quality(scores[i]):.2f}"
             else:
                 text = f"ok, quality {quality(scores[i]):.2f}"
+            text += "".join(f"; report only, {f['at']:.1f} s {f['what']}" for f in seen[i] or [])
             report.append(f"shot {index:02d} seed {seeds[i]}: {text}")
         clip = repo.clip_path(index)
         if pick is None:  # never drop a picked clip: a failed run changes nothing in the short

@@ -5,16 +5,17 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from nonsensical_studio.application.animation.animate_shots import known_score, known_verdict
+from nonsensical_studio.application.animation.animate_shots import known_score, known_verdict, people_check
 from nonsensical_studio.domain.animation.clip_quality import problems
 from nonsensical_studio.domain.animation.takes import caught, eval_table, explicit, labelled, preference_pairs
-from nonsensical_studio.ports import ClipJudge, ClipScorer, ProjectRepository
+from nonsensical_studio.ports import ClipJudge, ClipScorer, PeopleDetector, ProjectRepository
 
 
 def eval_gate(
     projects: list[ProjectRepository],
     scorer_for: Callable[[ProjectRepository], ClipScorer],
     judge_for: Callable[[ProjectRepository], ClipJudge | None],
+    people: PeopleDetector | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Re-run today's metric gate and judge on every labelled take of every project.
 
@@ -41,6 +42,8 @@ def eval_gate(
                                      "problems": found}  # fmt: skip
             if verdict:
                 event["judge"] = {**asdict(verdict), "checks": shot_checks, "version": judge.version if judge else ""}
+            if (seen := people_check(people, take, clip, repo.shot_path(shot))) is not None:
+                event["people"] = seen
             repo.append_take_event(event)
             results.append({**take, **{k: v for k, v in event.items() if k != "event"}, "project": repo.root.name})
         pairs += [{"project": repo.root.name, **p} for p in preference_pairs(repo.take_events())]
@@ -72,4 +75,9 @@ def report(results: list[dict[str, Any]]) -> tuple[str, bool]:
     implicit = [r for r in unique if not explicit(r)]
     disputed = sum(caught(r) == (r["label"] == "good") for r in implicit)
     lines += ["", f"{len(implicit)} implicit labels, {disputed} disputed."]
+    measured = [r for r in unique if explicit(r) and r.get("people") is not None]
+    if measured:  # report only: it joins the gate once it agrees with the labels
+        hit, good = ([bool(r["people"]) for r in measured if r["label"] == k] for k in ("intruder", "good"))
+        lines.append(f"People check (report only): flags {sum(hit)} of {len(hit)} `intruder` takes, "
+                     f"{sum(good)} of {len(good)} good takes.")  # fmt: skip
     return "\n".join(lines), green
