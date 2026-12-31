@@ -27,11 +27,19 @@ def file_sha(path: Path | None) -> str:
 
 
 STEP: list[str] = []  # trace ids since the agent's last step; the runner takes them with step_traces()
+SECONDS: list[float] = []  # model seconds since the agent's last step: traced spans and timed adapter calls
 
 
 def step_traces() -> list[str]:
     taken = STEP[:]
     STEP.clear()
+    return taken
+
+
+def step_minutes() -> float | None:
+    """GPU minutes of the agent's last step, from its model calls; None when it made none."""
+    taken = round(sum(SECONDS) / 60, 3) if SECONDS else None
+    SECONDS.clear()
     return taken
 
 
@@ -58,6 +66,7 @@ def traced(kind: str, model: str, prompt: str, images: list[Path], call: Callabl
         from nonsensical_studio.adapters.llm.llm import TIMING
 
         span["seconds"] = round(time.perf_counter() - start, 2)
+        SECONDS.append(span["seconds"])
         span["swap_out_gb"] = round(swapped_out_gb() - swap, 2)  # what this call cost in swap
         span |= {"stages": dict(TIMING)} if span.get("ok") and TIMING else {}
         path.parent.mkdir(parents=True, exist_ok=True)

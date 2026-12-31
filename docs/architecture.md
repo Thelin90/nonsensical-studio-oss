@@ -214,7 +214,22 @@ run carries on from its last step, with its budget, history and look tries, and 
 
 The outbox feeds the continuity judge and the lake. A consumer reads past its high-water mark and writes its findings
 and the new mark in one transaction. An open finding fails the shot's still check, and re-opens a shot at most twice
-per run. Next we put a versioned reward on each attempt and load the steps into the lake.
+per run. The lake loads every step into `brz_trajectory_step`.
+
+Each step also keeps what a learner needs.
+
+* `state` is a summary of the history before the step, with the tools tried, the last likeness and its trend, the
+  budget left, the fault the last check found and the swaps spent. The still alone is not Markov, since what works next
+  depends on what was tried, so the state is built from the history as in Sutton and Barto 17.3.
+* `action` is the tool and the option it ran, like `edit_still:redraw:3`. `decisions` holds each choice with its
+  context bucket, the allowed arms, the hand ladder's arm and the propensity. The ladder is deterministic, so that is 1.
+* `reward` is a shaped step reward under `reward_version` `r1`. A finish is worth 1, giving up -1, a passing check 0.2,
+  a refused or failed step -0.2, and each GPU minute costs 0.01.
+* `gpu_minutes` sums the model calls of the step, from its traced spans and timed adapter calls.
+* `terminal_reward` is my verdict, 1 or -1, on each attempt's last step. `studio learn <topic>` reads it from my
+  `by: human` labels on the picked take and on the still.
+
+The thinker's prompts and answers stay in `logs/traces.jsonl`, so a fine-tune dataset is one join on `trace_ids`.
 
 ## Better With Every Run
 
@@ -228,6 +243,7 @@ the result once before it ships. After each run `studio learn <topic>` turns the
 | a fault on 2+ shots | a proposed lesson | both evals hold |
 | picked vs rejected takes | preference pairs | the label counts reach the fine-tune bar |
 | label counts per category | a fine-tune run | the adapter beats the base on held-out shots |
+| my labels on each attempt | terminal rewards in `machine.db` | each GRPO group has a good and a bad attempt |
 
 The evals themselves are scored on human labels, so what the agent learns has to hold up against them.
 

@@ -3,6 +3,7 @@
 import argparse
 import importlib.metadata
 import json
+import math
 import os
 import re
 import shutil
@@ -17,7 +18,7 @@ from nonsensical_studio.adapters.audio.chatterbox_voice import ChatterboxVoice
 from nonsensical_studio.adapters.audio.whisper_transcriber import WhisperTranscriber
 from nonsensical_studio.adapters.llm.judges import ask_shows, ask_traits, judge_notes
 from nonsensical_studio.adapters.llm.llm import model as llm_model
-from nonsensical_studio.adapters.llm.trace import file_sha, step_traces
+from nonsensical_studio.adapters.llm.trace import file_sha, step_minutes, step_traces
 from nonsensical_studio.adapters.project.contract_files import append_jsonl, read_era, read_jsonl, read_subject
 from nonsensical_studio.adapters.project.fs_project import FsProject, animate_spec
 from nonsensical_studio.adapters.project.timed import timed
@@ -624,6 +625,13 @@ def cmd_learn(a: argparse.Namespace) -> None:
     traits = read_subject(repo.root / "refs" / "subject.yaml")
     subject = (repo.root / "subject.txt").read_text().strip()
     _identity_bar(repo.root, subject, _anchors(repo, traits), float(traits.get("same_threshold", SAME)))
+    from nonsensical_studio.domain.agent.rl import terminal
+
+    store = _machine()
+    rewards = terminal(store.trajectory(a.project), _still_labels(repo.root), list(latest(repo.take_events()).values()))
+    store.set_terminal(rewards)
+    print(f"terminal rewards from your labels: {sum(r > 0 for r in rewards.values())} good, "
+          f"{sum(r < 0 for r in rewards.values())} bad attempts")  # fmt: skip
 
 
 def cmd_review(a: argparse.Namespace) -> None:
@@ -659,16 +667,17 @@ def cmd_agent(a: argparse.Namespace) -> None:
 def _agent(a: argparse.Namespace) -> list[int]:
     """Run each shot as an agent (tools chosen by the thinker, allowed by domain/agent/policy.py); the open shots."""
     from nonsensical_studio.adapters.animation.wan_animator import take_tags
+    from nonsensical_studio.adapters.stills import still_identity as identity
     from nonsensical_studio.adapters.stills.edit_blend import blend_edit, remove_marks, still_sharpness
     from nonsensical_studio.adapters.stills.palette import match_palette, palette
     from nonsensical_studio.adapters.stills.qwen_edit import QwenImageEdit
-    from nonsensical_studio.adapters.stills.still_identity import still_identity
     from nonsensical_studio.application.agent.run_agent import Tool, run_agent
     from nonsensical_studio.application.animation.animate_shots import animate_shots, known_score
     from nonsensical_studio.application.stills.edit_shots import edit_shots
     from nonsensical_studio.application.stills.judge_stills import judge_stills
+    from nonsensical_studio.domain.agent.rl import REWARD_VERSION, SEEDS, agent_state, bucket, ladder_fix, step_reward
     from nonsensical_studio.domain.animation.clip_quality import problems
-    from nonsensical_studio.domain.animation.prompt_rules import blocking, drop_avoided
+    from nonsensical_studio.domain.animation.prompt_rules import drop_avoided
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
     from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, REDRAWS, SUBJECT_EDITS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import (
@@ -685,6 +694,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
 
     repo = _project(a.project)
     era, lines = _require_era(repo), _lines(repo)
+    still_identity = timed(identity.still_identity, "still-identity")  # its minutes count as GPU minutes
     thinker, still_judge, scorer = _thinker(repo), _still_judge(repo), _scorer(repo)
     reference, traits = _reference(repo), _subject_rules(repo)
     subject = (repo.root / "subject.txt").read_text().strip()
@@ -727,6 +737,13 @@ def _agent(a: argparse.Namespace) -> list[int]:
     blending = spec_traits.get("blend_edits", True)
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
     redraws, wrong_last, traits_now = dict[int, int](), dict[int, list[str]](), dict[int, list[str]]()  # last check
+    before, decided = dict[int, dict[str, Any]](), dict[int, list[dict[str, Any]]]()  # the step's state and choices
+
+    def pick(shot: int, decision: str, arms: list[str], ladder: str) -> str:
+        """An option for the shot's step, logged with its context: today the hand ladder's, with probability 1."""
+        decided.setdefault(shot, []).append({"decision": decision, "bucket": bucket(before[shot]), "arms": arms,
+                                             "ladder": ladder, "arm": ladder, "propensity": 1.0})  # fmt: skip
+        return ladder
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -810,7 +827,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
             text = redraw_text(scene, st.line, spec_traits.get("must") or [], fix)
             if not (base := repo.edit_path(st.shot, "scene")).exists():  # the still before its first look rung, kept:
                 shutil.copy(min(repo.root.glob(f"edits/{st.shot:02d}-look-before-*.png")), base)  # later stills drift
-            for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
+            for seed in range(n * 10, n * 10 + int(pick(st.shot, "seeds", list(SEEDS), str(REDRAW_SEEDS)))):
                 out = repo.edit_path(st.shot, f"redraw-{seed}")
                 editor.edit(base, text, seed, out, (look_shots[0], reference))
                 match_palette(out, look_shots, out)
@@ -833,7 +850,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
         redraws[st.shot] = n = redraws.get(st.shot, 0) + 1
         still, likeness = repo.shot_path(st.shot), dict[Path, float]()
         shutil.copy(still, repo.edit_path(st.shot, f"swap-before-{_now(STAMP)}"))
-        for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
+        for seed in range(n * 10, n * 10 + int(pick(st.shot, "seeds", list(SEEDS), str(REDRAW_SEEDS)))):
             out = repo.edit_path(st.shot, f"swap-{seed}")
             editor.edit(still, swap_text(spec_traits.get("must") or []), seed, out, (reference,))
             likeness[out] = max((x for a in anchors if (x := still_identity(subject, a, [out])[out])), default=0.0)
@@ -848,18 +865,32 @@ def _agent(a: argparse.Namespace) -> list[int]:
         st.still_ok, st.clip_ok = None, False
         return f"main character swapped in from the subject shot: best likeness {likeness[best]:.2f} of {len(likeness)}"
 
+    def fault(shot: int) -> str:
+        """What the last check found, the context of the next fix."""
+        wrong = traits_now.get(shot, [])
+        if any(w.startswith(OTHER) for w in wrong):
+            return "other"
+        return "look" if rungs.get(shot) else "traits" if wrong else "scene" if wrong_last.get(shot) else ""
+
     def edit_still(st: ShotState, instruction: str) -> str:
-        other = [w for w in traits_now.get(st.shot, []) if w.startswith(OTHER)]
-        if anchors and other and redraws.get(st.shot, 0) < REDRAWS:  # the subject first: a look rung keeps the animal
-            return swap(st)
-        if other and anchors:  # swaps spent, and a blend keeps 3-5% of a new animal: open for the owner
-            st.done = f"gave up: {other[0]} after {redraws.get(st.shot, 0)} swaps"
+        other, rung = fault(st.shot) == "other", rungs.get(st.shot, "")
+        swaps_left = redraws.get(st.shot, 0) < REDRAWS
+        if other and anchors and not swaps_left:  # swaps spent, and a blend keeps 3-5% of a new animal: owner's call
+            who = next(w for w in traits_now[st.shot] if w.startswith(OTHER))
+            st.done = f"gave up: {who} after {redraws.get(st.shot, 0)} swaps"
             return st.done
-        if rung := rungs.get(st.shot):
-            return restyle(st, rung)
         scene_fault = blending and not traits_now.get(st.shot)  # traits right: a blend keeps the scene, redraw at once
-        stuck = wrong_last.get(st.shot) and (scene_fault or other or st.spent.get("edit_still", 0) >= SUBJECT_EDITS)
-        if stuck and look_shots and redraws.get(st.shot, 0) < REDRAWS:  # a blend keeps the scene: redraw it instead
+        stuck = bool(wrong_last.get(st.shot)) and (
+            scene_fault or other or st.spent.get("edit_still", 0) >= SUBJECT_EDITS
+        )
+        arms = [arm for arm, ok in (("swap", anchors and other and swaps_left), ("match", rung == "match"),
+                ("redraw", look_shots and (rung == "redraw" or swaps_left)), ("edit", True)) if ok]  # fmt: skip
+        # the subject first (a look rung keeps the animal), then the look, then a redraw: a blend keeps the scene
+        if (arm := pick(st.shot, "fix", arms, ladder_fix(arms, rung, stuck))) == "swap":
+            return swap(st)
+        if arm == rung:
+            return restyle(st, rung)
+        if arm == "redraw":
             redraws[st.shot] = redraws.get(st.shot, 0) + 1
             return restyle(st, "redraw")
         if fix_traits := traits_now.get(st.shot) and wrong_now[st.shot]:  # traits wrong now: fix all seen
@@ -915,7 +946,9 @@ def _agent(a: argparse.Namespace) -> list[int]:
         return not problems(score, repo.animation_gates().get(shot))
 
     def decide(st: ShotState, tools: dict[str, str]) -> dict[str, Any]:
-        return thinker.step(repo.shot_path(st.shot), st, tools, traits)
+        n = st.shot
+        before[n] = agent_state(st, fault=fault(n), swaps=redraws.get(n, 0), look_tries=look_tries.get(n, 0))
+        return thinker.step(repo.shot_path(n), st, tools, traits)
 
     tools: dict[str, Tool] = {"check_still": check_still, "edit_still": edit_still, "plan_motion": plan_motion,
                               "animate": animate}  # fmt: skip
@@ -944,7 +977,12 @@ def _agent(a: argparse.Namespace) -> list[int]:
             log({"shot": n} | e)
             if (kind := EVENTS.get(e.get("tool", ""), "")) == "still_changed":  # the continuity judge reads it afresh
                 store.resolve(a.project, n)
-            seen = {"still_sha": file_sha(repo.shot_path(n)), "trace_ids": step_traces()}  # what the step saw and asked
+            seen: dict[str, Any] = {"still_sha": file_sha(repo.shot_path(n)), "trace_ids": step_traces()}  # saw, asked
+            chosen, gpu = decided.pop(n, []), step_minutes()
+            seen |= {"state": before.pop(n, None), "action": ":".join([e["tool"], *(d["arm"] for d in chosen)]),
+                     "decisions": chosen or None, "propensity": math.prod(d["propensity"] for d in chosen),
+                     "gpu_minutes": gpu, "reward": step_reward(e["tool"], e["result"], s.still_ok, gpu),
+                     "reward_version": REWARD_VERSION}  # fmt: skip
             store.record_step(run_id, a.project, n, e | seen, {"spent": s.spent, "history": s.history,
                               "redraws": redraws.get(n, 0), "look_tries": look_tries.get(n, 0)}, kind)  # fmt: skip
 
@@ -1001,7 +1039,7 @@ def cmd_trajectory(a: argparse.Namespace) -> None:
     for r in _machine().trajectory(a.project, a.shot):
         print(
             f"{r['run_id']} v{r['engine']} shot {r['shot']:02d} #{r['n']} {r['tool']}: {r['result'][:160]}"
-            f" [{len(r['trace_ids'])} model calls, still {r['still_sha']}]"
+            f" [{len(r['trace_ids'])} model calls, still {r['still_sha']}, reward {r.get('reward')}]"
         )
 
 

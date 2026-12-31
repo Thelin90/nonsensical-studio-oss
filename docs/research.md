@@ -40,6 +40,14 @@ If your PR adds a design choice, please add its row.
 | [VQQA](https://arxiv.org/abs/2603.12310) (2026) | VLM critiques as prompt feedback, +8.43% on VBench2 | a judge's findings go back to the agent |
 | [VISTA](https://arxiv.org/abs/2510.15831) (CVPR 2026) | a critique and rewrite loop wins 60% of pairs | the same shape, plan, generate, critique, rewrite |
 
+# Learning The Strategy
+
+| Source | Idea | What we take |
+|---|---|---|
+| Sutton and Barto, Reinforcement Learning 2nd ed., 17.3 | when the observation is not Markov, build the state from the history | `agent_state` summarises tries, likeness and budgets |
+| Sutton and Barto, Reinforcement Learning 2nd ed., 17.2 and 17.4 | options as temporally extended actions, and reward design | a fix is an option until the next check, and the reward is versioned |
+| [ToolRL](https://arxiv.org/abs/2504.13958) (2025) | fine-grained rewards for tool choice and parameters train tool use better than outcome alone | a shaped step reward next to the terminal one |
+
 # Prompting
 
 * The [H3 prompt-writing skill](https://github.com/MiniMax-AI/MiniMax-H3/tree/main/skills/h3-prompt-writing) gave us

@@ -33,6 +33,18 @@ CREATE TABLE IF NOT EXISTS trajectory_steps (run_id TEXT NOT NULL, topic TEXT NO
     n INTEGER NOT NULL, tool TEXT NOT NULL, instruction TEXT NOT NULL, why TEXT NOT NULL, result TEXT NOT NULL,
     still_sha TEXT NOT NULL, trace_ids TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY (run_id, shot, n));
 """
+# what a learner needs per step (domain/agent/rl.py), added to older databases as nullable columns
+RL = {
+    "state": "TEXT",
+    "action": "TEXT",
+    "decisions": "TEXT",
+    "propensity": "REAL",
+    "gpu_minutes": "REAL",
+    "reward": "REAL",
+    "reward_version": "TEXT",
+    "terminal_reward": "REAL",
+}
+JSON = ("trace_ids", "models", "state", "decisions")
 
 
 def _now() -> str:
@@ -48,6 +60,9 @@ class SqliteMachine:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(trajectory_steps)")}
+        for column in RL.keys() - have:
+            self.db.execute(f"ALTER TABLE trajectory_steps ADD COLUMN {column} {RL[column]}")
 
     def _rows(self, sql: str, *args: Any) -> list[Row]:
         return [dict(r) for r in self.db.execute(sql, args)]
@@ -131,9 +146,18 @@ class SqliteMachine:
         with self.db:
             n = self.db.execute("SELECT count(*) FROM trajectory_steps WHERE run_id = ? AND shot = ?",
                                 (run_id, shot)).fetchone()[0] + 1  # fmt: skip
-            self.db.execute("INSERT INTO trajectory_steps VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            (run_id, topic, shot, n, step["tool"], step.get("instruction", ""), step.get("why", ""),
-                             step["result"], step["still_sha"], json.dumps(step["trace_ids"]), self.now()))  # fmt: skip
+            row = {
+                "run_id": run_id,
+                "topic": topic,
+                "shot": shot,
+                "n": n,
+                "instruction": step.get("instruction", ""),
+                "why": step.get("why", ""),
+                "ts": self.now(),
+            } | {k: step[k] for k in ("tool", "result", "still_sha")}
+            row |= {k: json.dumps(v) if k in JSON else v for k in ("trace_ids", *RL) if (v := step.get(k)) is not None}
+            self.db.execute(f"INSERT INTO trajectory_steps ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
+                            tuple(row.values()))  # fmt: skip
             self.db.execute("INSERT OR REPLACE INTO shot_progress VALUES (?, ?, ?, ?)",
                             (topic, shot, json.dumps(state), self.now()))  # fmt: skip
             if event:
@@ -147,8 +171,14 @@ class SqliteMachine:
         rows = self._rows("SELECT s.*, r.engine, r.models FROM trajectory_steps s JOIN agent_runs r USING (run_id)"
                           " WHERE s.topic = ? AND coalesce(?, s.shot) = s.shot ORDER BY r.started, s.shot, s.n",
                           topic, shot)  # fmt: skip
-        rows = [r | {"trace_ids": json.loads(r["trace_ids"]), "models": json.loads(r["models"])} for r in rows]
+        rows = [r | {k: json.loads(r[k]) for k in JSON if r[k] is not None} for r in rows]
         return checked(rows, TrajectoryStep, "machine.db trajectory_steps")
+
+    def set_terminal(self, rewards: dict[tuple[str, int, int], float]) -> None:
+        """The owner's verdict on each attempt's last step, keyed by (run, shot, step)."""
+        with self.db:
+            self.db.executemany("UPDATE trajectory_steps SET terminal_reward = ? WHERE run_id = ? AND shot = ? AND"
+                                " n = ?", [(r, *key) for key, r in rewards.items()])  # fmt: skip
 
     def emit(self, topic: str, kind: str, payload: Row) -> int:
         """Append an event to the outbox (append-only); consumers read past their high-water mark."""

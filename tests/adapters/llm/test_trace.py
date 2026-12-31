@@ -33,3 +33,19 @@ def test_the_runner_takes_the_trace_ids_of_its_step(tmp_path: Path) -> None:
     step_traces()
     traced("traits", "m", "p", [], lambda: {}, tmp_path / "t.jsonl")
     assert len(step_traces()) == 1 and step_traces() == []
+
+
+def test_a_step_counts_the_minutes_of_its_model_calls_once(tmp_path: Path) -> None:
+    from nonsensical_studio.adapters.llm.trace import step_minutes
+    from nonsensical_studio.adapters.project.timed import Timed
+
+    step_minutes()
+    assert step_minutes() is None
+    traced("think", "m", "p", [], lambda: {}, tmp_path / "traces.jsonl")
+    Timed(
+        lambda: traced("judge", "m", "p", [], lambda: {}, tmp_path / "traces.jsonl"), "editor", tmp_path / "t.jsonl"
+    )()
+    from nonsensical_studio.adapters.llm import trace
+
+    assert len(trace.SECONDS) == 2  # the span inside the timed call is part of it
+    assert step_minutes() == 0.0 and step_minutes() is None
