@@ -95,3 +95,11 @@ def test_a_step_keeps_what_a_learner_needs_and_an_older_database_gains_the_colum
     assert first["state"] is None and first["reward"] is None and first["trace_ids"] == ["t1"]
     assert second["state"] == {"fault": "look"} and second["decisions"][0]["arm"] == "match"
     assert (second["action"], second["gpu_minutes"], second["terminal_reward"]) == ("edit_still:match", 2.5, 1.0)
+
+
+def test_the_bandit_evidence_is_kept_per_topic(tmp_path: Path) -> None:
+    store = SqliteMachine(tmp_path / "m.db")
+    store.save_evidence("t", {("fix", "look:0", "match"): (1.5, 0.5)})
+    store.save_evidence("t", {("fix", "look:0", "match"): (2.0, 0.5)})
+    assert SqliteMachine(tmp_path / "m.db").evidence("t") == {("fix", "look:0", "match"): (2.0, 0.5)}
+    assert store.evidence("other") == {}

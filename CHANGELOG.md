@@ -7,6 +7,8 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 ## Unreleased
 Each agent step keeps its state summary, action, propensity, shaped reward and GPU minutes in `machine.db` and the lake. `studio learn` adds my terminal reward per attempt from my labels.
 
+A Thompson sampling bandit can choose the fix and the seed count for a failing still with `BANDIT=1`, starting from the hand ladder. `just bandit <topic>` compares it with the ladder by IPS. The default stays the ladder.
+
 ## v0.7.23
 `just auto` holds off idle sleep for the length of a run where `caffeinate` exists. A run had paused two and a half hours while the machine slept.
 

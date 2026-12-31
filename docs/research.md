@@ -47,6 +47,8 @@ If your PR adds a design choice, please add its row.
 | Sutton and Barto, Reinforcement Learning 2nd ed., 17.3 | when the observation is not Markov, build the state from the history | `agent_state` summarises tries, likeness and budgets |
 | Sutton and Barto, Reinforcement Learning 2nd ed., 17.2 and 17.4 | options as temporally extended actions, and reward design | a fix is an option until the next check, and the reward is versioned |
 | [ToolRL](https://arxiv.org/abs/2504.13958) (2025) | fine-grained rewards for tool choice and parameters train tool use better than outcome alone | a shaped step reward next to the terminal one |
+| [Optimizing Life Sciences Agents in Real-Time using Reinforcement Learning](https://arxiv.org/abs/2512.03065) (2025) | an agent learns its strategy choices online from its own runs | Thompson sampling over the fix options |
+| [On the Importance of Uncertainty in Decision-Making with Large Language Models](https://arxiv.org/abs/2404.02649) (2024) | Thompson sampling with uncertainty estimates beats greedy choice in contextual bandits | Beta posteriors, a strong ladder prior, IPS before the switch |
 
 # Prompting
 

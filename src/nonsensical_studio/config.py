@@ -24,6 +24,7 @@ COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 REFERENCE_LICENCES = r"public domain|pd( .*)?|cc0( 1\.0)?|cc by( \d\.\d)?"
 LOGS = ROOT / "logs"  # long jobs log here; the lake explorer's Jobs tab shows them
 MACHINE_DB = ROOT / "machine.db"  # `studio machine`: each topic's state and every step run
+BANDIT = os.environ.get("BANDIT") == "1"  # the strategy bandit picks the agent's fixes; off keeps the hand ladder
 EXPORTS = ROOT / "exports"  # the folder publish target
 PUBLISH_TARGET = os.environ.get("PUBLISH_TARGET", "folder")  # folder: no audience, so the flow ends at published
 FONTS = PACKAGE / "fonts"

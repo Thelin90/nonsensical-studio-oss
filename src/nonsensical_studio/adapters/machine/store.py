@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS agent_runs (run_id TEXT PRIMARY KEY, topic TEXT NOT N
 CREATE TABLE IF NOT EXISTS trajectory_steps (run_id TEXT NOT NULL, topic TEXT NOT NULL, shot INTEGER NOT NULL,
     n INTEGER NOT NULL, tool TEXT NOT NULL, instruction TEXT NOT NULL, why TEXT NOT NULL, result TEXT NOT NULL,
     still_sha TEXT NOT NULL, trace_ids TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY (run_id, shot, n));
+CREATE TABLE IF NOT EXISTS bandit (topic TEXT NOT NULL, decision TEXT NOT NULL, bucket TEXT NOT NULL, arm TEXT NOT NULL,
+    wins REAL NOT NULL, losses REAL NOT NULL, PRIMARY KEY (topic, decision, bucket, arm));
 """
 # what a learner needs per step (domain/agent/rl.py), added to older databases as nullable columns
 RL = {
@@ -179,6 +181,16 @@ class SqliteMachine:
         with self.db:
             self.db.executemany("UPDATE trajectory_steps SET terminal_reward = ? WHERE run_id = ? AND shot = ? AND"
                                 " n = ?", [(r, *key) for key, r in rewards.items()])  # fmt: skip
+
+    def evidence(self, topic: str) -> dict[tuple[str, str, str], tuple[float, float]]:
+        """The strategy bandit's evidence for a topic (domain/agent/bandit.py)."""
+        rows = self.db.execute("SELECT decision, bucket, arm, wins, losses FROM bandit WHERE topic = ?", (topic,))
+        return {(d, b, a): (w, lo) for d, b, a, w, lo in rows}
+
+    def save_evidence(self, topic: str, ev: dict[tuple[str, str, str], tuple[float, float]]) -> None:
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO bandit VALUES (?, ?, ?, ?, ?, ?)",
+                                [(topic, *key, w, lo) for key, (w, lo) in ev.items()])  # fmt: skip
 
     def emit(self, topic: str, kind: str, payload: Row) -> int:
         """Append an event to the outbox (append-only); consumers read past their high-water mark."""
