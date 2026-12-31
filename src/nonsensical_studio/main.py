@@ -63,7 +63,7 @@ from nonsensical_studio.domain.script.packaging import estimate_seconds, spoken
 from nonsensical_studio.domain.script.sentences import split_sentences
 from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD, flagged
 from nonsensical_studio.domain.stills.still_judge import eval_still_judge
-from nonsensical_studio.domain.stills.subject import LABELS, SAME, fit_bar, reference_shot, traits_text
+from nonsensical_studio.domain.stills.subject import IDENTITY, LABELS, SAME, fit_bar, reference_shot, traits_text
 from nonsensical_studio.ports import ClipJudge, ClipScorer, Lake
 
 STAMP = "%Y%m%d-%H%M%S"  # file-name timestamps
@@ -521,14 +521,22 @@ def _still_labels(root: Path) -> list[dict[str, Any]]:
 
 
 def _identity_bar(root: Path, subject: str, anchors: list[Path], fallback: float) -> float:
-    """The main character bar fitted on the owner's identity labels, each scored against its closest subject shot."""
+    """The main character bar fitted on the owner's identity labels, each scored against its closest subject shot.
+    Scores are cached in still_labels/identity.json by label sha and anchor sha."""
+    import hashlib
+
     from nonsensical_studio.adapters.stills.still_identity import still_identity
 
-    labels = [e for e in _still_labels(root) if e["category"] in LABELS]
-    pics = [root / "still_labels" / f"{e['sha']}.png" for e in labels]
-    per = [still_identity(subject, a, [p for p in pics if p.exists()]) for a in anchors] if labels else []
-    best = [(v, LABELS[e["category"]]) for e, p in zip(labels, pics, strict=True)
-            if (v := max((x for s in per if (x := s.get(p)) is not None), default=None)) is not None]  # fmt: skip
+    kept, cache_path = root / "still_labels", root / "still_labels" / "identity.json"
+    labels = [e for e in _still_labels(root) if e["category"] in IDENTITY and (kept / f"{e['sha']}.png").exists()]
+    cache, keys = _json(cache_path), [hashlib.sha1(a.read_bytes()).hexdigest()[:12] for a in anchors]
+    for anchor, key in zip(anchors, keys, strict=True):
+        if todo := [kept / f"{e['sha']}.png" for e in labels if f"{e['sha']}-{key}" not in cache]:
+            cache |= {f"{p.stem}-{key}": v for p, v in still_identity(subject, anchor, todo).items()}
+            cache_path.write_text(json.dumps(cache, indent=1) + "\n")
+    best = [(v, IDENTITY[e["category"]]) for e in labels
+            if (v := max((x for k in keys if (x := cache.get(f"{e['sha']}-{k}")) is not None), default=None))
+            is not None]  # fmt: skip
     bar, why = fit_bar([v for v, s in best if s], [v for v, s in best if not s], fallback)
     print(f"identity bar {bar:.2f} {why}")
     return bar

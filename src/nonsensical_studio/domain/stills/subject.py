@@ -11,7 +11,8 @@ from typing import Any
 OTHER = "another individual than the main character"  # domain words for a still whose subject is not the anchor
 SAME = 0.78  # DINOv2 crop likeness to the closest subject shot. On 9 stills the owner judged by eye, the same animal
 # scored 0.83 and 0.84, every other one 0.48 to 0.73. The 8B vision model called every one of them the same.
-LABELS = {"same_subject": True, "good": True, "other_subject": False, "wrong_subject": False}  # owner identity labels
+IDENTITY = {"same_subject": True, "other_subject": False}  # the owner's identity labels, the agent's bar
+LABELS = IDENTITY | {"good": True, "wrong_subject": False}  # stills-check also reads its older labels
 NEGATION = re.compile(r"\b(no|not|never|without|avoid\w*|instead of|nor|don't)\b", re.I)
 
 
