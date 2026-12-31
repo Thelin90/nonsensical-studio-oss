@@ -143,8 +143,8 @@ lesson into another subject's edit. Please add a case for every wrong turn you f
 ### One Main Character
 
 `subject_shots` in `refs/subject.yaml` names the shots whose animal I approved. The engine freezes them in `refs/` on
-first use, so a later edit of those shots never moves the subject. Every other still has its animal cropped by OWLv2
-and compared with the frozen shots by DINOv2. Below 0.78 to the closest one it fails. A swap then paints the animal in
+first use, so a later edit of those shots never moves the subject. Every still, those shots included, has its animal
+cropped by OWLv2 and compared with the frozen shots by DINOv2. Below 0.78 to the closest one it fails. A swap then paints the animal in
 from an OWLv2 crop of the frozen shot with Qwen-Image-Edit-2511 and keeps the rest of the picture, best of 3 seeds by
 likeness. The swapped still becomes the scene later redraws start from, and a redraw replaces a still only when a
 seed beats it. When the swaps are spent the shot ends open for my review. A blended edit kept only 3 to 5% of a new

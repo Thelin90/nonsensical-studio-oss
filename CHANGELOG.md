@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.20
+The subject shots are checked against their frozen copies too, so a look redraw of an approved shot keeps the approved animal.
+
 ## v0.7.19
 A still that shows another individual after its swaps ends open for review. Blended edits had spent two more 28 minute steps on it, keeping only 3 to 5% of a new animal.
 
