@@ -74,13 +74,16 @@ Answer with only JSON: {{"hook": [str], "question": {{"text": str, "events": [st
 
     def subject(self, dossier: dict[str, Any]) -> dict[str, Any]:
         schema = object_schema({"subject": {"type": "string", "maxLength": 80}, "must": _texts(5, 1),
-                                "never": _texts(4), "avoid_in_motion": _texts(4)})  # fmt: skip
+                                "never": _texts(4), "avoid_in_motion": _texts(4), "real": {"type": "boolean"},
+                                "name": {"type": "string", "maxLength": 80}})  # fmt: skip
         prompt = f"""The recurring subject of a Short, from this era dossier: {_facts(dossier)}
 subject: the main character in a few words from its "look" in the dossier: its kind, size and colours. must: the
 traits from its look that every
 picture must show (body, head, coat, size). never: the wrong looks a painter would draw instead. avoid_in_motion:
-body parts that change shape when they move.
-Answer with only JSON: {{"subject": str, "must": [str], "never": [str], "avoid_in_motion": [str]}}"""
+body parts that change shape when they move. real: true for a real, documented individual, false for a fictional or
+legendary one. name: its name as an archive titles its photos.
+Answer with only JSON: {{"subject": str, "must": [str], "never": [str], "avoid_in_motion": [str], "real": bool,
+"name": str}}"""
         answer: dict[str, Any] = ask_json(prompt, kind="subject", schema=schema)
         return answer
 

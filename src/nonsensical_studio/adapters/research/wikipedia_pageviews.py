@@ -1,5 +1,6 @@
 """Public interest in a topic from Wikipedia page views."""
 
+import importlib.metadata
 import json
 import sys
 import time
@@ -10,7 +11,7 @@ from datetime import date, timedelta
 
 API = "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user"
 # Wikimedia asks automated clients for a descriptive User-Agent; kept generic (no personal details).
-USER_AGENT = "nonsensical-studio/0.1 (history topic research; low volume)"
+USER_AGENT = f"nonsensical-studio-oss/{importlib.metadata.version('nonsensical-studio')} (open-source research tool)"
 PAUSE = 1.0  # seconds between requests, to stay well under the rate limit
 RETRIES = 4
 

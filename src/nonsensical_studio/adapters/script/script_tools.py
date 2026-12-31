@@ -29,7 +29,9 @@ def script_state(root: Path, topic: str, brief: str = "") -> ScriptState:
 
 
 def script_tools(root: Path, writer: ScriptWriter, build_dossier: Callable[[str], dict[str, Any]],
-                 words_per_second: float) -> dict[str, Tool]:  # fmt: skip
+                 words_per_second: float,
+                 gather: Callable[[str, bool | None], str] | None = None) -> dict[str, Tool]:  # fmt: skip
+    """`gather(name, real)` fetches pictures of a real subject once its traits are written."""
     era = root / "era.json"
 
     def lines(name: str = "narration.txt") -> list[str]:
@@ -68,12 +70,14 @@ def script_tools(root: Path, writer: ScriptWriter, build_dossier: Callable[[str]
         answer = writer.subject(read_era(era))
         if wrong := subject_problems(read_era(era), answer["subject"]):
             raise ValueError("; ".join(wrong))
-        traits = checked_one({k: answer[k] for k in ("must", "never", "avoid_in_motion")}, SubjectTraits, "subject")
+        keys = ("must", "never", "avoid_in_motion", "real", "name")
+        traits = checked_one({k: answer[k] for k in keys if k in answer}, SubjectTraits, "subject")
         (root / "refs").mkdir(exist_ok=True)
         (root / "refs" / "subject.yaml").write_text(yaml.safe_dump(traits, sort_keys=False))
         write("subject.txt", [answer["subject"]])
         st.subject = True
-        return f"{answer['subject']}: must {'; '.join(traits['must'])}"
+        pictures = f"; {gather(traits.get('name') or '', traits.get('real'))}" if gather else ""
+        return f"{answer['subject']}: must {'; '.join(traits['must'])}{pictures}"
 
     def package(st: ScriptState, instruction: str) -> str:
         dossier = read_era(era)

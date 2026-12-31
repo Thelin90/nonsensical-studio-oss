@@ -147,6 +147,20 @@ def _dossier(topic: str, wikipedia: str = "", narration: list[str] | None = None
     return Era(prompt_file("era.md")).research(topic, sources, narration or [])
 
 
+def _gather(root: Path, name: str, real: bool | None, limit: int = 30) -> str:
+    """Real pictures of a real subject from the open archives into refs/real/."""
+    from nonsensical_studio.adapters.research.archives import download, search
+    from nonsensical_studio.application.research.gather_references import gather_references
+    from nonsensical_studio.config import REFERENCE_LICENCES
+
+    return gather_references(root, name, real, search, download, REFERENCE_LICENCES, limit)
+
+
+def cmd_gather(a: argparse.Namespace) -> None:
+    traits = read_subject((root := _project(a.project).root) / "refs" / "subject.yaml")
+    print(_gather(root, a.query or traits.get("name") or "", traits.get("real"), a.limit))
+
+
 def cmd_era(a: argparse.Namespace) -> None:
     from nonsensical_studio.config import NARRATOR_WORDS_PER_SECOND as PACE
 
@@ -981,7 +995,7 @@ def _script(topic: str) -> str:
     def dossier(name: str) -> dict[str, Any]:
         return _dossier(name.replace("-", " "), t.get("wikipedia_title", ""))
 
-    tools = script_tools(root, writer, dossier, NARRATOR_WORDS_PER_SECOND)
+    tools = script_tools(root, writer, dossier, NARRATOR_WORDS_PER_SECOND, lambda name, real: _gather(root, name, real))
     return run_script(script_state(root, topic, brief), writer.step, tools,
                       lambda e: _log(LOGS / f"{topic}-script.jsonl", e))  # fmt: skip
 
@@ -1363,6 +1377,8 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
       o("--wikipedia", default="", help="exact Wikipedia article title (default: the topic)"),
       o("--check", action=F, help="only validate era.json and its line links"),
       o("--lines", action=F, help="re-tie a rewritten script's lines to the dossier's events")]),
+    ("gather", cmd_gather, True, "real pictures of a real subject (refs/subject.yaml) from open archives -> refs/real/",
+     [o("--query", default="", help="search words (default: the subject's name)"), o("--limit", type=int, default=30)]),
     ("reorder", cmd_reorder, True, "re-order or drop shots (stills, tries, prompts, animate.json); backs up first",
      [o("order", type=int, nargs="+", help="old shot numbers in their new order, e.g. 3 1 2 5 6")]),
     ("judge-stills", cmd_judge_stills, True, "judge stills vs their line + era dossier; eval on owner labels",

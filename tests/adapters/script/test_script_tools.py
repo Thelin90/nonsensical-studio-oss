@@ -72,3 +72,16 @@ def test_a_failed_dossier_fails_the_topic_with_its_error(tmp_path: Path) -> None
     tools = script_tools(tmp_path, writer, no_article, 2.92)
     with pytest.raises(Failed, match="no Wikipedia article for 'a-topic'"):
         run_script(script_state(tmp_path, "a-topic"), writer.step, tools, lambda e: None)
+
+
+def test_a_real_subject_gathers_its_pictures_by_name(tmp_path: Path) -> None:
+    calls: list[tuple[str, bool | None]] = []
+    writer = FakeWriter([GOOD])
+    subject = writer.subject
+    writer.subject = lambda dossier: subject(dossier) | {"real": True, "name": "the subject"}  # type: ignore[method-assign]
+    tools = script_tools(tmp_path, writer, fake_dossier, 2.92, lambda n, r: calls.append((n, r)) or "2 pictures")
+    events: list[dict] = []
+    run_script(script_state(tmp_path, "a-topic"), writer.step, tools, events.append)
+    assert calls == [("the subject", True)]
+    assert next(e["result"] for e in events if e["tool"] == "write_subject").endswith("; 2 pictures")
+    assert yaml.safe_load((tmp_path / "refs" / "subject.yaml").read_text())["real"] is True
