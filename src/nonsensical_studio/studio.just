@@ -2,6 +2,7 @@
 
 py := env("STUDIO_PY", ".venv/bin/python")  # the image sets its own; the mounted .venv is macOS
 studio := "PYTHONUNBUFFERED=1 " + py + " -m nonsensical_studio"  # unbuffered: logs fill live (Jobs tab)
+awake := if os() == "macos" { "caffeinate -i env " } else { "" }  # a run holds off idle sleep, it paused 2.5 h
 
 # ---- making a short --------------------------------------------------------
 
@@ -184,7 +185,7 @@ make topic *args:
 # plan, animate, gate) until it passes or its budget is spent, then render and thumbnail. `just auto T 1 2 3`
 auto topic *shots:
     @mkdir -p logs
-    {{studio}} agent {{topic}} {{shots}} 2>&1 | tee logs/{{topic}}-auto.log
+    {{awake}}{{studio}} agent {{topic}} {{shots}} 2>&1 | tee logs/{{topic}}-auto.log
 
 # median seconds per phase (load, text encode, step, decode, upscale) and swap per Wan setting: `just wan-profile`
 wan-profile *args:

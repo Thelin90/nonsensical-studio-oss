@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## v0.7.23
+`just auto` holds off idle sleep for the length of a run where `caffeinate` exists. A run had paused two and a half hours while the machine slept.
+
 ## v0.7.22
 A still showing another individual gets its swap before any look rung. A colour match had spent a step on a still that kept the wrong animal.
 
