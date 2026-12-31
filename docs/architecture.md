@@ -210,10 +210,15 @@ The fix a failing still gets and the seeds a swap or redraw draws are options th
 * The arms are `swap`, `match`, `redraw` and `edit`, and the seed counts 1 to 3. The hard rules still decide which arms
   are allowed, so a swap needs subject shots and another individual, and spent swaps still end the shot.
 * The bucket is the fault the last check found and the edits so far, like `look:1`.
+* Each rung is an option, a temporally extended action that runs until the next still check (Sutton and Barto 17.2).
 * The prior gives the hand ladder's arm 5 pseudo-wins and every other arm 5 pseudo-losses. With no evidence a rival arm
-  wins about 1 draw in 900.
-* A fix pays 1 when the next still check passes, less 0.01 per GPU minute. Evidence in a bucket fades by 0.95 per
-  update, since the models and checks change.
+  wins about 1 draw in 900. This puts the ladder in the initial value estimate, as 17.4 advises with eq. 17.11.
+* A fix pays 1 when the next still check passes, less 0.01 per GPU minute, and 0 on an attempt I labelled bad.
+  `studio learn <topic>` replays every logged choice with my labels into the evidence.
+* The shaped step reward `r1` is for analysis only. Rewards for subgoals can steer an agent away from the goal (17.4), so
+  the bandit learns from outcomes and my labels alone.
+* Evidence in a bucket fades by 0.95 per update, a recency-weighted average for a nonstationary problem (2.5), since
+  the models and checks change.
 * The evidence lives per topic in `machine.db` `bandit` and is updated on every run, also with the bandit off.
 * A fix waiting for its check is saved with the shot's progress, so a resumed run still rewards it. Each run seeds its
   draws from its run id.
@@ -242,11 +247,11 @@ Each step also keeps what a learner needs.
 
 * `state` is a summary of the history before the step, with the tools tried, the last likeness and its trend, the
   budget left, the fault the last check found and the swaps spent. The still alone is not Markov, since what works next
-  depends on what was tried, so the state is built from the history as in Sutton and Barto 17.3.
+  depends on what was tried, so the recent history serves as an approximate state as in Sutton and Barto 17.3.
 * `action` is the tool and the option it ran, like `edit_still:redraw:3`. `decisions` holds each choice with its
   context bucket, the allowed arms, the hand ladder's arm and the propensity, 1 for the ladder and the Thompson
   sampling probability for the bandit.
-* `reward` is a shaped step reward under `reward_version` `r1`. A finish is worth 1, giving up -1, a passing check 0.2,
+* `reward` is a shaped step reward under `reward_version` `r1`, for analysis only. A finish is worth 1, giving up -1, a passing check 0.2,
   a refused or failed step -0.2, and each GPU minute costs 0.01.
 * `gpu_minutes` sums the model calls of the step, from its traced spans and timed adapter calls.
 * `terminal_reward` is my verdict, 1 or -1, on each attempt's last step. `studio learn <topic>` reads it from my

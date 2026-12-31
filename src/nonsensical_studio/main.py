@@ -634,6 +634,9 @@ def cmd_learn(a: argparse.Namespace) -> None:
     store.set_terminal(rewards)
     print(f"terminal rewards from your labels: {sum(r > 0 for r in rewards.values())} good, "
           f"{sum(r < 0 for r in rewards.values())} bad attempts")  # fmt: skip
+    from nonsensical_studio.domain.agent.bandit import logged, replay
+
+    store.save_evidence(a.project, replay(logged(store.trajectory(a.project))))  # the bandit learns the labels too
 
 
 def cmd_review(a: argparse.Namespace) -> None:

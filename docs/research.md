@@ -44,8 +44,10 @@ If your PR adds a design choice, please add its row.
 
 | Source | Idea | What we take |
 |---|---|---|
-| Sutton and Barto, Reinforcement Learning 2nd ed., 17.3 | when the observation is not Markov, build the state from the history | `agent_state` summarises tries, likeness and budgets |
-| Sutton and Barto, Reinforcement Learning 2nd ed., 17.2 and 17.4 | options as temporally extended actions, and reward design | a fix is an option until the next check, and the reward is versioned |
+| Sutton and Barto, Reinforcement Learning 2nd ed., 2.5 | recency-weighted averages track a nonstationary problem | evidence fades by 0.95 per update |
+| Sutton and Barto, 17.2 | options are temporally extended actions | each rung is an option that runs until the next still check |
+| Sutton and Barto, 17.3 | a k-th order history serves as an approximate state | `agent_state` summarises tries, likeness and budgets |
+| Sutton and Barto, 17.4 | rewards for subgoals can steer the agent away from the goal, so guidance belongs in the initial value estimate (eq. 17.11) | the ladder lives in the prior, and the bandit learns from outcomes, never from the shaped reward |
 | [ToolRL](https://arxiv.org/abs/2504.13958) (2025) | fine-grained rewards for tool choice and parameters train tool use better than outcome alone | a shaped step reward next to the terminal one |
 | [Optimizing Life Sciences Agents in Real-Time using Reinforcement Learning](https://arxiv.org/abs/2512.03065) (2025) | an agent learns its strategy choices online from its own runs | Thompson sampling over the fix options |
 | [On the Importance of Uncertainty in Decision-Making with Large Language Models](https://arxiv.org/abs/2404.02649) (2024) | Thompson sampling with uncertainty estimates beats greedy choice in contextual bandits | Beta posteriors, a strong ladder prior, IPS before the switch |

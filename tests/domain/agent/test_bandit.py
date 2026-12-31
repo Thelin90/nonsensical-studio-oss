@@ -1,6 +1,6 @@
 import random
 
-from nonsensical_studio.domain.agent.bandit import choose, ips, logged, posterior, probabilities, update
+from nonsensical_studio.domain.agent.bandit import choose, ips, logged, posterior, probabilities, replay, update
 from nonsensical_studio.domain.agent.rl import ladder_fix
 
 FIX = {"decision": "fix", "bucket": "look:0", "arms": ["match", "redraw", "edit"], "ladder": "match"}
@@ -54,3 +54,15 @@ def test_ips_weighs_each_reward_by_how_much_more_the_policy_picks_the_logged_arm
     log = [{"arm": "a", "propensity": 0.5, "reward": 1.0}, {"arm": "b", "propensity": 0.5, "reward": 0.0}]
     assert ips(log, lambda d: {"a": 1.0}) == 1.0 and ips(log, lambda d: {"b": 1.0}) == 0.0
     assert ips(log, lambda d: {"a": 0.5, "b": 0.5}) == 0.5 and ips([], lambda d: {}) == 0.0
+
+
+def test_an_attempt_i_labelled_bad_pays_nothing_and_replay_rebuilds_the_evidence():
+    fix = FIX | {"arm": "match", "propensity": 1.0}
+    steps = [
+        {"run_id": "r", "shot": 1, "n": 1, "tool": "edit_still", "state": {}, "decisions": [fix], "reward": 0.9},
+        {"run_id": "r", "shot": 1, "n": 2, "tool": "check_still", "state": {}},
+        {"run_id": "r", "shot": 1, "n": 3, "tool": "finish", "state": {"still_ok": True}, "terminal_reward": -1.0},
+    ]
+    choices = logged(steps)  # the shaped step reward of 0.9 is never read
+    assert [c["reward"] for c in choices] == [0.0]
+    assert replay(choices) == {("fix", "look:0", "match"): (0.0, 1.0)}

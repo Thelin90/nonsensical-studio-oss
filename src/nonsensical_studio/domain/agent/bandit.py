@@ -1,8 +1,10 @@
 """Thompson sampling over the agent's options: which fix a failing still gets, and how many seeds a redraw draws.
 
-Beta posteriors per (decision, context bucket, arm). The prior gives the hand ladder's arm 5 pseudo-wins and every
-other arm 5 pseudo-losses, so with no evidence the ladder's arm wins all but about 1 in 900 draws per rival arm. Older
-evidence fades by DISCOUNT per update in its bucket, since the models and checks change under the agent.
+Beta posteriors per (decision, context bucket, arm). The ladder's guidance sits in the prior, the initial value
+estimate (Sutton and Barto 17.4, eq. 17.11): its arm gets 5 pseudo-wins and every other arm 5 pseudo-losses, so with
+no evidence the ladder's arm wins all but about 1 in 900 draws per rival arm. Older evidence fades by DISCOUNT per
+update in its bucket, a recency-weighted average for a nonstationary problem (2.5). The bandit learns from outcomes
+only (check passed, GPU cost, the owner's terminal label), never from the shaped step reward, which is for analysis.
 """
 
 import random
@@ -56,15 +58,25 @@ def option_reward(passed: bool, gpu_minutes: float | None) -> float:
 
 def logged(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Every logged choice with its reward: did the still pass the check after it? A check's verdict is the next
-    step's still_ok. A shot that ended before its check counts as a fail."""
+    step's still_ok. A shot that ended before its check counts as a fail, so does an attempt the owner labelled bad."""
+    bad = {(s["run_id"], s["shot"]) for s in steps if (s.get("terminal_reward") or 0) < 0}
     out = []
     for i, s in enumerate(steps):
         same = [t for t in steps[i + 1 :] if (t["run_id"], t["shot"]) == (s["run_id"], s["shot"])]
         check = next((j for j, t in enumerate(same) if t["tool"] == "check_still"), None)
         after = same[check + 1]["state"] or {} if check is not None and check + 1 < len(same) else {}
-        reward = option_reward(after.get("still_ok") is True, s.get("gpu_minutes"))
+        passed = after.get("still_ok") is True and (s["run_id"], s["shot"]) not in bad
+        reward = option_reward(passed, s.get("gpu_minutes"))
         out += [d | {"reward": reward} for d in s.get("decisions") or []]
     return out
+
+
+def replay(choices: list[dict[str, Any]]) -> Evidence:
+    """The evidence rebuilt from every logged choice in order, so the owner's labels reach it."""
+    ev: Evidence = {}
+    for d in choices:
+        ev = update(ev, d["decision"], d["bucket"], d["arm"], d["reward"])
+    return ev
 
 
 def ips(choices: list[dict[str, Any]], policy: Callable[[dict[str, Any]], dict[str, float]]) -> float:
