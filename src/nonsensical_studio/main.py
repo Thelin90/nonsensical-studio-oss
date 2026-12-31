@@ -629,6 +629,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.domain.stills.edit_blend import quality_drifted
     from nonsensical_studio.domain.stills.style import REDRAW_SEEDS, REDRAWS, SUBJECT_EDITS, off_look, strategy
     from nonsensical_studio.domain.stills.subject import (
+        BODY,
         OTHER,
         SAME,
         not_anchor,
@@ -669,13 +670,13 @@ def _agent(a: argparse.Namespace) -> list[int]:
         return wrong
 
     look_shots = [p for s in spec_traits.get("style_shots") or [] if (p := repo.shot_path(int(s))).exists()]
-    rules = sorted({r for n in range(1, len(lines) + 1) for r in line_brief(era, n)["never"]})
+    rules = sorted({r for n in range(1, len(lines) + 1) for r in line_brief(era, n)["never"]} | {BODY})
     untrusted = {r for p in look_shots for r in ask_shows(p, rules)}  # a rule the owner's look shots break misfires
     print(f"never-show rules the look shots pass: {len(rules) - len(untrusted)} of {len(rules)}")
 
     def era_wrong(shot: int, still: Path) -> list[str]:
-        """The line's never-show rules the still breaks, such as a wrong uniform."""
-        asked = [r for r in line_brief(era, shot)["never"] if r not in untrusted]
+        """The line's never-show rules the still breaks, such as a wrong uniform, and a broken body."""
+        asked = [r for r in [*line_brief(era, shot)["never"], BODY] if r not in untrusted]
         return [f"shows {r}" for r in ask_shows(still, asked)]
 
     editor = timed(QwenImageEdit(steps=8), "qwen-image-edit", "8step")
@@ -786,17 +787,19 @@ def _agent(a: argparse.Namespace) -> list[int]:
         return f"look {rung} (try {n}): {best}colours matched"
 
     def swap(st: ShotState) -> str:
-        """The main character painted in from the subject crop: the best seed by likeness to the subject shots."""
+        """The main character painted in from the subject crop: the best seed by an intact scene, then likeness."""
         redraws[st.shot] = n = redraws.get(st.shot, 0) + 1
-        still, likeness = repo.shot_path(st.shot), dict[Path, float]()
+        still, scores = repo.shot_path(st.shot), dict[Path, tuple[bool, float]]()
         shutil.copy(still, repo.edit_path(st.shot, f"swap-before-{_now(STAMP)}"))
         for seed in range(n * 10, n * 10 + REDRAW_SEEDS):
             out = repo.edit_path(st.shot, f"swap-{seed}")
             editor.edit(still, swap_text(spec_traits.get("must") or []), seed, out, (reference,))
-            likeness[out] = max((x for a in anchors if (x := still_identity(subject, a, [out])[out])), default=0.0)
-            if likeness[out] >= same_bar:
+            like = max((x for a in anchors if (x := still_identity(subject, a, [out])[out])), default=0.0)
+            scores[out] = (not era_wrong(st.shot, out), like)
+            if scores[out] >= (True, same_bar):
                 break
-        best = max(likeness, key=likeness.__getitem__)
+        best = max(scores, key=scores.__getitem__)
+        likeness = {p: x for p, (_, x) in scores.items()}
         shutil.copy(best, still)
         for name in ("agent-origin", "agent-start", "scene"):  # later edits and redraws start from the swapped still
             shutil.copy(still, repo.edit_path(st.shot, name))
