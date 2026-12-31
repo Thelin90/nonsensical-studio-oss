@@ -742,7 +742,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     redraws, wrong_last, traits_now = dict[int, int](), dict[int, list[str]](), dict[int, list[str]]()  # last check
     before, decided = dict[int, dict[str, Any]](), dict[int, list[dict[str, Any]]]()  # the step's state and choices
     store = _machine()
-    evidence, pending, rng = store.evidence(a.project), dict[int, tuple[list[dict[str, Any]], Any]](), random.Random()
+    evidence, pending = store.evidence(a.project), dict[int, tuple[list[dict[str, Any]], Any]]()
 
     def pick(shot: int, decision: str, arms: list[str], ladder: str) -> str:
         """An option for the shot's step, logged with its context: the bandit's with BANDIT=1, else the ladder's."""
@@ -968,6 +968,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     open_shots, left = [], []
     models = {"thinker": llm_model(), "still_judge": still_judge.version, "editor": QWEN_EDIT_MODEL}
     run_id = store.open_run(a.project, importlib.metadata.version("nonsensical-studio"), models)
+    rng = random.Random(run_id)  # a run's bandit draws replay from its id
     progress = store.progress(a.project)  # per open shot: budget spent, history, look tries, redraws
     for shot in a.shots or range(1, len(lines) + 1):
         entry = spec.get(str(shot))
@@ -984,6 +985,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
         if saved := progress.get(shot):  # a run stopped mid-shot (killed for memory): carry on where it was
             state.spent, state.history = saved["spent"], saved["history"]
             look_tries[shot], redraws[shot] = saved["look_tries"], saved.get("redraws", 0)
+            if saved.get("pending"):  # a fix chosen before the kill is rewarded by its check after the resume
+                pending[shot] = saved["pending"][0], saved["pending"][1]
 
         def step(e: dict[str, Any], n: int = shot, s: ShotState = state) -> None:
             log({"shot": n} | e)
@@ -1000,7 +1003,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
                      "gpu_minutes": gpu, "reward": step_reward(e["tool"], e["result"], s.still_ok, gpu),
                      "reward_version": REWARD_VERSION}  # fmt: skip
             store.record_step(run_id, a.project, n, e | seen, {"spent": s.spent, "history": s.history,
-                              "redraws": redraws.get(n, 0), "look_tries": look_tries.get(n, 0)}, kind)  # fmt: skip
+                              "redraws": redraws.get(n, 0), "look_tries": look_tries.get(n, 0),
+                              "pending": pending.get(n)}, kind)  # fmt: skip
 
         outcome = run_agent(state, decide, tools, step)
         if shot in pending:  # the shot ended before its fix was checked

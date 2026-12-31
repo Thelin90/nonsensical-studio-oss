@@ -215,6 +215,8 @@ The fix a failing still gets and the seeds a swap or redraw draws are options th
 * A fix pays 1 when the next still check passes, less 0.01 per GPU minute. Evidence in a bucket fades by 0.95 per
   update, since the models and checks change.
 * The evidence lives per topic in `machine.db` `bandit` and is updated on every run, also with the bandit off.
+* A fix waiting for its check is saved with the shot's progress, so a resumed run still rewards it. Each run seeds its
+  draws from its run id.
 
 `BANDIT=0`, the default, keeps the hand ladder exactly. `BANDIT=1 just auto <topic>` lets the bandit choose and logs
 each choice's propensity. `just bandit <topic>` prints the evidence and an inverse propensity estimate of the bandit
