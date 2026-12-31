@@ -366,9 +366,10 @@ def cmd_animate(a: argparse.Namespace) -> None:
         _eval(_labelled_projects(), judge=not a.no_judge)
     scorer, judge = _scorer(repo), None if a.no_judge else _judge(repo)
     animator, frames = _animator(a), _frames(repo)
-    print(
-        "\n".join(animate_shots(repo, animator, scorer, a.shots or None, a.candidates, frames, judge, a.profile or ""))
+    report = animate_shots(
+        repo, animator, scorer, a.shots or None, a.candidates, frames, judge, a.profile or "", _people()
     )
+    print("\n".join(report))
 
 
 def _frames(repo: FsProject) -> dict[int, int]:
@@ -401,6 +402,12 @@ def _scorer(repo: FsProject) -> ClipScorer:
     return timed(WorkerClipScorer(subject, _ref_png(repo), _missing_part(repo)), "clip-scorer")
 
 
+def _people() -> Any:
+    from nonsensical_studio.adapters.animation.clip_scorer import detect_people
+
+    return timed(detect_people, "people-check")
+
+
 def _judge(repo: FsProject) -> ClipJudge:
     from nonsensical_studio.adapters.llm.judges import ClipJudge
 
@@ -414,7 +421,7 @@ def _eval(projects: list[FsProject], judge: bool = True) -> None:
     from nonsensical_studio.domain.project.contract import checked
     from nonsensical_studio.models.lake.contracts import PreferencePair
 
-    results, pairs = eval_gate(projects, _scorer, _judge if judge else lambda _: None)  # type: ignore[arg-type]
+    results, pairs = eval_gate(projects, _scorer, _judge if judge else lambda _: None, _people())  # type: ignore[arg-type]
     text, green = report(results)
     print(text)
     out = ROOT / "docs" / "gate-results.md"
@@ -897,7 +904,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
 
     def animate(st: ShotState, _: str) -> str:
         report = animate_shots(repo, animator, scorer, [st.shot], a.candidates, frames, None, a.profile,
-                               st.motion_seed or 1)  # fmt: skip
+                               st.motion_seed or 1, _people())  # fmt: skip
         st.clip_ok = any("using seed" in r for r in report)
         return " | ".join(r.split(": ", 1)[-1] for r in report)
 

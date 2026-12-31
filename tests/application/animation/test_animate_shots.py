@@ -52,3 +52,12 @@ def test_judge_looks_at_the_best_take_first_and_stops_when_it_passes(tmp_path: P
     animate_shots(repo, _Wan(), _Clean(), shots=[1], candidates=3, judge=judge)
     assert len(judge.seen) == 1 and judge.seen[0].endswith("-3.mp4")
     assert repo.clip_path(1).read_bytes() == b"take 3"
+
+
+def test_the_people_check_reports_and_never_blocks(tmp_path: Path, script: Script) -> None:
+    repo = _Repo(tmp_path, script, [])
+    person = [0.6, 0.3, 0.3, 0.5, 0.9]
+    walk_in = {"times": [0.0, 1.0, 2.0], "still": [], "frames": [[], [person], [person]]}
+    report = animate_shots(repo, _Wan(), _Clean(), shots=[1], candidates=1, people=lambda clip, still: walk_in)
+    assert report[0].endswith("report only, 1.0 s a person appears who is not in the still (1 people, still 0)")
+    assert repo.clip_path(1).exists() and repo.events[0]["people"][0]["at"] == 1.0

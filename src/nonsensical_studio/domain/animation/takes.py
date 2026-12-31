@@ -4,7 +4,7 @@ The manifest (takes/manifest.jsonl) is an append-only log of events:
   {"event": "take",  "clip": "takes/05/ab12cd34-seed2.mp4", "shot": 5, "seed": 2, "prompt": ..., "scores": ...}
   {"event": "pick",  "clip": ..., "shot": 5}
   {"event": "label", "clip": ..., "shot": 5, "category": "shape_change", "note": "grows upwards", "by": "human"}
-  {"event": "eval",  "clip": ..., "shot": 5, "scores": ..., "problems": [...], "judge": {...}}  (re-scored later)
+  {"event": "eval",  "clip": ..., "shot": 5, "scores": ..., "problems": [...], "judge": {...}, "people": [...]}
 Later events about a clip win over earlier ones.
 """
 
@@ -14,7 +14,8 @@ from typing import Any
 CATEGORIES = ("good", "head_regrowth", "shape_change", "frozen", "missing_action", "limb_loss", "intruder", "steam",
               "blur", "chaos", "caption",
               "wrong_subject",  # the subject does not look like its reference (owner review)
-              "unnatural_hands")  # hands or arms move as a person's cannot (owner review)  # fmt: skip
+              "unnatural_hands",  # hands or arms move as a person's cannot (owner review)
+              "people")  # a person walks in who is not in the still, or one fades like a ghost  # fmt: skip
 
 
 def take_key(prompt: str, still: bytes, frames: int, profile: str = "") -> str:
@@ -44,7 +45,7 @@ def latest(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             record["shot"] = e.get("shot", record["shot"])  # a take re-used after the shots were renumbered
             record["picked_by"] = e.get("by", "job")  # owner-by-eye, claude-by-eye, or the job's own best take
         elif e["event"] == "eval":
-            record.update({k: v for k, v in e.items() if k in ("scores", "problems", "judge")})
+            record.update({k: v for k, v in e.items() if k in ("scores", "problems", "judge", "people")})
         elif e["event"] == "label":
             record["label"], record["note"] = e["category"], e.get("note", "")
             record["keep"] = e.get("keep", [])  # aspects the owner wants kept, e.g. ["motion"]

@@ -5,16 +5,19 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from nonsensical_studio.application.animation.animate_shots import known_score, known_verdict
+from nonsensical_studio.application.animation.animate_shots import known_score, known_verdict, people_check
 from nonsensical_studio.domain.animation.clip_quality import problems
 from nonsensical_studio.domain.animation.takes import caught, eval_table, explicit, labelled, preference_pairs
-from nonsensical_studio.ports import ClipJudge, ClipScorer, ProjectRepository
+from nonsensical_studio.ports import ClipJudge, ClipScorer, PeopleDetector, ProjectRepository
+
+REPORT_ONLY = ("people",)  # labels only a report-only check measures: they never turn the gate red
 
 
 def eval_gate(
     projects: list[ProjectRepository],
     scorer_for: Callable[[ProjectRepository], ClipScorer],
     judge_for: Callable[[ProjectRepository], ClipJudge | None],
+    people: PeopleDetector | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Re-run today's metric gate and judge on every labelled take of every project.
 
@@ -41,6 +44,8 @@ def eval_gate(
                                      "problems": found}  # fmt: skip
             if verdict:
                 event["judge"] = {**asdict(verdict), "checks": shot_checks, "version": judge.version if judge else ""}
+            if (seen := people_check(people, take, clip, repo.shot_path(shot))) is not None:
+                event["people"] = seen
             repo.append_take_event(event)
             results.append({**take, **{k: v for k, v in event.items() if k != "event"}, "project": repo.root.name})
         pairs += [{"project": repo.root.name, **p} for p in preference_pairs(repo.take_events())]
@@ -49,9 +54,11 @@ def eval_gate(
 
 def report(results: list[dict[str, Any]]) -> tuple[str, bool]:
     """Markdown report and whether the gate is green: every explicitly labelled bad take rejected and every explicitly
-    good one passed. Disagreements on implicit labels ('not flagged in review') are listed for the owner to settle."""
+    good one passed. Disagreements on implicit labels ('not flagged in review') are listed for the owner to settle,
+    labels of a report-only check (REPORT_ONLY) only measure it."""
     unique = list({r["clip"]: r for r in results}.values())
-    table = eval_table([r for r in unique if explicit(r)])
+    gated = [r for r in unique if explicit(r) and r["label"] not in REPORT_ONLY]
+    table = eval_table(gated)
     lines = ["Explicit labels (review notes, by-eye picks):", "",
              "| label | takes | rejected | result |", "|---|---|---|---|"]  # fmt: skip
     green = True
@@ -60,7 +67,7 @@ def report(results: list[dict[str, Any]]) -> tuple[str, bool]:
         green &= ok
         lines.append(f"| {label} | {row['takes']} | {row['rejected']} | {'ok' if ok else 'FAIL'} |")
     wrong = [r for r in unique if caught(r) == (r["label"] == "good")]
-    for title, rows in (("Wrong calls (gate is red):", [r for r in wrong if explicit(r)]),
+    for title, rows in (("Wrong calls (gate is red):", [r for r in wrong if r in gated]),
                         ("For the owner to settle (labelled only as 'not flagged'):",
                          [r for r in wrong if not explicit(r)])):  # fmt: skip
         if rows:
@@ -72,4 +79,9 @@ def report(results: list[dict[str, Any]]) -> tuple[str, bool]:
     implicit = [r for r in unique if not explicit(r)]
     disputed = sum(caught(r) == (r["label"] == "good") for r in implicit)
     lines += ["", f"{len(implicit)} implicit labels, {disputed} disputed."]
+    measured = [r for r in unique if explicit(r) and r.get("people") is not None]
+    if measured:  # report only: it joins the gate once it agrees with the labels
+        hit, good = ([bool(r["people"]) for r in measured if r["label"] == k] for k in ("people", "good"))
+        lines.append(f"People check (report only): flags {sum(hit)} of {len(hit)} `people` takes, "
+                     f"{sum(good)} of {len(good)} good takes.")  # fmt: skip
     return "\n".join(lines), green

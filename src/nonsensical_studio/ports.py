@@ -27,6 +27,9 @@ class ClipScorer(Protocol):
     def score(self, clip: Path, source: Path) -> ClipScore: ...
 
 
+PeopleDetector = Callable[[Path, Path], dict[str, Any]]  # (take, still) -> people_worker.py's boxes
+
+
 class VideoAnimator(Protocol):
     def animate(self, image: Path, prompt: str, seed: int, out: Path, frames: int) -> None: ...
 

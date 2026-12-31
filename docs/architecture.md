@@ -97,6 +97,23 @@ the earlier layers must catch next time.
 | grow / shrink | subject mask area vs frame 1 (OWLv2 + SAM 2.1) | morph at 1.81x, sinking at 0.14x |
 | identity_drop | DINOv2 on the subject vs `refs/subject.png` | the subject changing look |
 | jitter | second difference of the mask area | reported only |
+| people | OWLv2 "person" on 12 frames vs the still | a person walking in, a person fading, reported only |
+
+### The People Check
+
+A take can bring in a person who is not in the still, or turn a background person translucent until they fade like a
+ghost. `adapters/animation/people_worker.py` runs OWLv2 with the queries in `config.PEOPLE_QUERIES` on the still and
+12 evenly sampled frames, and `domain/animation/people.py` reads the boxes.
+
+* **Appeared**. More people than in the still for 2 sampled frames in a row.
+* **Faded**. A person of the still followed from frame to frame whose score falls below half its score in the still,
+  or who is lost, for 2 frames in a row away from the border. A person walking out of the frame touches the border
+  first, so it counts as leaving.
+* Each finding carries its time in the take, so I can find it on screen.
+
+It is a fitted check below its bar, so it only reports. I label such takes with
+`just reject <topic> "0:05 a person walks in" -c people`, and `just eval-gate` prints how many `people` takes and
+good takes it flags. Those labels stay out of the gate's result until the check joins the gate.
 
 Each judge issue gets a severity. 3 means a casual viewer notices it on a phone and fails the take, 2 shows when you
 pause, and 1 is pixel-peeping. We ask for severity because an earlier "when unsure, fail it" judge failed every good

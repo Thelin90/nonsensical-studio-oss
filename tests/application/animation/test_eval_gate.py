@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Any
 
 from nonsensical_studio.adapters.project.fs_project import FsProject
-from nonsensical_studio.application.animation.eval_gate import eval_gate
+from nonsensical_studio.application.animation.eval_gate import eval_gate, report
 
 
 class NeverScore:
@@ -19,3 +19,11 @@ def test_a_labelled_take_whose_still_is_gone_is_skipped(tmp_path: Path) -> None:
     repo.append_take_event({"event": "label", "clip": str(clip), "shot": 14, "category": "frozen"})
     results, _ = eval_gate([repo], lambda _: NeverScore(), lambda _: None)  # type: ignore[arg-type, return-value]
     assert results == []
+
+
+def test_the_people_check_is_measured_against_the_labels_and_keeps_the_gate_green() -> None:
+    found = [{"at": 1.0, "what": "a person appears"}]
+    rows = [{"clip": "a", "project": "p", "shot": 1, "label": "people", "people": found},
+            {"clip": "b", "project": "p", "shot": 1, "label": "good", "people": []}]  # fmt: skip
+    text, green = report(rows)
+    assert green and "People check (report only): flags 1 of 1 `people` takes, 0 of 1 good takes." in text
