@@ -1,8 +1,5 @@
-from nonsensical_studio.domain.stills.still_identity import DEFAULT_THRESHOLD, flagged, learn_threshold
+from nonsensical_studio.domain.stills.still_identity import flagged
 
 
-def test_still_identity_threshold_is_learned_from_labels() -> None:
-    assert learn_threshold([]) == DEFAULT_THRESHOLD
-    assert learn_threshold([(0.54, "wrong_subject"), (0.70, "good")]) == 0.62
-    assert learn_threshold([(0.60, "wrong_subject"), (0.55, "good")]) == 0.61  # overlap: catch every wrong one
+def test_stills_below_the_threshold_are_flagged() -> None:
     assert flagged({1: 1.0, 2: 0.5, 3: None, 4: 0.8}, 0.62, reference=1) == [2, 3]

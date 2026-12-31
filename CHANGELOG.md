@@ -4,6 +4,9 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 `nonsensical-studio @ git+https://github.com/Thelin90/nonsensical-studio-oss@vX.Y.Z`. Releases move in patch steps;
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
+## Unreleased
+The main character bar is fitted on my `same_subject` and `other_subject` still labels, halfway between them, and falls back to 0.78 when they overlap. The agent and the new `studio learn <topic>` print the bar and its source. `stills-check` fits its threshold the same way.
+
 ## v0.7.20
 The subject shots are checked against their frozen copies too, so a look redraw of an approved shot keeps the approved animal.
 

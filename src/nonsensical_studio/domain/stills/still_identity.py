@@ -3,22 +3,10 @@ sure it is the same breed through all, learned via evals").
 
 Scores come from still_identity_worker.py (OWLv2 crop + DINOv2 cosine to the reference still). Labels are the
 owner's notes on stills (projects/<p>/still_labels.jsonl, category "wrong_subject" or "good"). The threshold is
-learned from the labels of every project, so each review note moves it.
+fitted on the labels by `subject.fit_bar`, so each review note moves it.
 """
 
 DEFAULT_THRESHOLD = 0.65  # before any labels: the owner's first "another animal" label scored 0.54
-
-
-def learn_threshold(scored_labels: list[tuple[float, str]]) -> float:
-    """Midpoint between the best-scoring wrong subject and the worst-scoring good one; if they overlap, sit just
-    above every wrong subject (missing a different animal is worse than re-editing a fine still)."""
-    bad = [s for s, label in scored_labels if label == "wrong_subject"]
-    good = [s for s, label in scored_labels if label == "good"]
-    if not bad:
-        return DEFAULT_THRESHOLD
-    if good and min(good) > max(bad):
-        return round((min(good) + max(bad)) / 2, 4)
-    return round(max(bad) + 0.01, 4)
 
 
 def flagged(identity: dict[int, float | None], threshold: float, reference: int) -> list[int]:

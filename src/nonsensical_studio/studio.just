@@ -61,9 +61,13 @@ animate topic *args:
 review topic *args:
     {{studio}} review "$@"
 
-# same animal in every still, against refs/subject.png? `just stills-check <topic>`; owner label: `just stills-check <topic> --label 13 wrong_subject "another animal"`
+# same main character in every still, against refs/subject.png? `just stills-check <topic>`; owner label: `just stills-check <topic> --label 13 other_subject "another individual"`
 stills-check topic *args:
     {{studio}} stills-check "$@"
+
+# after a run: the identity bar fitted on my same_subject and other_subject labels
+learn topic:
+    {{studio}} learn {{topic}}
 
 # thinker: plan prompts, judge checks and still edits -> shot_plans.json: `just think <topic> 5 9`
 think topic *args:
