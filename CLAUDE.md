@@ -184,6 +184,8 @@ Wan 2.2 animates an approved still and follows the picture far more than the tex
 
 ## Ground rules
 
+- **Design goal:** anyone runs it on any topic and it runs on its own until the Short is good enough, better every
+  run (`docs/architecture.md` Design Goal). Build each fix as an agent step for every project, calibrated in the run.
 - **Secrets:** keep `HF_TOKEN` and the lake keys (`~/.config/nonsensical-studio/lake.env`) out of output, logs and git.
 - **Media:** pictures, audio, video and builds are git-ignored, except the GIFs in `docs/media/`. Redraw
   `pipeline.gif` with `python docs/media/make_pipeline_gif.py <project>` when the harness changes.
