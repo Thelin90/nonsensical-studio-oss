@@ -108,7 +108,6 @@ CATEGORY_WORDS = {
     "chaos": "too much chaotic motion",
     "caption": "a caption problem",
     "unnatural_hands": "hands or arms move unnaturally",
-    "people": "a person appears or fades",
 }
 STEP_OF = {"wan2.2-ti2v-5b": "Generate video", "clip-scorer": "Check"}
 

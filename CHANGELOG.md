@@ -5,7 +5,7 @@ One entry per release tag, newest first, at most 50 words each (a test checks it
 1.0.0 comes with the first Short the studio makes good enough to publish on its own.
 
 ## Unreleased
-A report-only people check runs OWLv2 on 12 frames of each take and finds a person walking in who is not in the still, or one fading like a ghost, with the time. `eval-gate` measures it against `people` labels and keeps it out of the red.
+A report-only people check runs OWLv2 on 12 frames of each take and finds a person walking in who is not in the still, or one fading like a ghost, with the time. `eval-gate` measures it against `intruder` labels.
 
 ## v0.7.23
 `just auto` holds off idle sleep for the length of a run where `caffeinate` exists. A run had paused two and a half hours while the machine slept.

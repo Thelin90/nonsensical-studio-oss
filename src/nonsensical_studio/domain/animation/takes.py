@@ -14,8 +14,7 @@ from typing import Any
 CATEGORIES = ("good", "head_regrowth", "shape_change", "frozen", "missing_action", "limb_loss", "intruder", "steam",
               "blur", "chaos", "caption",
               "wrong_subject",  # the subject does not look like its reference (owner review)
-              "unnatural_hands",  # hands or arms move as a person's cannot (owner review)
-              "people")  # a person walks in who is not in the still, or one fades like a ghost  # fmt: skip
+              "unnatural_hands")  # hands or arms move as a person's cannot (owner review)  # fmt: skip
 
 
 def take_key(prompt: str, still: bytes, frames: int, profile: str = "") -> str:

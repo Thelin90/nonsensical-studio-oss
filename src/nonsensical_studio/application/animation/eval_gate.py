@@ -10,8 +10,6 @@ from nonsensical_studio.domain.animation.clip_quality import problems
 from nonsensical_studio.domain.animation.takes import caught, eval_table, explicit, labelled, preference_pairs
 from nonsensical_studio.ports import ClipJudge, ClipScorer, PeopleDetector, ProjectRepository
 
-REPORT_ONLY = ("people",)  # labels only a report-only check measures: they never turn the gate red
-
 
 def eval_gate(
     projects: list[ProjectRepository],
@@ -54,11 +52,9 @@ def eval_gate(
 
 def report(results: list[dict[str, Any]]) -> tuple[str, bool]:
     """Markdown report and whether the gate is green: every explicitly labelled bad take rejected and every explicitly
-    good one passed. Disagreements on implicit labels ('not flagged in review') are listed for the owner to settle,
-    labels of a report-only check (REPORT_ONLY) only measure it."""
+    good one passed. Disagreements on implicit labels ('not flagged in review') are listed for the owner to settle."""
     unique = list({r["clip"]: r for r in results}.values())
-    gated = [r for r in unique if explicit(r) and r["label"] not in REPORT_ONLY]
-    table = eval_table(gated)
+    table = eval_table([r for r in unique if explicit(r)])
     lines = ["Explicit labels (review notes, by-eye picks):", "",
              "| label | takes | rejected | result |", "|---|---|---|---|"]  # fmt: skip
     green = True
@@ -67,7 +63,7 @@ def report(results: list[dict[str, Any]]) -> tuple[str, bool]:
         green &= ok
         lines.append(f"| {label} | {row['takes']} | {row['rejected']} | {'ok' if ok else 'FAIL'} |")
     wrong = [r for r in unique if caught(r) == (r["label"] == "good")]
-    for title, rows in (("Wrong calls (gate is red):", [r for r in wrong if r in gated]),
+    for title, rows in (("Wrong calls (gate is red):", [r for r in wrong if explicit(r)]),
                         ("For the owner to settle (labelled only as 'not flagged'):",
                          [r for r in wrong if not explicit(r)])):  # fmt: skip
         if rows:
@@ -81,7 +77,7 @@ def report(results: list[dict[str, Any]]) -> tuple[str, bool]:
     lines += ["", f"{len(implicit)} implicit labels, {disputed} disputed."]
     measured = [r for r in unique if explicit(r) and r.get("people") is not None]
     if measured:  # report only: it joins the gate once it agrees with the labels
-        hit, good = ([bool(r["people"]) for r in measured if r["label"] == k] for k in ("people", "good"))
-        lines.append(f"People check (report only): flags {sum(hit)} of {len(hit)} `people` takes, "
+        hit, good = ([bool(r["people"]) for r in measured if r["label"] == k] for k in ("intruder", "good"))
+        lines.append(f"People check (report only): flags {sum(hit)} of {len(hit)} `intruder` takes, "
                      f"{sum(good)} of {len(good)} good takes.")  # fmt: skip
     return "\n".join(lines), green
