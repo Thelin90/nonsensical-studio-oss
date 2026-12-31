@@ -8,6 +8,8 @@ as the reference made every check accept a long tail.
 import re
 from typing import Any
 
+BODY = "a person or animal with extra, missing or merged limbs, or one body growing out of another"  # asked of every
+# still: a swap scored 0.81 likeness by giving the subject a second pair of legs under a man's coat
 OTHER = "another individual than the main character"  # domain words for a still whose subject is not the anchor
 SAME = 0.78  # DINOv2 crop likeness to the closest subject shot. On 9 stills the owner judged by eye, the same animal
 # scored 0.83 and 0.84, every other one 0.48 to 0.73. The 8B vision model called every one of them the same.
