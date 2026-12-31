@@ -202,6 +202,33 @@ the look is only reported. A scene fault can redraw the scene up to 2 times.
 * A line ending in `?` passes a caption mismatch, since no picture shows a question.
 * A shot whose clip still passes today's gate with no label against it only needs a still check and `finish`.
 
+### Strategy Bandit
+
+The fix a failing still gets and the seeds a swap or redraw draws are options the agent can learn from its own runs.
+`domain/agent/bandit.py` runs Thompson sampling with a Beta posterior per decision, context bucket and arm.
+
+* The arms are `swap`, `match`, `redraw` and `edit`, and the seed counts 1 to 3. The hard rules still decide which arms
+  are allowed, so a swap needs subject shots and another individual, and spent swaps still end the shot.
+* The bucket is the fault the last check found and the edits so far, like `look:1`.
+* Each rung is an option, a temporally extended action that runs until the next still check (Sutton and Barto 17.2).
+* The prior gives the hand ladder's arm 5 pseudo-wins and every other arm 5 pseudo-losses. With no evidence a rival arm
+  wins about 1 draw in 900. This puts the ladder in the initial value estimate, as 17.4 advises with eq. 17.11.
+* A fix pays 1 when the next still check passes, less 0.01 per GPU minute, and 0 on an attempt I labelled bad.
+  `studio learn <topic>` replays every logged choice with my labels into the evidence.
+* The shaped step reward `r1` is for analysis only. Rewards for subgoals can steer an agent away from the goal (17.4), so
+  the bandit learns from outcomes and my labels alone.
+* Evidence in a bucket fades by 0.95 per update, a recency-weighted average for a nonstationary problem (2.5), since
+  the models and checks change.
+* The evidence lives per topic in `machine.db` `bandit` and is updated on every run, also with the bandit off.
+* A fix waiting for its check is saved with the shot's progress, so a resumed run still rewards it. Each run seeds its
+  draws from its run id.
+
+`BANDIT=0`, the default, keeps the hand ladder exactly. `BANDIT=1 just auto <topic>` lets the bandit choose and logs
+each choice's propensity. `just bandit <topic>` prints the evidence and an inverse propensity estimate of the bandit
+and the ladder on every logged choice. I switch the default only after that estimate and one real run.
+
+NOTE! The estimate reuses the logs the evidence came from, so it flatters the bandit until fresh runs come in.
+
 ## Trajectory Store
 
 The runner owns the record of each attempt, one shot in one run. Every step is a row in `machine.db`
@@ -220,10 +247,11 @@ Each step also keeps what a learner needs.
 
 * `state` is a summary of the history before the step, with the tools tried, the last likeness and its trend, the
   budget left, the fault the last check found and the swaps spent. The still alone is not Markov, since what works next
-  depends on what was tried, so the state is built from the history as in Sutton and Barto 17.3.
+  depends on what was tried, so the recent history serves as an approximate state as in Sutton and Barto 17.3.
 * `action` is the tool and the option it ran, like `edit_still:redraw:3`. `decisions` holds each choice with its
-  context bucket, the allowed arms, the hand ladder's arm and the propensity. The ladder is deterministic, so that is 1.
-* `reward` is a shaped step reward under `reward_version` `r1`. A finish is worth 1, giving up -1, a passing check 0.2,
+  context bucket, the allowed arms, the hand ladder's arm and the propensity, 1 for the ladder and the Thompson
+  sampling probability for the bandit.
+* `reward` is a shaped step reward under `reward_version` `r1`, for analysis only. A finish is worth 1, giving up -1, a passing check 0.2,
   a refused or failed step -0.2, and each GPU minute costs 0.01.
 * `gpu_minutes` sums the model calls of the step, from its traced spans and timed adapter calls.
 * `terminal_reward` is my verdict, 1 or -1, on each attempt's last step. `studio learn <topic>` reads it from my
@@ -244,6 +272,7 @@ the result once before it ships. After each run `studio learn <topic>` turns the
 | picked vs rejected takes | preference pairs | the label counts reach the fine-tune bar |
 | label counts per category | a fine-tune run | the adapter beats the base on held-out shots |
 | my labels on each attempt | terminal rewards in `machine.db` | each GRPO group has a good and a bad attempt |
+| each fix and whether its check passed | the strategy bandit's evidence | its IPS estimate beats the ladder's |
 
 The evals themselves are scored on human labels, so what the agent learns has to hold up against them.
 

@@ -5,6 +5,7 @@ import importlib.metadata
 import json
 import math
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -40,6 +41,7 @@ from nonsensical_studio.application.research.research_topics import research_top
 from nonsensical_studio.application.stills.generate_shots import generate_shots
 from nonsensical_studio.config import (
     ANIMATE_PROFILES,
+    BANDIT,
     LOGS,
     MACHINE_DB,
     PROJECTS,
@@ -632,6 +634,9 @@ def cmd_learn(a: argparse.Namespace) -> None:
     store.set_terminal(rewards)
     print(f"terminal rewards from your labels: {sum(r > 0 for r in rewards.values())} good, "
           f"{sum(r < 0 for r in rewards.values())} bad attempts")  # fmt: skip
+    from nonsensical_studio.domain.agent.bandit import logged, replay
+
+    store.save_evidence(a.project, replay(logged(store.trajectory(a.project))))  # the bandit learns the labels too
 
 
 def cmd_review(a: argparse.Namespace) -> None:
@@ -675,6 +680,7 @@ def _agent(a: argparse.Namespace) -> list[int]:
     from nonsensical_studio.application.animation.animate_shots import animate_shots, known_score
     from nonsensical_studio.application.stills.edit_shots import edit_shots
     from nonsensical_studio.application.stills.judge_stills import judge_stills
+    from nonsensical_studio.domain.agent.bandit import choose, option_reward, update
     from nonsensical_studio.domain.agent.rl import REWARD_VERSION, SEEDS, agent_state, bucket, ladder_fix, step_reward
     from nonsensical_studio.domain.animation.clip_quality import problems
     from nonsensical_studio.domain.animation.prompt_rules import drop_avoided
@@ -738,12 +744,22 @@ def _agent(a: argparse.Namespace) -> list[int]:
     looks, tags, look_tries, rungs = [palette(p) for p in look_shots], take_tags(), dict[int, int](), dict[int, str]()
     redraws, wrong_last, traits_now = dict[int, int](), dict[int, list[str]](), dict[int, list[str]]()  # last check
     before, decided = dict[int, dict[str, Any]](), dict[int, list[dict[str, Any]]]()  # the step's state and choices
+    store = _machine()
+    evidence, pending = store.evidence(a.project), dict[int, tuple[list[dict[str, Any]], Any]]()
 
     def pick(shot: int, decision: str, arms: list[str], ladder: str) -> str:
-        """An option for the shot's step, logged with its context: today the hand ladder's, with probability 1."""
-        decided.setdefault(shot, []).append({"decision": decision, "bucket": bucket(before[shot]), "arms": arms,
-                                             "ladder": ladder, "arm": ladder, "propensity": 1.0})  # fmt: skip
-        return ladder
+        """An option for the shot's step, logged with its context: the bandit's with BANDIT=1, else the ladder's."""
+        d = {"decision": decision, "bucket": bucket(before[shot]), "arms": arms, "ladder": ladder}
+        arm, p = choose(evidence, d, rng) if BANDIT else (ladder, 1.0)
+        decided.setdefault(shot, []).append(d | {"arm": arm, "propensity": p})
+        return arm
+
+    def learn(shot: int, passed: bool) -> None:
+        """A fix's option ends at the next still check: its choices are rewarded on whether the still passed."""
+        chosen, gpu = pending.pop(shot)
+        for d in chosen:
+            evidence.update(update(evidence, d["decision"], d["bucket"], d["arm"], option_reward(passed, gpu)))
+        store.save_evidence(a.project, evidence)
 
     def log(event: dict[str, Any]) -> None:
         print(f"shot {event['shot']:02d} {event['tool']}: {event['result'][:200]}")
@@ -953,9 +969,9 @@ def _agent(a: argparse.Namespace) -> list[int]:
     tools: dict[str, Tool] = {"check_still": check_still, "edit_still": edit_still, "plan_motion": plan_motion,
                               "animate": animate}  # fmt: skip
     open_shots, left = [], []
-    store = _machine()
     models = {"thinker": llm_model(), "still_judge": still_judge.version, "editor": QWEN_EDIT_MODEL}
     run_id = store.open_run(a.project, importlib.metadata.version("nonsensical-studio"), models)
+    rng = random.Random(run_id)  # a run's bandit draws replay from its id
     progress = store.progress(a.project)  # per open shot: budget spent, history, look tries, redraws
     for shot in a.shots or range(1, len(lines) + 1):
         entry = spec.get(str(shot))
@@ -972,6 +988,8 @@ def _agent(a: argparse.Namespace) -> list[int]:
         if saved := progress.get(shot):  # a run stopped mid-shot (killed for memory): carry on where it was
             state.spent, state.history = saved["spent"], saved["history"]
             look_tries[shot], redraws[shot] = saved["look_tries"], saved.get("redraws", 0)
+            if saved.get("pending"):  # a fix chosen before the kill is rewarded by its check after the resume
+                pending[shot] = saved["pending"][0], saved["pending"][1]
 
         def step(e: dict[str, Any], n: int = shot, s: ShotState = state) -> None:
             log({"shot": n} | e)
@@ -979,14 +997,21 @@ def _agent(a: argparse.Namespace) -> list[int]:
                 store.resolve(a.project, n)
             seen: dict[str, Any] = {"still_sha": file_sha(repo.shot_path(n)), "trace_ids": step_traces()}  # saw, asked
             chosen, gpu = decided.pop(n, []), step_minutes()
+            if chosen:
+                pending[n] = chosen, gpu
+            elif e["tool"] == "check_still" and n in pending:
+                learn(n, bool(s.still_ok))
             seen |= {"state": before.pop(n, None), "action": ":".join([e["tool"], *(d["arm"] for d in chosen)]),
                      "decisions": chosen or None, "propensity": math.prod(d["propensity"] for d in chosen),
                      "gpu_minutes": gpu, "reward": step_reward(e["tool"], e["result"], s.still_ok, gpu),
                      "reward_version": REWARD_VERSION}  # fmt: skip
             store.record_step(run_id, a.project, n, e | seen, {"spent": s.spent, "history": s.history,
-                              "redraws": redraws.get(n, 0), "look_tries": look_tries.get(n, 0)}, kind)  # fmt: skip
+                              "redraws": redraws.get(n, 0), "look_tries": look_tries.get(n, 0),
+                              "pending": pending.get(n)}, kind)  # fmt: skip
 
         outcome = run_agent(state, decide, tools, step)
+        if shot in pending:  # the shot ended before its fix was checked
+            learn(shot, False)
         store.save_progress(a.project, shot, None)  # a finished or given-up shot starts fresh next run
         store.emit(a.project, "shot_finished", {"shot": shot, "outcome": outcome})
         print(f"shot {shot:02d}: {outcome}")
@@ -1041,6 +1066,19 @@ def cmd_trajectory(a: argparse.Namespace) -> None:
             f"{r['run_id']} v{r['engine']} shot {r['shot']:02d} #{r['n']} {r['tool']}: {r['result'][:160]}"
             f" [{len(r['trace_ids'])} model calls, still {r['still_sha']}, reward {r.get('reward')}]"
         )
+
+
+def cmd_bandit(a: argparse.Namespace) -> None:
+    """The strategy bandit's evidence, and what it and the hand ladder would earn on every logged choice."""
+    from nonsensical_studio.domain.agent.bandit import ips, logged, probabilities
+
+    store = _machine()
+    ev = store.evidence(a.project)
+    for (decision, b, arm), (wins, losses) in sorted(ev.items()):
+        print(f"{decision} {b} {arm}: {wins:.2f} wins, {losses:.2f} losses")
+    choices = logged(store.trajectory(a.project))
+    bandit, ladder = ips(choices, lambda d: probabilities(ev, d)), ips(choices, lambda d: {d["ladder"]: 1.0})
+    print(f"IPS over {len(choices)} logged choices: bandit {bandit:.3f}, ladder {ladder:.3f} (BANDIT={int(BANDIT)})")
 
 
 def cmd_eval_agent(a: argparse.Namespace) -> None:
@@ -1458,7 +1496,8 @@ COMMANDS: list[tuple[str, Callable[[argparse.Namespace], None], bool, str, list[
       o("--image", help="with --label: label this picture instead of the shot's current still"),
       o("--tries", action=F, help="rank the current tries of every shot by identity"),
       o("--label", nargs="+", help='N same_subject|other_subject|wrong_subject|good "note": the owner\'s label')]),
-    ("learn", cmd_learn, True, "after a run: the identity bar fitted on the owner's labels", []),
+    ("learn", cmd_learn, True, "after a run: the identity bar and terminal rewards from the owner's labels", []),
+    ("bandit", cmd_bandit, True, "the strategy bandit's evidence and its IPS estimate against the ladder", []),
     ("think", cmd_think, True, "plan motion prompts, judge checks and still edits -> shot_plans.json",
      [o("shots", type=int, nargs="*", help="default: every shot"),
       o("--apply", action=F, help="also write each plan's prompt and checks to animate.json"),

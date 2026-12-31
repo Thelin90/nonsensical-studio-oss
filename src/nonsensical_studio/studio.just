@@ -199,6 +199,10 @@ perf *args:
 trajectory topic *args:
     {{studio}} trajectory {{topic}} {{args}}
 
+# the strategy bandit's evidence and its IPS estimate against the hand ladder: `just bandit <topic>`
+bandit topic:
+    {{studio}} bandit {{topic}}
+
 # time each model on fixed inputs: `just bench` or `just bench flux --tag flux-worker`
 bench *args:
     {{studio}} bench "$@"
