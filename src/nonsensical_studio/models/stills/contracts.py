@@ -16,6 +16,8 @@ class SubjectTraits(pa.DataFrameModel):
     style_shots: maybe(pl.List(pl.Int64)) = pa.Field(nullable=True)  # the owner's look shots: all stills match them
     subject_shots: maybe(pl.List(pl.Int64)) = pa.Field(nullable=True)  # the owner's subject: every still shows it
     same_threshold: float | None = pa.Field(nullable=True, ge=0, le=1)  # likeness to the subject shots
+    real: bool | None = pa.Field(nullable=True)  # a real, documented individual: gather its pictures
+    name: str | None = pa.Field(nullable=True)  # what an archive titles its pictures
 
 
 class IdentityLine(pa.DataFrameModel):

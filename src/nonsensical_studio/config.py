@@ -18,6 +18,10 @@ LLM_API = "ollama"  # or "openai" for vLLM and other OpenAI-compatible servers
 LLM_ENDPOINT = "http://localhost:11434"
 LLM_CONTEXT = 16384  # tokens of prompt + answer; Ollama's default 4,096 cut the judges off
 LLM_MODEL = "qwen3-vl:8b-instruct"
+# Real pictures of a real subject come from Commons (adapters/research/archives.py): read only, no keys.
+COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+# Picture licences we keep (domain/research/references.py): public domain, CC0 and CC BY, never NC, ND or SA.
+REFERENCE_LICENCES = r"public domain|pd( .*)?|cc0( 1\.0)?|cc by( \d\.\d)?"
 LOGS = ROOT / "logs"  # long jobs log here; the lake explorer's Jobs tab shows them
 MACHINE_DB = ROOT / "machine.db"  # `studio machine`: each topic's state and every step run
 EXPORTS = ROOT / "exports"  # the folder publish target

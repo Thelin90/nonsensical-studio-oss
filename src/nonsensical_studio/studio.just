@@ -21,6 +21,10 @@ era topic *args:
     @mkdir -p logs
     {{studio}} era "$@" 2>&1 | tee logs/{{topic}}-era.log
 
+# real pictures of a real subject from open archives -> refs/real/ (sources.jsonl lists each licence)
+gather topic *args:
+    {{studio}} gather {{topic}} {{args}}
+
 # re-order or drop shots: `just reorder <topic> 3 1 2 5` (old numbers in new order); backs up to edits/reorder-*
 reorder topic *args:
     {{studio}} reorder "$@"

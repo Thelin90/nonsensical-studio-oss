@@ -97,7 +97,7 @@ SCRIPT_TOOLS = {
     "build_dossier": "research the era from Wikipedia and Wikidata: sourced events, characters and their look",
     "write_script": "write narration.txt, hook.txt and prompts.txt: one sourced event per line, legends hedged",
     "lint_script": "check each line's sourced event, the legend hedges, the length and the opening",
-    "write_subject": "write refs/subject.yaml and subject.txt: the main character's traits from its look",
+    "write_subject": "write refs/subject.yaml and subject.txt, and gather a real subject's pictures into refs/real/",
     "package": "write upload.md: a title, title options and a description, from the packaging lessons",
     "finish": "the script passes the lint, and the subject and upload pack are written",
     "give_up": "stop and leave the topic to the owner, with the reason",

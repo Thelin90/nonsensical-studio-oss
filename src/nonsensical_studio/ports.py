@@ -164,6 +164,9 @@ VideoRenderer = Callable[[Timeline, Path, Path], None]  # (timeline, workdir, ou
 
 # --- research ---
 
+ArchiveSearch = Callable[[str, int], list[dict[str, str]]]  # (query, limit) -> {url, archive, title, licence, credit}
+Download = Callable[[str], bytes]  # url -> the file
+
 
 class BenchmarkSource(Protocol):  # a channel's Shorts: its most popular ones, or its latest ones
     def shorts(self, handle: str, popular: bool) -> list[BenchmarkVideo]: ...

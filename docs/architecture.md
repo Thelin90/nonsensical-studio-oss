@@ -47,6 +47,7 @@ labels and `datasets/preference_pairs.jsonl`.
 | Gate | CLIP, LAION aesthetic, OpenCV, OWLv2, SAM 2.1 | MIT / Apache 2.0 | `~/code/video-gen/.venv` |
 | Thinker, dossier, judges | Qwen3-VL-8B in Ollama, JSON Schema answers | Apache 2.0 | Ollama |
 | Era sources | Wikipedia and Wikidata, read only | CC BY-SA, CC0 | free, no key |
+| Real subject pictures | Wikimedia Commons, read only | public domain, CC0, CC BY | free, no key |
 | Render | ffmpeg | LGPL/GPL, called as a program | system |
 | Data lake | Delta, Lance, VersityGW | Apache 2.0 | `.venv`, Homebrew |
 
@@ -265,6 +266,21 @@ per call of `studio machine`, with the state in SQLite.
 The research agent's tools run in order (`build_dossier`, `write_script`, `lint_script`, `write_subject`, `package`,
 `finish`). A failed lint means a rewrite, and after 3 rewrites the topic fails.
 
+## Real Pictures Of A Real Subject
+
+When the subject is a real individual, the stills need more than one photo of it. So `write_subject` also asks the
+model whether the subject is real and what archives call it, and writes `real` and `name` into `refs/subject.yaml`.
+
+* A real subject's pictures come from Wikimedia Commons, free and keyless, and a busy search is tried 3 times
+* Only public domain, CC0 and CC BY pictures are kept (`config.REFERENCE_LICENCES`)
+* Each picture lands in `refs/real/` with one row in `sources.jsonl`, its url, archive, licence, credit and sha256
+* A listed url or sha256 is never fetched or saved again, so a rerun only adds
+* A fictional subject, or one the research does not mark, gets no pictures and the step says why
+
+```bash
+just gather <topic>
+```
+
 Production skips each sub-step while its output is newer than its input, so a killed run carries on. A reworded line
 only redraws its own still, and a shot with `keep` is never redrawn. Topics fail after 3 failed runs per step.
 
@@ -301,7 +317,8 @@ projects/<topic>/
   subject.txt       what the gate tracks
   judge.txt         project rules for the judge
   refs/subject.png  the one reference picture of the subject
-  refs/subject.yaml its must and never traits
+  refs/subject.yaml its must and never traits, and whether it is real
+  refs/real/        a real subject's open-licence pictures and sources.jsonl
   takes/            every take (git-ignored) and manifest.jsonl (committed)
   clips/            the picked takes
   build/            renders (git-ignored)
